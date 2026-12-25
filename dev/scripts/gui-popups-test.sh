@@ -57,7 +57,12 @@ toTop() { "$TW_ROOT/dev/scripts/xfocus-top.sh"; sleep 0.3; }
 # the cursor on an item of the left panel: Home, then type its name (quick search) and Esc
 cursorTo() { toTop; xdotool mousemove "$((MX + 300))" "$((MY + 300))"; key Home; xdotool type --delay 60 "$1"; sleep 0.6; key Escape; }
 
-tw_start --left="$L" --right="$R"
+# a sha256sum of a computer set to another language (review 1-21)
+mkdir -p "$TW_HOME/bin"
+printf '#!/bin/sh\ncase "${LC_ALL:-${LC_MESSAGES:-$LANG}}" in ""|C|C.*|en*) exec %s "$@";; esac\n%s "$@" >"$0.out"; code=$?\nsed "s/: FAILED/: FEHLSCHLAG/; s/: OK$/: IN ORDNUNG/" "$0.out"; exit $code\n' \
+  "$(command -v sha256sum)" "$(command -v sha256sum)" > "$TW_HOME/bin/sha256sum"; chmod +x "$TW_HOME/bin/sha256sum"
+
+PATH="$TW_HOME/bin:$PATH" LC_MESSAGES=de_DE.UTF-8 tw_start --left="$L" --right="$R"
 main=$(tw_main_window 20)
 tw_check "Panero started" test -n "$main"
 eval "$(xdotool getwindowgeometry --shell "$main" | sed 's/^/M/')"
@@ -171,7 +176,7 @@ menu "$THEME-23-menu-split"
 tw_check "Split is in the file's right-click menu (no Ctrl+P: that is Print)" bash -c "grep 'ui: menu file' '$TW_LOG' | tail -1 | grep -q 'Split File…' && ! grep 'ui: menu file' '$TW_LOG' | tail -1 | grep -q 'Combine Files'"
 act split; popup 'Split “big.bin”'
 tw_shot "$THEME-09-split" "$(xdotool getactivewindow 2>/dev/null || echo root)"
-key Return; sleep 3
+key Return; for _ in $(seq 1 60); do [ -f "$R/big.bin.crc" ] && break; sleep 0.25; done; sleep 0.5
 tw_check "Split: three parts and the check file" bash -c "test -f '$R/big.bin.001' && test -f '$R/big.bin.003' && test ! -e '$R/big.bin.004' && test -f '$R/big.bin.crc'"
 cursorTo parts.001; menu
 tw_check "… and a part's menu offers Combine instead" bash -c "grep 'ui: menu file' '$TW_LOG' | tail -1 | grep -q 'Combine Files…' && ! grep 'ui: menu file' '$TW_LOG' | tail -1 | grep -q 'Split File'"
@@ -235,6 +240,10 @@ sleep 1.5
 tw_shot "$THEME-15-checksum-check" "$(xdotool getactivewindow 2>/dev/null || echo root)"
 tw_check "Check: the file is as recorded" has 'ui: checksum check checked=1 differ=0 fine=1'
 key Escape; sleep 0.5
+echo changed >> "$L/b.txt"; sleep 1; cursorTo b.txt.sha256
+act "match checksum"; popup 'Check “b.txt.sha256”' 2; sleep 1.5
+tw_check "Check: a changed file is said, whatever language the desktop has" has 'ui: checksum check checked=1 differ=1 fine=0'
+key Escape; sleep 0.5
 
 # ---- Properties: rename, what others may do, Run as a program
 echo 'echo hi' > "$L/tool.sh"; chmod 644 "$L/tool.sh"; sleep 1
@@ -290,4 +299,19 @@ key Return; sleep 1
 tw_check "Mark by pattern: the pop-up counts and marks" has 'ui: mark pattern answer=1 pattern=\*.txt folders=0 found=3'
 
 chmod 600 "$L/locked.txt"; chmod 755 "$L/ro"
+# --- a question belongs to the window that asks it, not to the main window (review 8-19) ------
+kill "$TW_PID" 2>/dev/null; wait "$TW_PID" 2>/dev/null
+D="$TW_HOME/Data/Same"; mkdir -p "$D"; echo a > "$D/a.txt"
+tw_start --left="$D" --right="$D"
+m=$(tw_main_window 20); xdotool windowfocus "$m"; sleep 1.5
+key ctrl+y
+w=$(tw_wait_window 'Synchronize Folders' 10); xdotool windowfocus "$w"; sleep 1
+before=$(xdotool search --onlyvisible --class panero | sort)
+at=$(grep -a 'ui: synchronize buttons' "$TW_LOG" | tail -1 | grep -o ' compare=[0-9,]*' | cut -d= -f2)
+xdotool mousemove "${at%,*}" "${at#*,}" click 1   # Compare: the same folder on both sides
+q=; for _ in $(seq 1 30); do q=$(comm -13 <(echo "$before") <(xdotool search --onlyvisible --class panero | sort) | head -1); [ -n "$q" ] && break; sleep 0.2; done
+sleep 0.4; tw_shot 99-owner
+owner=$(xprop -id "${q:-0}" WM_TRANSIENT_FOR 2>/dev/null | grep -o '0x[0-9a-f]*')
+tw_check "a question of Synchronize Folders belongs to that window" test -n "$q" -a "$((${owner:-0}))" = "$w"
+
 tw_finish

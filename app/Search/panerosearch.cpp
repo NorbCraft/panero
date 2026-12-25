@@ -31,7 +31,8 @@ QString suffixOf(const QString &name)
 
 const QSet<QString> &photoSuffixes()
 {
-    static const QSet<QString> set = {QStringLiteral("jpg"), QStringLiteral("jpeg"), QStringLiteral("png"), QStringLiteral("gif"),
+    static const QSet<QString> set = {QStringLiteral("jpg"), QStringLiteral("jpeg"), QStringLiteral("jpe"), QStringLiteral("jfif"),
+                                      QStringLiteral("dib"), QStringLiteral("png"), QStringLiteral("gif"),
                                       QStringLiteral("webp"), QStringLiteral("heic"), QStringLiteral("heif"), QStringLiteral("avif"),
                                       QStringLiteral("tif"), QStringLiteral("tiff"), QStringLiteral("bmp"), QStringLiteral("jxl"),
                                       QStringLiteral("cr2"), QStringLiteral("cr3"), QStringLiteral("nef"), QStringLiteral("arw"),
@@ -150,16 +151,6 @@ QString readText(const QString &path)
     return QString::fromUtf8(file.read(TextLimit));
 }
 
-/// True when @p folder is one of @p folders or inside one of them.
-bool isBelowAny(const QString &folder, const QStringList &folders)
-{
-    for (const QString &top : folders) {
-        const QString clean = QDir::cleanPath(top);
-        if (folder == clean || folder.startsWith(clean.endsWith(QLatin1Char('/')) ? clean : clean + QLatin1Char('/')))
-            return true;
-    }
-    return false;
-}
 } // namespace
 
 bool Query::isEmpty() const
@@ -241,6 +232,7 @@ Result run(const Query &query, const std::atomic<bool> *stop, const std::functio
 
     QSet<QString> seen; // folders reached twice (a root inside another) are read once
     QVector<QString> pending;
+    QVector<QFileInfo> documents;
     for (int i = query.roots.size() - 1; i >= 0; --i)
         pending << QDir::cleanPath(query.roots.at(i));
     QDir::Filters filters = QDir::AllEntries | QDir::NoDotAndDotDot | QDir::System;
@@ -261,7 +253,6 @@ Result run(const Query &query, const std::atomic<bool> *stop, const std::functio
             continue;
         }
         ++state.folders;
-        const bool indexedHere = query.insideDocuments && isBelowAny(folder, query.indexedFolders);
         QStringList subfolders;
         QDirIterator it(folder, filters);
         while (it.hasNext()) {
@@ -302,20 +293,17 @@ Result run(const Query &query, const std::atomic<bool> *stop, const std::functio
             }
             if (!query.insideDocuments || !hasText(name))
                 continue;
-            // inside documents: the index's answer, or the text read now
-            bool inside = false;
+            // inside documents: a hit of the index at once, else the text read now
             const QString path = info.absoluteFilePath();
-            if (indexedHere) {
-                inside = query.indexed.contains(path);
+            if (query.indexed.contains(path)) {
+                hit(info, false);
             } else if (textSuffixes().contains(suffixOf(name))) {
                 ++result.read;
-                inside = matcher.text(readText(path));
+                if (matcher.text(readText(path)))
+                    hit(info, false);
             } else if (query.documentText && info.size() <= DocumentLimit) {
-                ++result.read;
-                inside = matcher.text(query.documentText(path));
+                documents << info; // (slow to read: after everything else)
             }
-            if (inside)
-                hit(info, false);
             if (stopped())
                 break;
         }
@@ -324,6 +312,16 @@ Result run(const Query &query, const std::atomic<bool> *stop, const std::functio
         for (const QString &sub : qAsConst(subfolders))
             pending << sub;
         report();
+        send(false);
+    }
+    // The PDF and office documents the index did not name are read as well: it leaves out
+    // numbers, parts of words, long texts, hidden files and more, and does not say so.
+    for (const QFileInfo &info : qAsConst(documents)) {
+        if (stopped())
+            break;
+        ++result.read;
+        if (matcher.text(query.documentText(info.absoluteFilePath())))
+            hit(info, false);
         send(false);
     }
     if (stopped())

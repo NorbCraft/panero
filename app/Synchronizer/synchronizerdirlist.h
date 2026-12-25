@@ -31,7 +31,8 @@ public:
     inline const QString & url() {
         return currentUrl;
     }
-    bool load(const QString &urlIn, bool wait = false);
+    /// Reads the folder; finished() comes later, never before load() has returned.
+    void load(const QString &urlIn);
 
 public slots:
 
@@ -39,13 +40,11 @@ public slots:
     void slotListResult(KJob *job);
 
 signals:
-    void finished(bool err);
+    void finished(bool ok);
 
 private:
     QHashIterator<QString, FileItem *> *fileIterator; //< Point to a dictionary of file items
     QWidget *parentWidget;
-    bool     busy;
-    bool     result;
     bool     ignoreHidden;
     QString  currentUrl;
 };

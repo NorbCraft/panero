@@ -5,6 +5,7 @@
 */
 
 #include "paneronavigation.h"
+#include "ToolKit/panerocolours.h"
 #include "ToolKit/paneropinnedfolders.h"
 #include "Dialogs/paneromessage.h"
 #include "FileSystem/panerospecialfolders.h"
@@ -14,6 +15,7 @@
 #include "Cloud/paneroaddclouddialog.h"
 #include "Cloud/panerooffline.h"
 #include "Cloud/paneroofflinedialog.h"
+#include "Cloud/panerouploads.h"
 #include "Cloud/paneroconnectserverdialog.h"
 #endif
 #include "Panel/paneroappearance.h"
@@ -26,7 +28,11 @@
 #include "krglobal.h"
 #include "krusader.h"
 #include "krusaderview.h"
+#include "panelmanager.h"
+#include "paneromainnotice.h"
+#include "ToolKit/panerotoolchrome.h"
 #include "Panel/krfiletreeview.h"
+#include "Panel/krcolorcache.h"
 #include "Panel/krpanel.h"
 #include "Panel/listpanel.h"
 #include "Panel/panelfunc.h"
@@ -36,11 +42,14 @@
 #include "Panel/panerowinshell.h"
 #include "Panel/panerowinshellmenu.h"
 #endif
+#include "FileSystem/paneroslowpaths.h"
+#include "GUI/panerovolumes.h"
 #include "MountMan/kmountman.h"
 
 #include <cstdio>
 #include <memory>
 
+#include <QApplication>
 #include <QDesktopServices>
 #include <QDir>
 #include <QLocale>
@@ -117,6 +126,15 @@ QLabel *sectionLabel(const QString &text, QWidget *parent)
     label->setFont(f);
     return label;
 }
+
+/// "Nothing opened yet": quieter than an entry, but written to be read (review 10-6).
+void inkHints(QListWidget *list)
+{
+    for (int row = 0; list && row < list->count(); ++row) {
+        if (list->item(row)->flags() == Qt::NoItemFlags)
+            list->item(row)->setForeground(PaneroColours::quiet(QApplication::palette()));
+    }
+}
 } // namespace
 
 namespace
@@ -134,6 +152,10 @@ PaneroNavigationDock::PaneroNavigationDock(QWidget *parent)
 {
     setObjectName(QStringLiteral("panero_navigation_dock"));
     s_navigationDock = this;
+    connect(&KrColorCache::getColorCache(), &KrColorCache::colorsRefreshed, this, [this]() {
+        inkHints(m_recent);
+        inkHints(m_cloud);
+    });
     setFeatures(QDockWidget::DockWidgetClosable | QDockWidget::DockWidgetMovable);
     setAllowedAreas(Qt::LeftDockWidgetArea | Qt::RightDockWidgetArea);
 
@@ -218,8 +240,9 @@ PaneroNavigationDock::PaneroNavigationDock(QWidget *parent)
     m_recent->setFrameShape(QFrame::NoFrame);
     m_recent->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff); // Panero: IC-5
     m_recent->setTextElideMode(Qt::ElideMiddle);
-    connect(m_recent, &QListWidget::itemClicked, this, &PaneroNavigationDock::openRecent);
-    connect(m_recent, &QListWidget::itemActivated, this, &PaneroNavigationDock::openRecent);
+    const auto open = [this](const QListWidgetItem *item) { openRecent(item->data(UrlRole).toUrl(), item->data(UdiRole).toBool()); };
+    connect(m_recent, &QListWidget::itemClicked, this, open);
+    connect(m_recent, &QListWidget::itemActivated, this, open);
     connect(m_recent, &QListWidget::customContextMenuRequested, this, &PaneroNavigationDock::recentContextMenu);
     recentLayout->addWidget(m_recent, 1);
     connect(PaneroRecent::self(), &PaneroRecent::changed, this, &PaneroNavigationDock::loadRecent);
@@ -241,7 +264,7 @@ PaneroNavigationDock::PaneroNavigationDock(QWidget *parent)
     cloudAdd->setToolTip(i18n("Add a cloud drive or a server"));
     cloudAdd->setAccessibleName(i18n("Add cloud or server"));
     auto *cloudMenu = new QMenu(cloudAdd);
-    cloudMenu->addAction(Icon(QStringLiteral("folder-cloud")), i18n("Add Cloud…"), this, &PaneroNavigationDock::addCloud);
+    cloudMenu->addAction(Icon(QStringLiteral("panero-cloud")), i18n("Add Cloud…"), this, &PaneroNavigationDock::addCloud);
     cloudMenu->addAction(Icon(QStringLiteral("network-server")), i18n("Connect to Server…"), this, [this]() {
         PaneroConnectServerDialog dialog(this);
         if (dialog.exec() == QDialog::Accepted)
@@ -295,14 +318,23 @@ PaneroNavigationDock::PaneroNavigationDock(QWidget *parent)
             m_pendingCloud.clear();
             updateCloudHighlight();
         }
-        if (message == i18n("Cancelled."))
+        if (message == i18n("Cancelled.") || PaneroCloud::instance()->isQuiet(id))
             return;
+        const QString left = PaneroCloud::filesLeftBehind(PaneroCloud::instance()->entry(id));
+        if (!left.isEmpty()) {
+            const auto answer = PaneroMessage::warningTwoActions(this, message, i18n("Cloud Drive"),
+                                                                 KGuiItem(i18n("Open the Folder"), QStringLiteral("document-open-folder")),
+                                                                 KStandardGuiItem::close());
+            if (answer == KMessageBox::PrimaryAction)
+                openUrlInActivePanel(QUrl::fromLocalFile(left));
+            return;
+        }
         const QString remote = id.startsWith(QLatin1String("rclone:")) ? id.mid(7) : QString();
         if (wasPending && !remote.isEmpty() && !PaneroOffline::instance()->pins(remote).isEmpty()
             && QFileInfo(PaneroOffline::mirrorRoot(remote)).isDir()) {
             const auto answer = PaneroMessage::questionTwoActions(
                 this, message + QLatin1String("\n\n") + i18n("Open the folders kept on this device instead?"), i18n("Cloud Drive"),
-                KGuiItem(i18n("Open Offline Files"), QStringLiteral("folder-download")), KStandardGuiItem::close());
+                KGuiItem(i18n("Open Offline Files"), QStringLiteral("document-open-folder")), KStandardGuiItem::close());
             if (answer == KMessageBox::PrimaryAction)
                 openUrlInActivePanel(QUrl::fromLocalFile(PaneroOffline::mirrorRoot(remote)));
             return;
@@ -311,6 +343,7 @@ PaneroNavigationDock::PaneroNavigationDock(QWidget *parent)
     });
     connect(PaneroOffline::instance(), &PaneroOffline::changed, this, &PaneroNavigationDock::loadCloud);
     connect(cloud, &PaneroCloud::unmounted, this, &PaneroNavigationDock::loadCloud);
+    connect(cloud, &PaneroCloud::folderGone, this, &PaneroNavigationDock::leaveDrive);
 
 #else
     // Windows (D-020): the sync folders of OneDrive, Google Drive, Dropbox, ...
@@ -481,15 +514,15 @@ void PaneroNavigationDock::loadRecent()
     if (m_recent->count() == 0) {
         auto *hint = new QListWidgetItem(i18n("Nothing opened yet"), m_recent);
         hint->setFlags(Qt::NoItemFlags);
+        inkHints(m_recent);
     }
 }
 
-void PaneroNavigationDock::openRecent(QListWidgetItem *item)
+void PaneroNavigationDock::openRecent(const QUrl &url, bool folder)
 {
-    const QUrl url = item ? item->data(UrlRole).toUrl() : QUrl();
     if (!url.isValid())
         return;
-    if (item->data(UdiRole).toBool())
+    if (folder)
         openUrlInActivePanel(url);
     else // a file: shown in its folder, the cursor on it (Enter opens it)
         PaneroViewerController::reveal(url.toLocalFile(), QSet<QString>());
@@ -503,8 +536,8 @@ void PaneroNavigationDock::recentContextMenu(const QPoint &pos)
     QMenu menu(this);
     if (url.isValid()) {
         const bool folder = item->data(UdiRole).toBool();
-        menu.addAction(Icon(QStringLiteral("document-open")), folder ? i18n("Open") : i18n("Show in Folder"), this, [this, item]() {
-            openRecent(item);
+        menu.addAction(Icon(QStringLiteral("document-open")), folder ? i18n("Open") : i18n("Show in Folder"), this, [this, url, folder]() {
+            openRecent(url, folder);
         });
         if (!folder) {
             menu.addAction(Icon(QStringLiteral("system-run")), i18n("Open"), this, [url]() {
@@ -610,7 +643,7 @@ void PaneroNavigationDock::cloudContextMenu(const QPoint &pos)
     QAction *open = menu.addAction(Icon(QStringLiteral("document-open-folder")), i18n("Open in Active Panel"));
     QAction *other = menu.addAction(Icon(QStringLiteral("view-split-left-right")), i18n("Open in Other Panel"));
     menu.addSeparator();
-    QAction *pin = menu.addAction(Icon(QStringLiteral("window-pin")), i18n("Pin"));
+    QAction *pin = menu.addAction(Icon(QStringLiteral("pin")), i18n("Pin"));
     for (int i = 0; i < m_pins->count(); ++i) {
         if (m_pins->item(i)->data(UrlRole).toUrl().adjusted(QUrl::StripTrailingSlash) == url.adjusted(QUrl::StripTrailingSlash))
             pin->setEnabled(false); // pinned already
@@ -665,11 +698,12 @@ void PaneroNavigationDock::loadCloud()
             tip += QLatin1Char('\n') + i18n("Connecting…");
         item->setToolTip(tip);
         if (cloud->isMounting(e.id))
-            item->setText(i18nc("cloud entry while connecting", "%1 (connecting...)", e.label));
+            item->setText(i18nc("cloud entry while connecting", "%1 (connecting…)", e.label));
     }
     if (m_cloud->count() == 0) {
         auto *hint = new QListWidgetItem(i18n("Add a cloud drive with +"), m_cloud);
         hint->setFlags(Qt::NoItemFlags);
+        inkHints(m_cloud);
     }
     updateCloudHighlight();
     if (qEnvironmentVariableIsSet("PANERO_UI_TRACE")) {
@@ -742,7 +776,7 @@ void PaneroNavigationDock::cloudContextMenu(const QPoint &pos)
         open = menu.addAction(Icon(QStringLiteral("document-open-folder")), i18n("Open in Active Panel"));
         if (entry.isRclone()) {
             if (!PaneroOffline::instance()->pins(entry.rcloneRemote).isEmpty())
-                openOffline = menu.addAction(Icon(QStringLiteral("folder-download")), i18n("Open Offline Files"));
+                openOffline = menu.addAction(Icon(QStringLiteral("document-open-folder")), i18n("Open Offline Files"));
             offlineFiles = menu.addAction(Icon(QStringLiteral("configure")), i18n("Offline Files…"));
         }
         if (entry.isRclone() && cloud->isMounted(entry.id))
@@ -754,7 +788,7 @@ void PaneroNavigationDock::cloudContextMenu(const QPoint &pos)
         remove = menu.addAction(Icon(QStringLiteral("list-remove")), entry.isRclone() ? i18n("Sign Out and Remove…") : i18n("Remove…"));
         menu.addSeparator();
     }
-    QAction *addCloud = menu.addAction(Icon(QStringLiteral("folder-cloud")), i18n("Add Cloud…"));
+    QAction *addCloud = menu.addAction(Icon(QStringLiteral("panero-cloud")), i18n("Add Cloud…"));
     QAction *addServer = menu.addAction(Icon(QStringLiteral("network-server")), i18n("Connect to Server…"));
     QAction *signOutAll = nullptr;
     for (const PaneroCloud::Entry &e : cloud->entries()) {
@@ -764,13 +798,25 @@ void PaneroNavigationDock::cloudContextMenu(const QPoint &pos)
             break;
         }
     }
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE")) { // window tests choose an entry by its place
+        QStringList texts;
+        for (const QAction *action : menu.actions()) {
+            if (!action->isSeparator())
+                texts << action->text();
+        }
+        fprintf(stderr, "ui: cloud menu: %s\n", qPrintable(texts.join(QLatin1Char('|'))));
+    }
     QAction *chosen = menu.exec(m_cloud->viewport()->mapToGlobal(pos));
     if (!chosen)
         return;
     if (chosen == open) {
         openCloudEntry(entry);
     } else if (chosen == disconnect) {
-        cloud->unmount(entry.id);
+        const PaneroUploads::Answer uploads = PaneroUploads::letFinish(this, {entry.id}, PaneroUploads::Before::Disconnect);
+        if (uploads == PaneroUploads::Answer::Anyway)
+            cloud->unmountNow(entry.id);
+        else if (uploads == PaneroUploads::Answer::Uploaded)
+            cloud->unmount(entry.id);
     } else if (chosen && chosen == ownClient) {
         if (PaneroAddCloudDialog::useOwnGoogleClient(this, entry))
             PaneroMessage::information(this, i18n("%1 now uses your own Google client ID.", entry.label));
@@ -795,10 +841,7 @@ void PaneroNavigationDock::cloudContextMenu(const QPoint &pos)
     } else if (chosen && chosen == openOffline) {
         openUrlInActivePanel(QUrl::fromLocalFile(PaneroOffline::mirrorRoot(entry.rcloneRemote)));
     } else if (chosen && chosen == offlineFiles) {
-        PaneroOfflineDialog dialog(entry.rcloneRemote, entry.label, this);
-        dialog.exec();
-        if (dialog.urlToOpen().isValid())
-            openUrlInActivePanel(dialog.urlToOpen());
+        showOfflineFiles(entry.id);
     } else if (chosen && chosen == signOutAll) {
         cloud->signOutAll(this);
     } else if (chosen == remove) {
@@ -809,6 +852,50 @@ void PaneroNavigationDock::cloudContextMenu(const QPoint &pos)
         PaneroConnectServerDialog dialog(this);
         if (dialog.exec() == QDialog::Accepted)
             openCloudEntry(dialog.createdEntry());
+    }
+}
+
+void PaneroNavigationDock::showOfflineFiles(const QString &id)
+{
+    const PaneroCloud::Entry entry = PaneroCloud::instance()->entry(id);
+    if (!entry.isRclone())
+        return;
+    PaneroOfflineDialog dialog(entry.rcloneRemote, entry.label, this);
+    dialog.exec();
+    if (dialog.urlToOpen().isValid())
+        openUrlInActivePanel(dialog.urlToOpen());
+}
+
+// A drive is not connected any more: what a panel still shows of it is not there, and
+// what is put there would not reach the drive. Every tab in it goes to the home folder.
+void PaneroNavigationDock::leaveDrive(const QString &id, const QString &label, const QString &dir, bool byItself)
+{
+    if (!MAIN_VIEW)
+        return;
+    int left = 0;
+    for (PanelManager *side : {LEFT_MNG, RIGHT_MNG}) {
+        const int tabs = side ? side->tabCount() : 0; // a locked tab would open a new one
+        for (int i = 0; i < tabs; ++i) {
+            ListPanel *panel = side->tabAt(i);
+            const QString path = panel ? panel->virtualPath().path() : QString(); // also in an archive there
+            if (path != dir && !path.startsWith(dir + QLatin1Char('/')))
+                continue;
+            if (panel->isLocked())
+                panel->setTabState(ListPanel::TabState::DEFAULT);
+            panel->func->openAlone(QUrl::fromLocalFile(QDir::homePath()));
+            ++left;
+        }
+    }
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        fprintf(stderr, "ui: cloud drive gone %s tabs=%d by itself=%d\n", qPrintable(id), left, byItself ? 1 : 0);
+    if (left == 0 && !byItself)
+        return;
+    if (PaneroNotice *notice = PaneroMainNotice::get()) {
+        const QPointer<PaneroNavigationDock> self(this);
+        notice->showMessage(byItself ? i18n("The connection to %1 ended", label) : i18n("%1 is disconnected", label), i18n("Connect Again"), [self, id]() {
+            if (self)
+                self->openCloudEntry(PaneroCloud::instance()->entry(id));
+        });
     }
 }
 
@@ -946,6 +1033,7 @@ void PaneroNavigationDock::pinCurrentFolder()
 
 bool PaneroNavigationDock::pinUrl(const QUrl &folderUrl, const QString &label)
 {
+    takeOtherPins(); // first, so the new one is the last in the list
     Pin pin;
     pin.url = folderUrl.adjusted(QUrl::StripTrailingSlash);
     if (!pin.url.isValid())
@@ -1090,18 +1178,8 @@ bool PaneroNavigationDock::tryMountAndOpen(const Pin &pin)
     auto *access = device.is<Solid::StorageAccess>() ? device.as<Solid::StorageAccess>() : nullptr;
     if (!device.isValid() || !access || access->isAccessible())
         return false;
-    // normal desktop mount (udisks2, with the system's own authorisation if needed)
     const QUrl url = pin.url;
-    auto connection = std::make_shared<QMetaObject::Connection>();
-    *connection = connect(access, &Solid::StorageAccess::setupDone, this,
-            [this, url, connection](Solid::ErrorType error, const QVariant &errorData, const QString &) {
-                QObject::disconnect(*connection); // one-shot (Qt 5 has no SingleShotConnection)
-                if (error == Solid::NoError)
-                    openUrlInActivePanel(url);
-                else
-                    PaneroMessage::error(this, i18n("The drive could not be mounted: %1", errorData.toString()));
-            });
-    access->setup();
+    PaneroVolumes::mount(pin.driveUdi, this, [this, url](const QString &) { openUrlInActivePanel(url); });
     return true;
 }
 
@@ -1110,8 +1188,11 @@ void PaneroNavigationDock::openPin(QListWidgetItem *item)
     if (!item)
         return;
     const Pin pin = pinFromItem(item);
-    if (!pin.url.isLocalFile() || QFileInfo(pin.url.toLocalFile()).isDir()) {
-        openUrlInActivePanel(pin.url); // remote pins: KIO reports errors in the panel
+    // remote pins: KIO reports errors in the panel. A folder of a cloud drive: the panel
+    // connects the drive first; a look at it here would wait for the network
+    if (!pin.url.isLocalFile() || PaneroSlowPaths::isSlowPath(pin.url.toLocalFile())
+        || QFileInfo(pin.url.toLocalFile()).isDir()) {
+        openUrlInActivePanel(pin.url);
         return;
     }
 
@@ -1225,12 +1306,59 @@ void PaneroNavigationDock::pinContextMenu(const QPoint &pos)
     }
 }
 
-void PaneroNavigationDock::savePins() const
+QList<PaneroNavigationDock::Pin> PaneroNavigationDock::pinsIn(const KConfigGroup &group)
 {
+    const QStringList urls = group.readEntry("Urls", QStringList());
+    const QStringList labels = group.readEntry("Labels", QStringList());
+    const QStringList udis = group.readEntry("Drive Udis", QStringList());
+    const QStringList drives = group.readEntry("Drive Labels", QStringList());
+    QList<Pin> pins;
+    for (int i = 0; i < urls.size(); ++i) {
+        Pin pin;
+        pin.url = QUrl(urls[i]);
+        pin.label = labels.value(i, pin.url.fileName());
+        pin.driveUdi = udis.value(i);
+        pin.driveLabel = drives.value(i);
+        if (pin.url.isValid())
+            pins << pin;
+    }
+    return pins;
+}
+
+void PaneroNavigationDock::takeOtherPins()
+{
+    // from the file itself: the settings in memory are as old as this program
+    const KConfig file(krConfig->name(), KConfig::SimpleConfig);
+    const KConfigGroup group(&file, PIN_GROUP);
+    if (!group.hasKey("Urls"))
+        return; // never saved
+    QSet<QUrl> theirs, mine;
+    const QList<Pin> pins = pinsIn(group);
+    for (const Pin &pin : pins)
+        theirs << pin.url;
+    for (int i = m_pins->count() - 1; i >= 0; --i) {
+        const QUrl url = m_pins->item(i)->data(UrlRole).toUrl();
+        if (m_savedPins.contains(url) && !theirs.contains(url))
+            delete m_pins->takeItem(i); // unpinned there
+        else
+            mine << url;
+    }
+    for (const Pin &pin : pins) {
+        if (!mine.contains(pin.url) && !m_savedPins.contains(pin.url))
+            addPin(pin); // pinned there
+    }
+    m_savedPins = theirs;
+}
+
+void PaneroNavigationDock::savePins()
+{
+    takeOtherPins();
     KConfigGroup g(krConfig, PIN_GROUP);
     QStringList urls, labels, udis, drives;
+    m_savedPins.clear();
     for (int i = 0; i < m_pins->count(); ++i) {
         const QListWidgetItem *item = m_pins->item(i);
+        m_savedPins << item->data(UrlRole).toUrl();
         urls << item->data(UrlRole).toUrl().toString();
         labels << item->text();
         udis << item->data(UdiRole).toString();
@@ -1241,7 +1369,8 @@ void PaneroNavigationDock::savePins() const
     g.writeEntry("Drive Udis", udis);
     g.writeEntry("Drive Labels", drives);
     g.sync();
-    const_cast<PaneroNavigationDock *>(this)->updateRecentExcluded();
+    updateRecentExcluded();
+    tracePins();
 }
 
 QList<QPair<QUrl, QString>> PaneroNavigationDock::defaultPins()
@@ -1264,6 +1393,7 @@ QList<QPair<QUrl, QString>> PaneroNavigationDock::defaultPins()
 void PaneroNavigationDock::loadPins()
 {
     m_pins->clear();
+    m_savedPins.clear();
     const KConfigGroup g(krConfig, PIN_GROUP);
     if (!g.hasKey("Urls")) {
         // first start: a sensible default; the first-start assistant may have left some out
@@ -1275,24 +1405,16 @@ void PaneroNavigationDock::loadPins()
             pin.url = place.first;
             pin.label = place.second;
             addPin(pin);
+            m_savedPins << pin.url;
         }
         importBookmarksOnce();
         updateRecentExcluded();
         tracePins();
         return;
     }
-    const QStringList urls = g.readEntry("Urls", QStringList());
-    const QStringList labels = g.readEntry("Labels", QStringList());
-    const QStringList udis = g.readEntry("Drive Udis", QStringList());
-    const QStringList drives = g.readEntry("Drive Labels", QStringList());
-    for (int i = 0; i < urls.size(); ++i) {
-        Pin pin;
-        pin.url = QUrl(urls[i]);
-        pin.label = labels.value(i, pin.url.fileName());
-        pin.driveUdi = udis.value(i);
-        pin.driveLabel = drives.value(i);
-        if (pin.url.isValid())
-            addPin(pin);
+    for (const Pin &pin : pinsIn(g)) {
+        addPin(pin);
+        m_savedPins << pin.url;
     }
     importBookmarksOnce();
     updateRecentExcluded();

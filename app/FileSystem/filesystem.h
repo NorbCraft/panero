@@ -60,6 +60,7 @@ public:
     // DirListerInterface implementation
     inline QList<FileItem *> fileItems() const override { return _fileItems.values(); }
     inline unsigned long numFileItems() const override { return _fileItems.count(); }
+    int numLeftOut() const override { return _leftOut; }
     inline bool isRoot() const override {
         const QString path = _currentDirectory.path();
         // Panero: the top folder of a cloud drive is the root while browsing it
@@ -68,11 +69,13 @@ public:
     }
 
     /// Copy (copy, move or link) files in this filesystem.
-    /// Destination is absolute URL. May implemented async.
+    /// Destination is absolute URL. May implemented async. Panero: @p madeFolders were made
+    /// for it (KrJob::setMadeFolders).
     virtual void copyFiles(const QList<QUrl> &urls, const QUrl &destination,
                            KIO::CopyJob::CopyMode mode = KIO::CopyJob::Copy,
                            bool showProgressInfo = true,
-                           JobMan::StartMode startMode = JobMan::Default) = 0;
+                           JobMan::StartMode startMode = JobMan::Default,
+                           const QList<QUrl> &madeFolders = QList<QUrl>()) = 0;
     /// Handle file dropping in this filesystem. Destination is absolute URL. May implemented async.
     /// Panero: returns the drop job (its copy starts after the drop menu), or nullptr when the
     /// files were handled at once.
@@ -102,6 +105,8 @@ public:
     virtual bool hasAutoUpdate() const { return false; }
     /// Notify this filesystem that the filesystem info of the current directory may have changed.
     virtual void updateFilesystemInfo() {}
+    /// With hasAutoUpdate(): Panero has changed the folder; read it again if that was not seen yet.
+    virtual void catchUp() {}
 
     /**
      * Scan all files and directories in a directory and create the file items for them. Blocking.
@@ -120,6 +125,7 @@ public:
     /// Returns the current directory path of this filesystem.
     inline QUrl currentDirectory() const { return _currentDirectory; }
     /// Return the file item for a file name in the current directory. Or 0 if not found.
+    /// While the same directory is read again, the items the view still shows are found too.
     FileItem *getFileItem(const QString &name) const;
     /// The total size of all files in the current directory (only valid after scan).
     // TODO unused
@@ -136,6 +142,33 @@ public:
     }
     /// Returns true if this filesystem is currently refreshing the current directory.
     inline bool isRefreshing() const { return _isRefreshing; }
+    /// The last refresh failed because the user cancelled a question (an archive's password).
+    bool wasCancelled() const { return _cancelled; }
+
+    /// Stop a running refresh, also one that is not announced by refreshJobStarted() yet; it
+    /// returns false to its caller.
+    void cancelRefresh();
+    /// Give this filesystem up; use it in place of deleteLater(). A refresh waits in an event
+    /// loop of its own (a cloud folder, a server), so the object could be deleted inside its
+    /// own function: a running refresh is stopped first and the object deleted when it is out.
+    void dispose();
+
+    /// Keeps the folder as it is shown while the user works on one of its entries (types a new
+    /// name, has its menu open): a change on the disk would give them another entry. The folder
+    /// is read again once the last hold is gone. Another folder is opened all the same.
+    class Hold
+    {
+    public:
+        explicit Hold(FileSystem *fileSystem);
+        ~Hold();
+        Hold(const Hold &) = delete;
+        Hold &operator=(const Hold &) = delete;
+        /// The folder has changed since then.
+        bool changed() const;
+
+    private:
+        QPointer<FileSystem> _fileSystem;
+    };
 
     /// Delete or trash arbitrary files. Implemented async. Universal refresh not fully implemented.
     void deleteFiles(const QList<QUrl> &urls, bool moveToTrash);
@@ -171,6 +204,8 @@ public:
         QString linkDestination;
     };
     static LocalStat statLocalFile(const QString &name, const QString &directory);
+    /// Why the folder @p path cannot be opened, in words (@p code: errno).
+    static QString cannotOpen(const QString &path, int code);
     /// The file item for a status from statLocalFile() (GUI thread only).
     static FileItem *createFileItemFromStat(const LocalStat &stat, const QString &directory,
                                             bool virt = false);
@@ -217,7 +252,14 @@ protected:
     FS_TYPE _type;          // the filesystem type.
     QUrl _currentDirectory; // the path or file the filesystem originates from.
     bool _isRefreshing;     // true if filesystem is busy with refreshing
+    bool _cancelled = false; // see wasCancelled()
+    int _leftOut = 0;        // hidden files not in the list, see numLeftOut()
     QPointer<QWidget> parentWindow;
+    QPointer<KJob> _refreshJob; ///< the job refreshInternal() waits for, for cancelRefresh()
+    /// True when nobody uses this filesystem any more: refreshInternal() ends early.
+    bool isDisposed() const { return _disposed; }
+    /// True when the folder must stay as it is shown (see Hold): it is read later.
+    bool putOff();
 
 protected slots:
     /// Handle result after job (except when refreshing!) finished
@@ -233,6 +275,11 @@ private:
     void clear(FileItemDict &fileItems);
 
     FileItemDict _fileItems;  // the list of files in the current dictionary
+    const FileItemDict *_previousItems = nullptr; // while the same directory is read again: the items still shown
+    int _refreshDepth = 0;  // scanOrRefresh() calls that are running (a redirection makes a second one)
+    bool _disposed = false;
+    int _holds = 0;              // see Hold
+    bool _refreshPutOff = false; // the folder has changed since the first hold
 };
 
 #endif

@@ -7,14 +7,19 @@
 #include "panerompv.h"
 
 #include <QCoreApplication>
+#include <QElapsedTimer>
 #include <QFileInfo>
+#include <QMutex>
+#include <QMutexLocker>
 #include <QTransform>
 #include <QVector>
+#include <QWaitCondition>
 
 #include <mpv/client.h>
 
 #include <clocale>
 #include <cstring>
+#include <thread>
 
 namespace
 {
@@ -75,6 +80,45 @@ mpv_node stringNode(const QByteArray &storage)
     node.format = MPV_FORMAT_STRING;
     node.u.string = const_cast<char *>(storage.constData());
     return node;
+}
+
+// Ending libmpv waits for its threads, and one of them may be reading from a cloud drive or
+// a server that does not answer: all of Panero stood still when such a video was closed. So
+// a core ends on a thread of its own, and only quitting waits for it, for a moment.
+struct Endings {
+    QMutex mutex;
+    QWaitCondition done;
+    int running = 0;
+};
+
+Endings &endings()
+{
+    static auto *instance = new Endings; // never deleted: a thread may still use it at the end
+    return *instance;
+}
+
+void endCore(mpv_handle *handle)
+{
+    {
+        QMutexLocker lock(&endings().mutex);
+        ++endings().running;
+    }
+    std::thread([handle]() {
+        mpv_terminate_destroy(handle);
+        QMutexLocker lock(&endings().mutex);
+        --endings().running;
+        endings().done.wakeAll();
+    }).detach();
+}
+
+void waitForEndings()
+{
+    QElapsedTimer timer;
+    timer.start();
+    constexpr int most = 3000;
+    QMutexLocker lock(&endings().mutex);
+    while (endings().running > 0 && timer.elapsed() < most)
+        endings().done.wait(&endings().mutex, static_cast<unsigned long>(qMax<qint64>(1, most - timer.elapsed())));
 }
 }
 
@@ -169,6 +213,10 @@ PaneroMpv::PaneroMpv(QObject *parent)
     // end) is never deleted: libmpv's threads went on drawing into a torn-down program
     // and broke its memory (a video in Quick View, the Wayland test)
     connect(qApp, &QCoreApplication::aboutToQuit, this, &PaneroMpv::end);
+    static const bool waits = []() { // also for a window closed just before
+        return bool(connect(qApp, &QCoreApplication::aboutToQuit, qApp, []() { waitForEndings(); }));
+    }();
+    Q_UNUSED(waits)
 }
 
 void PaneroMpv::traceStats(const char *when)
@@ -195,8 +243,7 @@ PaneroMpv::~PaneroMpv()
     if (!m_handle)
         return;
     mpv_set_wakeup_callback(m_handle, nullptr, nullptr);
-    // the surfaces have freed their render contexts; this waits for mpv's threads
-    mpv_terminate_destroy(m_handle);
+    endCore(m_handle); // (the surfaces have freed their render contexts)
 }
 
 void PaneroMpv::end()
@@ -209,7 +256,8 @@ void PaneroMpv::end()
     mpv_handle *handle = m_handle;
     m_handle = nullptr;
     m_surfaceReady = false;
-    mpv_terminate_destroy(handle); // waits for mpv's threads
+    endCore(handle);
+    waitForEndings();
 }
 
 void PaneroMpv::wakeup(void *context)
@@ -231,6 +279,32 @@ void PaneroMpv::drain()
     }
 }
 
+QString PaneroMpv::text(const char *name) const
+{
+    char *value = mpv_get_property_string(m_handle, name);
+    const QString text = value ? QString::fromUtf8(value) : QString();
+    mpv_free(value);
+    return text;
+}
+
+QString PaneroMpv::pathOf(const mpv_event_end_file *end) const
+{
+#if MPV_CLIENT_API_VERSION >= MPV_MAKE_VERSION(1, 108)
+    // (it is no longer the file at hand when this is read)
+    int64_t count = 0;
+    mpv_get_property(m_handle, "playlist-count", MPV_FORMAT_INT64, &count);
+    for (int64_t i = 0; i < count; ++i) {
+        const QByteArray entry = "playlist/" + QByteArray::number(qint64(i));
+        int64_t id = -1;
+        if (mpv_get_property(m_handle, (entry + "/id").constData(), MPV_FORMAT_INT64, &id) >= 0 && id == end->playlist_entry_id)
+            return text((entry + "/filename").constData());
+    }
+#else
+    Q_UNUSED(end)
+#endif
+    return QString();
+}
+
 void PaneroMpv::handle(mpv_event *event)
 {
     switch (event->event_id) {
@@ -249,9 +323,7 @@ void PaneroMpv::handle(mpv_event *event)
         emitChanged(false);
         return;
     case MPV_EVENT_FILE_LOADED: {
-        char *path = mpv_get_property_string(m_handle, "path");
-        m_path = path ? QString::fromUtf8(path) : QString();
-        mpv_free(path);
+        m_path = text("path");
         m_loaded = true;
         if (tracing())
             qInfo("ui: player loaded %s", qPrintable(QFileInfo(m_path).fileName()));
@@ -286,7 +358,7 @@ void PaneroMpv::handle(mpv_event *event)
             m_loadTimer.invalidate();
             if (tracing())
                 qInfo("ui: player failed: %s", qPrintable(m_error));
-            Q_EMIT failed(m_error);
+            Q_EMIT failed(pathOf(end), m_error);
             emitChanged(false);
         }
         return;

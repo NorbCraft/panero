@@ -9,10 +9,12 @@
 
 #include "paneropdfdocument.h"
 #include "paneropdffill.h"
+#include "paneropdfsigned.h"
 #include "paneropdfview.h"
 #include "../ToolKit/panerosafewriter.h"
 
 #include <QHash>
+#include <QJsonObject>
 #include <QList>
 #include <QObject>
 #include <QPointer>
@@ -26,6 +28,7 @@ class PaneroSegmented;
 class PaneroSwatch;
 class PaneroToolHost;
 class PaneroToolTile;
+class PaneroUnsaved;
 class QAction;
 class QButtonGroup;
 class QLabel;
@@ -66,7 +69,7 @@ public:
 
     /// The panel for the right side of the reader.
     QWidget *panel() const { return m_panel; }
-    void begin(const QString &path, const std::shared_ptr<PaneroPdfDocument> &document);
+    void begin(const QString &path, const PaneroSafeWriter::Original &original, const std::shared_ptr<PaneroPdfDocument> &document);
     void end();
     bool isActive() const { return m_active; }
     bool isBusy() const { return m_busy; }
@@ -90,6 +93,10 @@ Q_SIGNALS:
     void leaveRequested();
     /// The new file is in place: the window opens it again at @p page.
     void saved(const QString &path, int page, const QString &message);
+    /// The changes are in a new file, @p path; the PDF itself stayed as it is.
+    void savedCopy(const QString &path, int page, const QString &message);
+    /// Something to tell the user in passing.
+    void message(const QString &text);
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
@@ -119,13 +126,19 @@ private:
     void setNoteTool(int tool);
     void trace(const QString &text) const;
     void traceGeometry();
+    /// What is kept while it is not saved, and the way back from it (review 3-8).
+    QJsonObject state() const;
+    void restore(const QJsonObject &state);
 
     // fields
     void loadFields();
     void createEditors(const QList<PaneroPdfDocument::FormField> &fields);
     QWidget *createEditor(const PaneroPdfDocument::FormField &field, int index);
     void placeEditors();
+    /// The user changed the field at @p index: the other places of the same field follow.
     void fieldEdited(int index);
+    void remember(const Field &field, const PaneroPdfDocument::FieldValue &value);
+    void setEditor(const Field &field, const PaneroPdfDocument::FieldValue &value);
     PaneroPdfDocument::FieldValue valueOf(const Field &field) const;
     bool isOriginal(const Field &field, const PaneroPdfDocument::FieldValue &value) const;
     void ensureVisible(const Field &field);
@@ -164,7 +177,10 @@ private:
     // saving
     void fail(const QString &text, const QString &detail = QString());
     void setBusy(bool busy);
+    /// Into the PDF itself, or into @p to's copy.
+    void write(const PaneroPdfSigned::Answer &to, const PaneroSafeWriter::State &state);
     void written(const QString &problem);
+    void placeCopy();
     void trashed(const QUrl &copy);
     void committed(const PaneroSafeWriter::Commit &commit);
 
@@ -218,7 +234,11 @@ private:
     QPointF m_textAt;
 
     PaneroSafeWriter::Original m_original;
+    PaneroUnsaved *m_unsaved;
+    QJsonObject m_kept; ///< from last time, until the fields are there
     QSharedPointer<QTemporaryFile> m_staged;
+    PaneroPdfSigned::Answer m_to; ///< where the changes go, while they are written
+    QString m_stagedCopy;
     QString m_activityKey;
     bool m_savingSignatures = false;
 };

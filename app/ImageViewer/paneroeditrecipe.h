@@ -95,6 +95,11 @@ PaneroEditRecipe turned(const PaneroEditRecipe &recipe, int step);
 /// @p recipe mirrored left and right (@p horizontal) or top and bottom; the
 /// frame and the angle follow.
 PaneroEditRecipe flipped(const PaneroEditRecipe &recipe, bool horizontal);
+/// @p recipe with another angle (tenths of a degree), for a photo of @p source pixels: the markup
+/// stays on what it was drawn on. The crop frame is the caller's.
+PaneroEditRecipe straightened(const PaneroEditRecipe &recipe, const QSize &source, int straighten);
+/// @p recipe with the turns, flips, angle and crop of @p other; its markup stays on what it was drawn on.
+PaneroEditRecipe withGeometryOf(const PaneroEditRecipe &recipe, const PaneroEditRecipe &other, const QSize &source);
 /// True when the whole-photo path can make an image this size (64 MP).
 bool validSize(const QSize &size);
 /// True when the editor can save an image this size (256 MP, in bands).
@@ -122,8 +127,9 @@ PaneroTone autoColour(const QImage &image, const PaneroTone &tone);
 /// markup's) lie on @p output, an image of the recipe made from a photo of
 /// @p source pixels (@p showCropCanvas: the crop tool's whole photo).
 QRectF markupFrame(const QSize &source, const PaneroEditRecipe &recipe, const QSize &output, bool showCropCanvas = false);
-/// Paints the recipe's markup on @p image, made from a photo of @p source pixels.
-void applyMarkup(QImage &image, const QSize &source, const PaneroEditRecipe &recipe, bool showCropCanvas = false);
+/// Paints the recipe's markup on @p image, made from a photo of @p source pixels. @p photoPixel:
+/// the pixels of @p image for one of the finished photo (a small preview; PaneroMarkupOps::paint()).
+void applyMarkup(QImage &image, const QSize &source, const PaneroEditRecipe &recipe, bool showCropCanvas = false, double photoPixel = 1);
 QImage apply(const QImage &image, const PaneroEditRecipe &recipe, bool showCropCanvas = false,
              const QSize &limit = QSize());
 /// The saved photo: apply() for photos up to 64 megapixels; larger ones in

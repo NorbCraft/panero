@@ -116,9 +116,27 @@ private Q_SLOTS:
         QCOMPARE(describe(edit), QStringLiteral("3r 1 2 b1r b2 4 6rr"));
         QCOMPARE(edit.qpdfArguments(QStringLiteral("/d/.out.pdf")),
                  QStringList({"/d/a.pdf", "--pages", ".", "3,1-2", "/d/b.pdf", "1-2", ".", "4,6", "--", "--rotate=+90:1,4", "--rotate=+180:7", "/d/.out.pdf"}));
-        // some pages only (Extract): numbered in the new file
+        // some pages only (Extract): numbered in the new file, which starts empty
         QCOMPARE(edit.qpdfArguments(QStringLiteral("/d/x.pdf"), {6, 0}),
-                 QStringList({"/d/a.pdf", "--pages", ".", "3,6", "--", "--rotate=+90:1", "--rotate=+180:2", "/d/x.pdf"}));
+                 QStringList({"--empty", "--pages", "/d/a.pdf", "3,6", "--", "--rotate=+90:1", "--rotate=+180:2", "/d/x.pdf"}));
+    }
+
+    void restoresFromAnEarlierWindow()
+    {
+        PaneroPdfPageEdit edit;
+        edit.reset(QStringLiteral("/d/a.pdf"), 3);
+        QVERIFY(edit.restore({"/d/a.pdf", "/d/b.pdf"}, {{0, 2, 1}, {1, 0, 0}, {0, 0, 0}}));
+        QCOMPARE(describe(edit), QStringLiteral("3r b1 1"));
+        QVERIFY(edit.isChanged());
+        edit.undo(); // one step
+        QCOMPARE(describe(edit), QStringLiteral("1 2 3"));
+        // a list that does not belong to this file changes nothing
+        QVERIFY(!edit.restore({"/d/other.pdf"}, {{0, 0, 0}}));
+        QVERIFY(!edit.restore({"/d/a.pdf"}, {{0, 3, 0}}));
+        QVERIFY(!edit.restore({"/d/a.pdf"}, {{1, 0, 0}}));
+        QVERIFY(!edit.restore({"/d/a.pdf"}, {}));
+        QCOMPARE(describe(edit), QStringLiteral("1 2 3"));
+        QVERIFY(!edit.isChanged());
     }
 
     void splits()

@@ -12,12 +12,13 @@
 # Undo brings both originals back byte for byte. The edit bar's paste button
 # has the same command in its menu.
 set -euo pipefail
+source "$(dirname "$0")/lib/test-env.sh"
 
 root=$(cd "$(dirname "$0")/../.." && pwd)
 stage="${PANERO_TEST_STAGE:-$root/build/stage}"
 [ -x "$stage/usr/bin/panero" ] || { echo "Stage the app in $stage first." >&2; exit 2; }
 profile=$(mktemp -d /tmp/panero-paste.XXXXXX)
-trap 'rm -rf "$profile"' EXIT
+test_on_exit 'test_remove "$profile"'
 PANERO_DEV_HOME="$profile" "$root/dev/scripts/dev-seed-config.sh" >/dev/null
 mkdir -p "$profile"/{photos,cache,data,run}
 chmod 700 "$profile/run"
@@ -26,6 +27,7 @@ convert -size 480x320 gradient:purple-yellow -quality 90 "$profile/photos/b.jpg"
 convert -size 320x200 gradient:green-white "$profile/photos/c.png"
 convert -size 200x120 gradient:red-blue "$profile/photos/e.gif"
 convert -size 300x100 gradient:black-white -quality 90 "$profile/photos/f.jpg"
+python3 -I "$root/dev/scripts/lib/make-dng.py" "$profile/photos/g.dng"
 
 export HOME="$profile" XDG_CONFIG_HOME="$profile/config" XDG_DATA_HOME="$profile/data"
 export XDG_CACHE_HOME="$profile/cache" XDG_RUNTIME_DIR="$profile/run"
@@ -44,7 +46,7 @@ trash=$profile/data/Trash/files
 log=$profile/app.log
 sums() { (cd "$photos" && sha256sum "$@"); }
 sums a.jpg b.jpg c.png e.gif f.jpg >"$profile/originals.sha256"
-"$bin" --image-viewer "$photos/a.jpg" "$photos/b.jpg" "$photos/c.png" "$photos/e.gif" "$photos/f.jpg" >"$log" 2>&1 &
+"$bin" --image-viewer "$photos/a.jpg" "$photos/b.jpg" "$photos/c.png" "$photos/e.gif" "$photos/f.jpg" "$photos/g.dng" >"$log" 2>&1 &
 owner=$!
 cleanup() {
     status=$?
@@ -187,4 +189,29 @@ key Escape
 xdotool windowfocus "$viewer"
 key Escape
 echo "PASS  The edit bar's paste button offers Paste Edit to Marked Photos in its menu"
+
+# A RAW photo: its edit is the .xmp file. Pasted twice; then another program changes that
+# file: Undo brings the first edit back and keeps the newer one in the Trash (review 1-18).
+unmark() { go_to "$1" "$2"; key Insert; }
+xdotool windowfocus "$viewer"
+unmark a.jpg Left; unmark b.jpg Right; unmark c.png Right; unmark e.gif Right; unmark g.dng Right
+paste_raw() { # answers the question, waits for the end of the paste
+    local n; n=$(count 'paste edit done mode=replace copies=0 replaced=0 sidecars=1')
+    paste_from_menu
+    ask=$(wait_window '^Paste the edit of a\.jpg to the marked photo\?$'); xdotool windowfocus "$ask"; key alt+r
+    wait_log 'paste edit done mode=replace copies=0 replaced=0 sidecars=1' $((n + 1))
+}
+printf '<x:xmpmeta xmlns:x="adobe:ns:meta/"><!-- first --></x:xmpmeta>' >"$photos/g.dng.xmp"
+cp "$photos/g.dng.xmp" "$profile/first.xmp"
+paste_raw
+! cmp -s "$photos/g.dng.xmp" "$profile/first.xmp"
+printf '<!-- newer -->' >>"$photos/g.dng.xmp"
+cp "$photos/g.dng.xmp" "$profile/newer.xmp"
+xdotool windowfocus "$viewer"
+key ctrl+z
+wait_log 'paste edit undone restored=1 removed=0 failed=0'
+cmp "$photos/g.dng.xmp" "$profile/first.xmp"
+[[ -e "$trash/g.dng.xmp" ]] || { echo 'FAIL  the newer edit of the RAW photo is gone' >&2; exit 1; }
+cmp "$trash/g.dng.xmp" "$profile/newer.xmp"
+echo 'PASS  Undo on a RAW photo: the first edit is back, the newer one is in the Trash'
 X11

@@ -6,6 +6,7 @@
 */
 
 #include "krpreviewjob.h"
+#include "../ToolKit/paneroimagefile.h"
 
 #include "krpreviews.h"
 #include "PanelView/krview.h"
@@ -14,6 +15,7 @@
 #include "../FileSystem/paneroslowpaths.h"
 #include "../icon.h"
 #include "../defaults.h"
+#include "../../plugins/krarc/paneroarchivebus.h"
 
 #include <stdio.h>
 
@@ -152,6 +154,7 @@ void KrPreviewJob::startFolderPreview(KrViewItem *item, int size)
             if (!type.name().startsWith(QLatin1String("image/")) || files.fileInfo().size() > 32 * 1024 * 1024)
                 continue;
             QImageReader reader(file);
+            paneroPrepareReader(reader, file);
             const QSize dimensions = reader.size();
             if (dimensions.isEmpty() || qint64(dimensions.width()) * dimensions.height() > 48 * 1024 * 1024)
                 continue;
@@ -215,9 +218,8 @@ void KrPreviewJob::slotStartJob()
     }
     QStringList allPlugins = KIO::PreviewJob::availablePlugins();
     _job = new KIO::PreviewJob(list, QSize(size, size), &allPlugins);
-    _job->setOverlayIconAlpha(0);
-    _job->setOverlayIconSize(0);
     _job->setScaleType(KIO::PreviewJob::ScaledAndCached);
+    _job->addMetaData(QLatin1String(PaneroArchiveBus::MayAsk), QStringLiteral("0")); // nobody asked for these pictures
     connect(_job, &KIO::PreviewJob::gotPreview, this, &KrPreviewJob::slotGotPreview);
     connect(_job, &KIO::PreviewJob::failed, this, &KrPreviewJob::slotFailed);
     connect(_job, &KIO::PreviewJob::result, this, &KrPreviewJob::slotJobResult);

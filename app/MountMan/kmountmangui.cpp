@@ -9,11 +9,11 @@
 
 #include "kmountmangui.h"
 #include "../krglobal.h"
+#include "../ToolKit/paneromaximized.h"
 #include "../icon.h"
 #include "../Dialogs/krspecialwidgets.h"
 #include "../defaults.h"
 #include "../FileSystem/filesystem.h"
-#include "../compat.h"
 
 // QtCore
 #include <QCryptographicHash>
@@ -31,12 +31,12 @@
 #include <QCheckBox>
 #include <QMenu>
 #include <QPushButton>
+#include <QStorageInfo>
 
 #include <KConfigCore/KSharedConfig>
 #include <KI18n/KLocalizedString>
 #include <KWidgetsAddons/KMessageBox>
 #include <KWidgetsAddons/KGuiItem>
-#include <KIOCore/KDiskFreeSpaceInfo>
 #include <KIOCore/KMountPoint>
 #include <KCodecs/KCodecs>
 
@@ -97,7 +97,7 @@ KMountManGUI::KMountManGUI(KMountMan *mntMan) : QDialog(mntMan->parentWindow),
         resize(600, 300);
 
     if (group.readEntry("Window Maximized",  false))
-        showMaximized();
+        PaneroMaximized::show(this);
     else
         show();
 
@@ -115,7 +115,7 @@ KMountManGUI::~KMountManGUI()
 
     group.writeEntry("Window Width", sizeX);
     group.writeEntry("Window Height", sizeY);
-    group.writeEntry("Window Maximized", isMaximized());
+    group.writeEntry("Window Maximized", PaneroMaximized::is(this));
     group.writeEntry("Last State", mountList->header()->saveState());
     group.writeEntry("ShowOnlyRemovable", cbShowOnlyRemovable->isChecked());
 }
@@ -213,15 +213,15 @@ void KMountManGUI::getSpaceData()
         if (mountMan->invalidFilesystem(it->mountType())) {
             continue;
         }
-        KDiskFreeSpaceInfo info = KDiskFreeSpaceInfo::freeSpaceInfo(it ->mountPoint());
-        if(!info.isValid()) {
+        const QStorageInfo info(it->mountPoint());
+        if (!info.isValid() || !info.isReady()) {
             continue;
         }
         fsData data;
         data.setMntPoint(it ->mountPoint());
         data.setMounted(true);
-        data.setTotalBlks(info.size() / 1024);
-        data.setFreeBlks(info.available() / 1024);
+        data.setTotalBlks(info.bytesTotal() / 1024);
+        data.setFreeBlks(info.bytesAvailable() / 1024);
         data.setName(it->mountedFrom());
         data.setType(it->mountType());
         fileSystems.append(data);
@@ -395,7 +395,7 @@ void KMountManGUI::clicked(QTreeWidgetItem *item, const QPoint & pos)
     fsData *system = getFsData(item);
     // create the menu
     QMenu popup;
-    popup.setTitle(i18n("MountMan"));
+    popup.setTitle(i18n("Mount Manager"));
     if (!system->mounted()) {
         QAction *mountAct = popup.addAction(i18n("Mount"));
         mountAct->setData(QVariant(MOUNT_ID));

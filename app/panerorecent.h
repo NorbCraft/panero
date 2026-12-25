@@ -53,7 +53,8 @@ public:
     void remove(const QUrl &url);
     void clear();
 
-    /// "Panero Appearance"/"Show Recent" (default true).
+    /// "Panero Appearance"/"Show Recent" (default true). Hidden, nothing is recorded and
+    /// what was recorded is forgotten.
     static bool shown();
     static void setShown(bool on);
 
@@ -64,6 +65,7 @@ private:
     PaneroRecent();
     void note(const QUrl &url, bool folder);
     void start();
+    void forget();
     void save() const;
     void watchDesktopList();
 

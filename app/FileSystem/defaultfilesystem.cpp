@@ -57,8 +57,10 @@ struct SlowListing {
     bool exists = false;
     bool opened = false;
     bool accessible = false;
+    int code = 0; ///< errno, when it could not be opened
     QList<FileSystem::LocalStat> entries;
     quint64 signature = 0;
+    int leftOut = 0; ///< hidden files that are not in the list
 };
 
 namespace
@@ -99,8 +101,10 @@ bool readGvfsFolder(SlowListing &listing, const QString &path, bool showHidden)
     }
     quint64 signature = 0;
     for (const PaneroGioListing::Entry &e : qAsConst(entries)) {
-        if (!showHidden && (e.name.startsWith(QLatin1Char('.')) || hidden.contains(e.name)))
+        if (!showHidden && (e.name.startsWith(QLatin1Char('.')) || hidden.contains(e.name))) {
+            ++listing.leftOut;
             continue;
+        }
         ++signature;
         FileSystem::LocalStat entry;
         if (e.isSymlink) {
@@ -157,8 +161,10 @@ void readSlowFolder(SlowListing &listing, const QString &path, bool showHidden)
         return;
     listing.exists = true;
     QT_DIR *dir = QT_OPENDIR(encoded.constData());
-    if (!dir)
+    if (!dir) {
+        listing.code = errno;
         return;
+    }
     listing.opened = true;
     listing.accessible = ::access(encoded.constData(), X_OK) == 0;
     QT_DIRENT *dirEnt;
@@ -166,8 +172,10 @@ void readSlowFolder(SlowListing &listing, const QString &path, bool showHidden)
         const QString name = QString::fromLocal8Bit(dirEnt->d_name);
         if (name == QLatin1String(".") || name == QLatin1String(".."))
             continue;
-        if (!showHidden && name.startsWith(QLatin1Char('.')))
+        if (!showHidden && name.startsWith(QLatin1Char('.'))) {
+            ++listing.leftOut;
             continue;
+        }
         names << name;
     }
     QT_CLOSEDIR(dir);
@@ -277,7 +285,7 @@ DefaultFileSystem::DefaultFileSystem()
 
 void DefaultFileSystem::copyFiles(const QList<QUrl> &urls, const QUrl &destination,
                             KIO::CopyJob::CopyMode mode, bool showProgressInfo,
-                            JobMan::StartMode startMode)
+                            JobMan::StartMode startMode, const QList<QUrl> &madeFolders)
 {
     // resolve relative path before resolving symlinks
     const QUrl dest = resolveRelativePath(destination);
@@ -285,6 +293,7 @@ void DefaultFileSystem::copyFiles(const QList<QUrl> &urls, const QUrl &destinati
     KIO::JobFlags flags = showProgressInfo ? KIO::DefaultFlags : KIO::HideProgressInfo;
 
     KrJob *krJob = KrJob::createCopyJob(mode, urls, dest, flags);
+    krJob->setMadeFolders(madeFolders);
     // destination can be a full path with filename when copying/moving a single file
     const QUrl destDir = dest.adjusted(QUrl::RemoveFilename);
     connect(krJob, &KrJob::started, this, [=](KIO::Job *job) { connectJobToDestination(job, destDir); });
@@ -419,7 +428,8 @@ void DefaultFileSystem::updateFilesystemInfo()
 
     // Panero: on a cloud/network mount statfs is a network request; use a
     // cached value and refresh it in the background
-    if (PaneroSlowPaths::isSlowPath(path)) {
+    const QString server = PaneroSlowPaths::serverMount(path);
+    if (!server.isEmpty() || PaneroSlowPaths::isSlowPath(path)) {
         struct SpaceInfo {
             KIO::filesize_t size = 0;
             KIO::filesize_t available = 0;
@@ -427,15 +437,16 @@ void DefaultFileSystem::updateFilesystemInfo()
             bool running = false;
         };
         static QHash<QString, SpaceInfo> cache;
-        const QString root = PaneroSlowPaths::mountRoot(path);
+        const QString root = server.isEmpty() ? PaneroSlowPaths::mountRoot(path) : server;
+        const QString kind = server.isEmpty() ? QStringLiteral("cloud") : QStringLiteral("network");
         _mountPoint = root;
         SpaceInfo &entry = cache[root];
         const qint64 now = QDateTime::currentMSecsSinceEpoch();
         if (entry.time > 0)
-            emit fileSystemInfoChanged("", QStringLiteral("cloud"), entry.size, entry.available);
+            emit fileSystemInfoChanged("", kind, entry.size, entry.available);
         else
-            emit fileSystemInfoChanged(i18n("Reading space information..."), QStringLiteral("cloud"), 0, 0);
-        if (!entry.running && now - entry.time > 2 * 60 * 1000) {
+            emit fileSystemInfoChanged(i18n("Reading space information…"), kind, 0, 0);
+        if (!entry.running && now - entry.time > (server.isEmpty() ? 2 * 60 * 1000 : 3000)) {
             entry.running = true;
             struct Space {
                 bool valid = false;
@@ -443,7 +454,7 @@ void DefaultFileSystem::updateFilesystemInfo()
                 KIO::filesize_t available = 0;
             };
             auto *watcher = new QFutureWatcher<Space>(this);
-            connect(watcher, &QFutureWatcher<Space>::finished, this, [this, watcher, root]() {
+            connect(watcher, &QFutureWatcher<Space>::finished, this, [this, watcher, root, kind]() {
                 const Space info = watcher->result();
                 watcher->deleteLater();
                 SpaceInfo &e = cache[root];
@@ -453,8 +464,8 @@ void DefaultFileSystem::updateFilesystemInfo()
                 e.size = info.size;
                 e.available = info.available;
                 e.time = QDateTime::currentMSecsSinceEpoch();
-                if (_currentDirectory.isLocalFile() && PaneroSlowPaths::mountRoot(_currentDirectory.path()) == root)
-                    emit fileSystemInfoChanged("", QStringLiteral("cloud"), e.size, e.available);
+                if (_currentDirectory.isLocalFile() && _mountPoint == root)
+                    emit fileSystemInfoChanged("", kind, e.size, e.available);
             });
             watcher->setFuture(QtConcurrent::run([root]() {
                 const KDiskFreeSpaceInfo info = KDiskFreeSpaceInfo::freeSpaceInfo(root);
@@ -492,7 +503,15 @@ bool DefaultFileSystem::refreshInternal(const QUrl &directory, bool onlyScan)
         return false;
     }
 
-    delete _watcher; // stop watching the old dir
+    // Stop watching the old dir. The same one goes on being watched while it is read again:
+    // what another program adds meanwhile was never shown, and a large folder has a watch for
+    // each of its files.
+    if (_watcher && (onlyScan || !directory.isLocalFile() || QDir::cleanPath(directory.toLocalFile()) != _currentDirectory.toLocalFile()))
+        delete _watcher;
+    if (_changedTimer)
+        _changedTimer->stop(); // it is read now
+    if (!_currentDirectory.matches(directory, QUrl::StripTrailingSlash))
+        _readTook = 0;
 
     if (directory.isLocalFile()) {
         qDebug() << "start local refresh to URL=" << directory.toDisplayString();
@@ -504,6 +523,7 @@ bool DefaultFileSystem::refreshInternal(const QUrl &directory, bool onlyScan)
 
     // start the listing job
     KIO::ListJob *job = KIO::listDir(_currentDirectory, KIO::HideProgressInfo, showHiddenFiles());
+    _refreshJob = job;
     connect(job, &KIO::ListJob::entries, this, &DefaultFileSystem::slotAddFiles);
     connect(job, &KIO::ListJob::redirection, this, &DefaultFileSystem::slotRedirection);
     connect(job, &KIO::ListJob::permanentRedirection, this, &DefaultFileSystem::slotRedirection);
@@ -535,7 +555,9 @@ void DefaultFileSystem::slotListResult(KJob *job)
         // we failed to refresh
         _listError = true;
         qDebug() << "error=" << job->errorString() << "; text=" << job->errorText();
-        emit error(job->errorString()); // display error message (in panel)
+        _cancelled = job->error() == KIO::ERR_USER_CANCELED; // no message: the user knows
+        if (!_cancelled)
+            emit error(job->errorString()); // display error message (in panel)
     }
 }
 
@@ -582,9 +604,12 @@ void DefaultFileSystem::slotWatcherDirty(const QString& path)
         //   2. during and after a file operation (create/delete/rename/touch) inside this directory
         // KDirWatcher doesn't reveal the name of changed directories and we have to refresh.
         // (QFileSystemWatcher in Qt5.7 can't help here either)
-        refresh();
+        refreshChanged();
         return;
     }
+
+    if (putOff())
+        return;
 
     const QString name = QUrl::fromLocalFile(path).fileName();
 
@@ -593,7 +618,7 @@ void DefaultFileSystem::slotWatcherDirty(const QString& path)
         qWarning() << "file not found (unexpected), path=" << path;
         // this happens at least for cifs mounted filesystems: when a new file is created, a dirty
         // signal with its file path but no other signals are sent (buggy behaviour of KDirWatch)
-        refresh();
+        refreshChanged();
         return;
     }
 
@@ -603,6 +628,46 @@ void DefaultFileSystem::slotWatcherDirty(const QString& path)
     emit updatedFileItem(newFileItem);
 
     delete fileItem;
+}
+
+/// The time of the last change in the folder, in nanoseconds; 0 where it is not known.
+static qint64 folderTime(const QString &path)
+{
+#ifdef Q_OS_WIN
+    Q_UNUSED(path)
+    return 0;
+#else
+    QT_STATBUF st;
+    return QT_STAT(QFile::encodeName(path).constData(), &st) == 0 ? qint64(st.st_mtim.tv_sec) * 1000000000 + st.st_mtim.tv_nsec : 0;
+#endif
+}
+
+void DefaultFileSystem::catchUp()
+{
+    if (_watcher && _currentDirectory.isLocalFile() && folderTime(_currentDirectory.toLocalFile()) != _folderTime)
+        refreshChanged();
+}
+
+void DefaultFileSystem::refreshChanged()
+{
+    if (_changedTimer && _changedTimer->isActive())
+        return;
+    // nine tenths of the time are the user's
+    const qint64 wait = _readAt.isValid() && _readTook > 50 ? 9 * _readTook - _readAt.elapsed() : 0;
+    if (wait > 0) {
+        if (!_changedTimer) {
+            _changedTimer = new QTimer(this);
+            _changedTimer->setSingleShot(true);
+            connect(_changedTimer, &QTimer::timeout, this, &DefaultFileSystem::refreshChanged);
+        }
+        _changedTimer->start(int(qMin<qint64>(wait, 15000)));
+        return;
+    }
+    QElapsedTimer took;
+    took.start();
+    refresh();
+    _readTook = took.elapsed();
+    _readAt.start();
 }
 
 void DefaultFileSystem::slotWatcherDeleted(const QString& path)
@@ -625,7 +690,7 @@ bool DefaultFileSystem::refreshLocal(const QUrl &directory, bool onlyScan) {
     const QString path = KrServices::urlToLocalPath(directory);
 #endif
 
-    if (PaneroSlowPaths::isSlowPath(path))
+    if (PaneroSlowPaths::mayWait(path))
         return refreshSlow(directory, path, onlyScan);
     if (_slowTimer)
         _slowTimer->stop();
@@ -638,6 +703,7 @@ bool DefaultFileSystem::refreshLocal(const QUrl &directory, bool onlyScan) {
 
     // check if the new directory exists
     if (!QDir(path).exists()) {
+        delete _watcher;
         emit error(i18n("The folder %1 does not exist.", path));
         return false;
     }
@@ -673,16 +739,23 @@ bool DefaultFileSystem::refreshLocal(const QUrl &directory, bool onlyScan) {
     // Note: we are using low-level Qt functions here.
     // It's around twice as fast as using the QDir class.
 
+    if (!onlyScan)
+        startWatching(); // before the reading: see refreshInternal()
+
+    _folderTime = folderTime(path);
     QT_DIR* dir = QT_OPENDIR(path.toLocal8Bit());
     if (!dir) {
-        emit error(i18n("Cannot open the folder %1.", path));
+        const QString reason = cannotOpen(path, errno);
+        delete _watcher;
+        emit error(reason);
         return false;
     }
 
     // change directory to the new directory
     const QString savedDir = QDir::currentPath();
     if (!QDir::setCurrent(path)) {
-        emit error(i18nc("%1=folder path", "Access to %1 denied", path));
+        delete _watcher;
+        emit error(cannotOpen(path, EACCES));
         QT_CLOSEDIR(dir);
         return false;
     }
@@ -694,12 +767,13 @@ bool DefaultFileSystem::refreshLocal(const QUrl &directory, bool onlyScan) {
     while ((dirEnt = QT_READDIR(dir)) != nullptr) {
         name = QString::fromLocal8Bit(dirEnt->d_name);
 
-        // show hidden files?
-        if (!showHidden && name.left(1) == ".") continue;
-        // show file in .hidden file?
-        if (!showHidden && hiddenFiles.contains(name)) continue;
         // we don't need the "." and ".." entries
         if (name == "." || name == "..") continue;
+        // hidden files, and those a .hidden file names
+        if (!showHidden && (name.startsWith(QLatin1Char('.')) || hiddenFiles.contains(name))) {
+            ++_leftOut;
+            continue;
+        }
 
         FileItem* temp = createLocalFileItem(name);
         addFileItem(temp);
@@ -707,28 +781,44 @@ bool DefaultFileSystem::refreshLocal(const QUrl &directory, bool onlyScan) {
     // clean up
     QT_CLOSEDIR(dir);
     QDir::setCurrent(savedDir);
+
+    // KDirWatch compares whole seconds: of two changes in the same second it may report only the
+    // first (files stayed in the list although they were in the Trash). Once that second is over,
+    // look at the folder's exact time.
+    if (!onlyScan && QDateTime::currentMSecsSinceEpoch() - _folderTime / 1000000 < 1500) {
+        if (!_catchUpTimer) {
+            _catchUpTimer = new QTimer(this);
+            _catchUpTimer->setSingleShot(true);
+            connect(_catchUpTimer, &QTimer::timeout, this, &DefaultFileSystem::catchUp);
+        }
+        _catchUpTimer->start(1200);
+    }
 #endif
 
+#ifdef Q_OS_WIN
     if (!onlyScan)
         startWatching();
+#endif
 
     return true;
 }
 
 void DefaultFileSystem::startWatching()
 {
-    {
-        // start watching the new dir for file changes
-        _watcher = new KDirWatch(this);
-        // if the current dir is a link path the watcher needs to watch the real path - and signal
-        // parameters will be the real path
-        _watcher->addDir(realPath(), KDirWatch::WatchFiles);
-        connect(_watcher.data(), &KDirWatch::dirty, this, &DefaultFileSystem::slotWatcherDirty);
-        // NOTE: not connecting 'created' signal. A 'dirty' is send after that anyway
-        //connect(_watcher.data(), &KDirWatch::created, this, &DefaultFileSystem::slotWatcherCreated);
-        connect(_watcher.data(), &KDirWatch::deleted, this, &DefaultFileSystem::slotWatcherDeleted);
-        _watcher->startScan(false);
-    }
+    // if the current dir is a link path the watcher needs to watch the real path - and signal
+    // parameters will be the real path
+    const QString path = realPath();
+    if (_watcher && path == _watchedPath)
+        return;
+    delete _watcher;
+    _watcher = new KDirWatch(this);
+    _watchedPath = path;
+    _watcher->addDir(path, KDirWatch::WatchFiles);
+    connect(_watcher.data(), &KDirWatch::dirty, this, &DefaultFileSystem::slotWatcherDirty);
+    // NOTE: not connecting 'created' signal. A 'dirty' is send after that anyway
+    //connect(_watcher.data(), &KDirWatch::created, this, &DefaultFileSystem::slotWatcherCreated);
+    connect(_watcher.data(), &KDirWatch::deleted, this, &DefaultFileSystem::slotWatcherDeleted);
+    _watcher->startScan(false);
 }
 
 bool DefaultFileSystem::refreshSlow(const QUrl &directory, const QString &path, bool onlyScan)
@@ -750,6 +840,7 @@ bool DefaultFileSystem::refreshSlow(const QUrl &directory, const QString &path, 
     QFutureWatcher<void> watcher;
     auto *job = new PaneroListJob;
     QPointer<PaneroListJob> jobGuard(job);
+    _refreshJob = job; // also before it is announced: a closed tab stops it (dispose())
     QEventLoop loop;
     connect(&watcher, &QFutureWatcher<void>::finished, &loop, &QEventLoop::quit);
     connect(job, &KJob::finished, &loop, &QEventLoop::quit);
@@ -780,14 +871,15 @@ bool DefaultFileSystem::showSlowListing(const std::shared_ptr<SlowListing> &list
         return false;
     }
     if (!listing->opened) {
-        emit error(i18n("Cannot open the folder %1.", path));
+        emit error(cannotOpen(path, listing->code));
         return false;
     }
     if (!listing->accessible) {
-        emit error(i18nc("%1=folder path", "Access to %1 denied", path));
+        emit error(cannotOpen(path, EACCES));
         return false;
     }
 
+    _leftOut = listing->leftOut;
     QStringList subDirs;
     for (const FileSystem::LocalStat &entry : qAsConst(listing->entries)) {
         FileItem *item = createFileItemFromStat(entry, path);
@@ -800,7 +892,9 @@ bool DefaultFileSystem::showSlowListing(const std::shared_ptr<SlowListing> &list
     if (!onlyScan) {
         // list the next level ahead so opening a subfolder does not wait for
         // the network
-        PaneroSlowPaths::prefetchListings(subDirs);
+        const bool server = !PaneroSlowPaths::isSlowPath(path);
+        if (!server)
+            PaneroSlowPaths::prefetchListings(subDirs);
         // no KDirWatch here: addDir(WatchFiles) resolves the path and stats
         // every file in the GUI thread, each waiting for the drive (a frozen
         // window while rclone is busy, e.g. opening a file for another app).
@@ -809,17 +903,17 @@ bool DefaultFileSystem::showSlowListing(const std::shared_ptr<SlowListing> &list
         // show what is there now, then ask the provider for changes (not for a gvfs
         // folder just read: nothing stands between it and the device, and a phone
         // answers one request at a time; the check every 30 s follows)
-        if (!justRead || !PaneroSlowPaths::isGvfsPath(path))
+        if (!justRead || !(server || PaneroSlowPaths::isGvfsPath(path)))
             QTimer::singleShot(0, this, &DefaultFileSystem::revalidateSlowFolder);
         if (!_slowTimer) {
             _slowTimer = new QTimer(this);
-            _slowTimer->setInterval(30000);
             connect(_slowTimer, &QTimer::timeout, this, [this]() {
                 if (QGuiApplication::applicationState() == Qt::ApplicationActive)
                     revalidateSlowFolder();
             });
         }
-        _slowTimer->start();
+        // a server in the house is asked as often as KDirWatch does it for NFS
+        _slowTimer->start(server ? 5000 : 30000);
     }
     return true;
 }
@@ -829,7 +923,7 @@ void DefaultFileSystem::revalidateSlowFolder()
     if (_slowChecking || _isRefreshing || !_currentDirectory.isLocalFile())
         return;
     const QString path = _currentDirectory.toLocalFile();
-    if (!PaneroSlowPaths::isSlowPath(path))
+    if (!PaneroSlowPaths::mayWait(path))
         return;
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     if (path == _revalidatedPath && now - _revalidatedAt < 20000) {
@@ -856,7 +950,7 @@ void DefaultFileSystem::checkSlowFolder()
     if (_slowChecking || _isRefreshing || !_currentDirectory.isLocalFile())
         return;
     const QString path = _currentDirectory.toLocalFile();
-    if (!PaneroSlowPaths::isSlowPath(path))
+    if (!PaneroSlowPaths::mayWait(path))
         return;
     _slowChecking = true;
     auto listing = std::make_shared<SlowListing>();

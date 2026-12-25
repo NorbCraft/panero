@@ -8,15 +8,69 @@ bottom section.
 - **0.4.0~dev.2 test (asked 2026-12-03):** checks S1–D1 and N1 on
   https://claude.ai/artifact/Awj2cGJ91zv9N4RMtL4CBN (db doc
   `decisions/beta-dev2-test`). (dev.1 was answered: D-046.)
-- **0.12.0~dev.1 test, page `p31-dev1` (asked 2026-12-22):**
-  https://claude.ai/artifact/W8KoxrVhqnVtbVYdv32wfu (db doc
-  `tests/p31-dev1`; fallback `build/owner-pages/p31-dev1.html`, spec
-  `dev/pages/p31-dev1.json`): the dev.1 notes (A1 Extract Here, E1–E2
-  Send by E-mail, P1–P2 the portal restart, F1 Find's Name column, F2
-  the phone), Panero Text T1–T13, things to try X1–X7 (the mail program,
-  Panero's dialog in Firefox, a phone copy, Panero Text); questions Q1
-  F3 on a text file, Q2 Panero Text as the default program, Q3 where the
-  editor's settings are, N1 (fixes and the release, or another round).
+
+## Resolved (0.5.0~rc.2 and Windows, answered 2026-12-25, D-076 and D-077)
+
+- **0.5.0~rc.2 test, page `v050-rc2`** (https://claude.ai/artifact/G8ffCxaEwLNprLCFTYLUxV,
+  db doc `tests/v050-rc2`): everything accepted, N1 (a), R1 (a); in the chat: push 0.5.0
+  without a release, then Windows, then both together.
+- **Panero for Windows, page `win-decisions`**
+  (https://claude.ai/artifact/AGq1YiV2uuXCLFpHwXGPPr, db doc `tests/win-decisions`): as
+  recommended, except W6 (b) phones now, W12 (b) Windows' own question for administrator
+  rights, W13 (b) only the installer.
+
+## Resolved (0.5.0~rc.1, answered 2026-12-25, D-075)
+
+- **0.5.0~rc.1 test, page `v050-rc1`** (https://claude.ai/artifact/Fn98b1hoktszQSPRXJhdCK,
+  db doc `tests/v050-rc1`): every picture accepted; T1 (New Window; Panero in front
+  after a double click on a photo) and T4 (a message after Undo) with notes, both
+  done in 0.5.0~rc.2; T5 and T6 not tried. R1 (c) another build first, R2 (a) the
+  old branches on GitHub go after the push and the archive tags are pushed, R3 (a)
+  issues 17 and 27 are closed after the release, R4 (a) the old stash (deleted).
+
+## Resolved (0.12.0~dev.3, answered 2026-12-25, D-074)
+
+- **0.12.0~dev.3 test, page `p31-dev3`** (https://claude.ai/artifact/JWL5mMqGvjx333Px5pSTu3,
+  db doc `tests/p31-dev3`): every picture accepted; X1, X2 and X4 with notes and
+  one general note about the toolbar (all fixed, D-074), X5 and X6 not tried.
+  N1 (a) second review, then the merge; G1 (a) delete the old branches, keep the
+  history; G2 (c) no push yet; G3 (b) the test builds' tags stay here.
+
+## Resolved (the version numbers, answered 2026-12-25, D-073)
+
+- **What number does the next public release get?** 0.5.0, and after it the last
+  number grows (the owner: "we will keep 050 and it's perfect").
+
+## Resolved (the full review and 0.12.0~dev.2, answered 2026-12-23, D-070)
+
+- **Decisions on the full review, page `review-012`**
+  (https://claude.ai/artifact/7nX1YnDCBpkATLMFBBs8Yd, db doc
+  `tests/review-012`): every group as recommended; Q1 (a) one Panero, Q2 (a)
+  Extract asks as Copy does, Q3 (a) a message after moving to the Trash, Q4
+  (a) ask before a public Google link, Q5 (a) the boxes stay ticked, Q6 (b)
+  no AppImage in the next release, Q7 (a) the owner switches the setting on,
+  the history stays, Q8 (a) with a third build for what is "later", Q9 (a) a
+  short second review. Notes: push when finished; an idea for a cloud icon
+  in the system tray, to be proposed, not built.
+- **0.12.0~dev.2 test, page `p31-dev2`**
+  (https://claude.ai/artifact/AAGeutnebPbsSXggtwAHcf, db doc
+  `tests/p31-dev2`): everything accepted, X1–X5 work, N1 (a). Q1 (a) with
+  the note: thumbnails or the list as in Panero, and the quick preview.
+
+## Resolved (0.12.0~dev.1, answered 2026-12-22, D-069)
+
+- **0.12.0~dev.1 test, page `p31-dev1`** (https://claude.ai/artifact/W8KoxrVhqnVtbVYdv32wfu,
+  db doc `tests/p31-dev1`): every picture accepted except F1 (Find's Name
+  column: the normal view, only resizable); X2 (Panero's dialog in
+  Firefox: the page's command could not work) and X4 (Panero Text: on
+  Wayland a second file stayed behind) problems. Q1 (a) F3 and F4 both
+  open Panero Text, Q2 (a) Panero Text the default program for text, Q3
+  (a) the editor's settings under View › More. N1 (b) another round.
+  Notes: Panero Text in place of Krusader's viewer and editor; a photo
+  opened from elsewhere shows in a new tab of the left panel; VS Code's
+  frozen Save (the sound system, not Panero). During the round: the Open
+  and Save dialog like Panero itself, in every situation, also without
+  Files. All done in 0.12.0~dev.2.
 
 ## Resolved (0.11.0~dev.1, answered 2026-12-22, D-067)
 

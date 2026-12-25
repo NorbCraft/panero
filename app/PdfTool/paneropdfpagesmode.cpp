@@ -17,6 +17,7 @@
 #include "../ToolKit/panerotoolchrome.h"
 #include "../ToolKit/panerotoolicons.h"
 #include "../ToolKit/panerotrashcopy.h"
+#include "../ToolKit/panerowork.h"
 #include "../Tools/panerotoolhost.h"
 
 #include <KLocalizedString>
@@ -28,6 +29,8 @@
 #include <QFileInfo>
 #include <QFutureWatcher>
 #include <QGuiApplication>
+#include <QJsonArray>
+#include <QJsonObject>
 #include <QKeyEvent>
 #include <QMainWindow>
 #include <QMimeData>
@@ -54,6 +57,41 @@ namespace
 constexpr int NumberHeight = 20;
 constexpr int Padding = 10;
 const char PagesMime[] = "application/x-panero-pdf-pages";
+
+/// A file whose pages come in.
+struct Opened {
+    QString path; ///< the PDF; for a photo the page it was written as
+    QString name; ///< the file chosen
+    QString photo; ///< the photo, when it is one
+    QSizeF pageSize; ///< what its page was made to fit
+    std::shared_ptr<PaneroPdfDocument> document;
+    PaneroPdfDocument::Status status = PaneroPdfDocument::Status::Damaged;
+};
+
+/// Opens @p path (on a worker). A photo is first written as a one-page PDF in @p photoFolder,
+/// on a page like @p pageSize.
+Opened openPages(const QString &path, const QSizeF &pageSize, const QString &photoFolder)
+{
+    Opened file;
+    file.path = QFileInfo(path).absoluteFilePath();
+    file.name = QFileInfo(path).fileName();
+    if (PaneroPdfPhotoPage::isPhoto(path)) {
+        QTemporaryFile page(photoFolder + QStringLiteral("/photo-XXXXXX.pdf"));
+        page.setAutoRemove(false);
+        if (photoFolder.isEmpty() || !page.open())
+            return file;
+        page.close();
+        if (!PaneroPdfPhotoPage::write(file.path, pageSize, page.fileName()).isEmpty()) {
+            QFile::remove(page.fileName());
+            return file;
+        }
+        file.photo = file.path;
+        file.pageSize = pageSize;
+        file.path = page.fileName();
+    }
+    file.document = PaneroPdfDocument::open(file.path, QByteArray(), &file.status);
+    return file;
+}
 
 bool tracing()
 {
@@ -394,6 +432,7 @@ PaneroPdfPagesMode::PaneroPdfPagesMode(QMainWindow *window, PaneroToolHost *host
     : QObject(window)
     , m_window(window)
     , m_host(host)
+    , m_unsaved(new PaneroUnsaved(QStringLiteral("pdf-pages"), this))
 {
     m_grid = new PagesGrid;
     m_grid->setObjectName(QStringLiteral("pdfPagesGrid"));
@@ -473,7 +512,7 @@ void PaneroPdfPagesMode::buildBar(QMainWindow *window)
     m_bar->addStretch();
     m_cancel = new QAction(PaneroToolIcons::icon(QStringLiteral("dialog-cancel")), i18n("Cancel"), this);
     m_cancel->setToolTip(i18n("Leave Pages without saving (Esc)"));
-    m_bar->addButton(m_cancel, Qt::ToolButtonTextBesideIcon);
+    m_bar->addFixed(m_cancel);
     m_save = make("document-save", i18n("Save"), QKeySequence::Save);
     m_save->setToolTip(i18n("Write the pages into the file; the original goes to the Trash (Ctrl+S)"));
     m_bar->addPrimary(m_save);
@@ -525,14 +564,23 @@ void PaneroPdfPagesMode::buildBar(QMainWindow *window)
             Q_EMIT leaveRequested();
     });
     connect(m_save, &QAction::triggered, this, &PaneroPdfPagesMode::save);
+    connect(m_grid->selectionModel(), &QItemSelectionModel::selectionChanged, this, [this]() {
+        if (m_active)
+            refresh(QList<int>() << -1);
+    });
 }
 
-void PaneroPdfPagesMode::begin(const QString &path, const std::shared_ptr<PaneroPdfDocument> &document, int currentPage)
+void PaneroPdfPagesMode::begin(const QString &path, const PaneroSafeWriter::Original &original, const std::shared_ptr<PaneroPdfDocument> &document,
+                               int currentPage)
 {
+    ++m_session;
+    m_inserting = 0;
+    m_saveWhenInserted = false;
     m_path = path;
     m_currentPage = currentPage;
-    m_original = PaneroSafeWriter::snapshot(path);
+    m_original = original;
     m_photoPages.reset();
+    m_photoOf.clear();
     m_edit.reset(path, document->pageCount());
     m_model->clear();
     m_model->setDocument(0, document);
@@ -544,10 +592,10 @@ void PaneroPdfPagesMode::begin(const QString &path, const std::shared_ptr<Panero
     refresh({currentPage});
     m_grid->scrollTo(m_model->index(currentPage, 0), QAbstractItemView::PositionAtCenter);
     m_grid->setFocus();
-    connect(m_grid->selectionModel(), &QItemSelectionModel::selectionChanged, this, [this]() {
-        refresh(QList<int>() << -1);
-    }, Qt::UniqueConnection);
     trace(QStringLiteral("on pages=%1 current=%2").arg(m_edit.count()).arg(currentPage + 1));
+    const QJsonObject kept = PaneroUnsaved::find(QStringLiteral("pdf-pages"), m_original);
+    if (!kept.isEmpty())
+        restore(kept);
     if (tracing()) {
         QTimer::singleShot(500, this, [this]() {
             if (!m_active || m_edit.count() == 0)
@@ -579,6 +627,8 @@ void PaneroPdfPagesMode::end()
     if (!m_active)
         return;
     m_active = false;
+    ++m_session;
+    m_unsaved->clear(); // saved, or given up
     m_bar->hide();
     for (QAction *action : qAsConst(m_keys))
         action->setEnabled(false);
@@ -627,6 +677,12 @@ void PaneroPdfPagesMode::refresh(const QList<int> &select)
         const int focus = keep.isEmpty() ? qMin(current, m_edit.count() - 1) : keep.last();
         if (focus >= 0)
             m_grid->selectionModel()->setCurrentIndex(m_model->index(focus, 0), QItemSelectionModel::NoUpdate);
+    }
+    if (m_active && !onlyState) {
+        if (m_edit.isChanged())
+            m_unsaved->keep(m_original, [this]() { return state(); });
+        else
+            m_unsaved->clear();
     }
     const QList<int> rows = selectedRows();
     const bool idle = m_active && !m_busy;
@@ -708,15 +764,7 @@ void PaneroPdfPagesMode::insertFiles(const QStringList &paths, int before)
 {
     if (!m_active || m_busy || paths.isEmpty())
         return;
-    // Opened on a worker; the pages go in once all are read. A photo is
-    // first written as a one-page PDF, the size of the page before it.
-    struct Opened {
-        QString path; ///< the PDF inserted (a photo's page in m_photoPages)
-        QString name; ///< the file chosen
-        QString photoPage; ///< for the window test: "name WxH" in points
-        std::shared_ptr<PaneroPdfDocument> document;
-        PaneroPdfDocument::Status status = PaneroPdfDocument::Status::Damaged;
-    };
+    // Opened on a worker; the pages go in once all are read.
     QSizeF pageSize;
     if (m_edit.count() > 0) {
         const PaneroPdfPageEdit::Page &page = m_edit.pages().at(qBound(0, before - 1, m_edit.count() - 1));
@@ -726,29 +774,32 @@ void PaneroPdfPagesMode::insertFiles(const QStringList &paths, int before)
                 pageSize.transpose();
         }
     }
-    QString photoFolder;
-    if (std::any_of(paths.begin(), paths.end(), [](const QString &path) { return PaneroPdfPhotoPage::isPhoto(path); })) {
-        if (!m_photoPages || !m_photoPages->isValid())
-            m_photoPages.reset(new QTemporaryDir(QDir::tempPath() + QStringLiteral("/panero-pdf-photos-XXXXXX")));
-        if (m_photoPages->isValid())
-            photoFolder = m_photoPages->path();
-    }
+    const QString photos = std::any_of(paths.begin(), paths.end(), [](const QString &path) { return PaneroPdfPhotoPage::isPhoto(path); }) ? photoFolder()
+                                                                                                                                       : QString();
     auto *watcher = new QFutureWatcher<QVector<Opened>>(this);
-    connect(watcher, &QFutureWatcher<QVector<Opened>>::finished, this, [this, watcher, before]() {
+    const quint64 session = m_session;
+    ++m_inserting;
+    connect(watcher, &QFutureWatcher<QVector<Opened>>::finished, this, [this, watcher, before, session]() {
         const QVector<Opened> opened = watcher->result();
         watcher->deleteLater();
-        if (!m_active)
+        if (session != m_session) { // Pages was left meanwhile (review 3-18)
+            trace(QStringLiteral("inserted too late"));
             return;
+        }
+        --m_inserting;
         QStringList refused;
-        int at = before;
+        int at = qBound(0, before, m_edit.count()); // (pages may have been deleted meanwhile)
         QList<int> inserted;
         for (const Opened &file : opened) {
             if (!file.document || file.status != PaneroPdfDocument::Status::Ok) {
                 refused << file.name;
                 continue;
             }
-            if (!file.photoPage.isEmpty())
-                trace(QStringLiteral("photo page %1").arg(file.photoPage));
+            if (!file.photo.isEmpty()) {
+                m_photoOf.insert(file.path, {file.photo, file.pageSize});
+                const QSizeF size = file.document->pageSize(0);
+                trace(QStringLiteral("photo page %1 %2x%3").arg(file.name).arg(qRound(size.width())).arg(qRound(size.height())));
+            }
             const QList<int> rows = m_edit.insert(at, file.path, file.document->pageCount());
             m_model->setDocument(m_edit.sources().indexOf(file.path), file.document);
             inserted += rows;
@@ -764,36 +815,103 @@ void PaneroPdfPagesMode::insertFiles(const QStringList &paths, int before)
                                    refused.join(QStringLiteral(", "))));
             popup.addButton(i18n("Close"), QIcon(), 2, PaneroPopup::Cancel);
             popup.run();
+            m_saveWhenInserted = false; // (the user looks first)
+        }
+        if (m_saveWhenInserted && !m_inserting) {
+            m_saveWhenInserted = false;
+            save();
         }
     });
-    watcher->setFuture(QtConcurrent::run([paths, pageSize, photoFolder]() {
+    watcher->setFuture(QtConcurrent::run([paths, pageSize, photos]() {
         QVector<Opened> result;
-        for (const QString &path : paths) {
-            Opened file;
-            file.path = QFileInfo(path).absoluteFilePath();
-            file.name = QFileInfo(path).fileName();
-            if (PaneroPdfPhotoPage::isPhoto(path)) {
-                QTemporaryFile page(photoFolder + QStringLiteral("/photo-XXXXXX.pdf"));
-                page.setAutoRemove(false);
-                if (photoFolder.isEmpty() || !page.open()) {
-                    result.append(file);
-                    continue;
-                }
-                page.close();
-                if (!PaneroPdfPhotoPage::write(file.path, pageSize, page.fileName()).isEmpty()) {
-                    QFile::remove(page.fileName());
-                    result.append(file);
-                    continue;
-                }
-                file.path = page.fileName();
-            }
-            file.document = PaneroPdfDocument::open(file.path, QByteArray(), &file.status);
-            if (file.document && file.path != QFileInfo(path).absoluteFilePath()) {
-                const QSizeF size = file.document->pageSize(0);
-                file.photoPage = QStringLiteral("%1 %2x%3").arg(file.name).arg(qRound(size.width())).arg(qRound(size.height()));
-            }
-            result.append(file);
+        for (const QString &path : paths)
+            result.append(openPages(path, pageSize, photos));
+        return result;
+    }));
+}
+
+QString PaneroPdfPagesMode::photoFolder()
+{
+    if (!m_photoPages || !m_photoPages->isValid())
+        m_photoPages.reset(new QTemporaryDir(QDir::tempPath() + QStringLiteral("/panero-pdf-photos-XXXXXX")));
+    return m_photoPages->isValid() ? m_photoPages->path() : QString();
+}
+
+// ---- unsaved work (review 3-8) --------------------------------------------------------
+
+QJsonObject PaneroPdfPagesMode::state() const
+{
+    QJsonArray sources, pages;
+    for (const QString &source : m_edit.sources()) {
+        const PhotoPage photo = m_photoOf.value(source);
+        QJsonObject object{{QStringLiteral("path"), photo.photo.isEmpty() ? source : photo.photo}};
+        if (!photo.photo.isEmpty()) {
+            object.insert(QStringLiteral("width"), photo.size.width());
+            object.insert(QStringLiteral("height"), photo.size.height());
         }
+        sources.append(object);
+    }
+    for (const PaneroPdfPageEdit::Page &page : m_edit.pages())
+        pages.append(QJsonArray{page.source, page.page, page.turns});
+    return QJsonObject{{QStringLiteral("sources"), sources}, {QStringLiteral("pages"), pages}};
+}
+
+void PaneroPdfPagesMode::restore(const QJsonObject &state)
+{
+    const QJsonArray sources = state.value(QStringLiteral("sources")).toArray();
+    QStringList paths;
+    QVector<QSizeF> sizes;
+    bool photo = false;
+    for (int i = 1; i < sources.size(); ++i) {
+        const QJsonObject source = sources.at(i).toObject();
+        paths << source.value(QStringLiteral("path")).toString();
+        sizes << QSizeF(source.value(QStringLiteral("width")).toDouble(), source.value(QStringLiteral("height")).toDouble());
+        photo = photo || PaneroPdfPhotoPage::isPhoto(paths.last());
+    }
+    QVector<PaneroPdfPageEdit::Page> pages;
+    for (const QJsonValue &value : state.value(QStringLiteral("pages")).toArray()) {
+        const QJsonArray page = value.toArray();
+        pages.append(PaneroPdfPageEdit::Page(page.at(0).toInt(-1), page.at(1).toInt(-1), page.at(2).toInt(-1)));
+    }
+    const QString photos = photo ? photoFolder() : QString();
+    auto *watcher = new QFutureWatcher<QVector<Opened>>(this);
+    const QString path = m_path;
+    connect(watcher, &QFutureWatcher<QVector<Opened>>::finished, this, [this, watcher, pages, path]() {
+        const QVector<Opened> opened = watcher->result();
+        watcher->deleteLater();
+        // the user has begun something else meanwhile: that stays
+        if (!m_active || m_busy || m_path != path || m_edit.isChanged())
+            return;
+        QStringList sources{m_path}, missing;
+        QVector<PaneroPdfPageEdit::Page> there;
+        for (const Opened &file : opened) {
+            if (!file.document)
+                missing << file.name;
+            sources << file.path;
+        }
+        for (const PaneroPdfPageEdit::Page &page : pages) {
+            const auto document = page.source > 0 ? opened.value(page.source - 1).document : nullptr;
+            if (page.source == 0 || (document && page.page < document->pageCount()))
+                there << page;
+        }
+        if (!m_edit.restore(sources, there))
+            return;
+        for (int i = 0; i < opened.size(); ++i) {
+            if (opened.at(i).document)
+                m_model->setDocument(i + 1, opened.at(i).document);
+            if (!opened.at(i).photo.isEmpty())
+                m_photoOf.insert(opened.at(i).path, {opened.at(i).photo, opened.at(i).pageSize});
+        }
+        trace(QStringLiteral("restored pages=%1").arg(there.size()));
+        refresh({0});
+        Q_EMIT message(missing.isEmpty() ? i18n("Your changes from last time are back. Undo (Ctrl+Z) takes them off.")
+                                         : i18n("Your changes from last time are back, without the pages from %1: that file cannot be read.",
+                                                missing.join(QStringLiteral(", "))));
+    });
+    watcher->setFuture(QtConcurrent::run([paths, sizes, photos]() {
+        QVector<Opened> result;
+        for (int i = 0; i < paths.size(); ++i)
+            result.append(openPages(paths.at(i), sizes.at(i), photos));
         return result;
     }));
 }
@@ -933,17 +1051,38 @@ void PaneroPdfPagesMode::writeNew(const QList<QList<int>> &parts, const QString 
 {
     if (!m_active || m_busy || !m_window || parts.isEmpty())
         return;
-    if (PaneroSafeWriter::changed(m_original)) {
-        fail(i18n("“%1” was changed by another program", fileName(m_path)), i18n("Nothing was written. Leave Pages and open the file again to see the changes."));
-        return;
-    }
+    setBusy(true);
+    const PaneroSafeWriter::Original original = m_original;
+    PaneroWork::run(this, [original]() { return PaneroSafeWriter::changed(original); }, [this, parts, title, action, name, what](bool changed) {
+        setBusy(false);
+        if (!m_active)
+            return;
+        if (changed)
+            fail(i18n("“%1” was changed by another program", fileName(m_path)),
+                 i18n("Nothing was written. Leave Pages and open the file again to see the changes."));
+        else
+            askAndWriteNew(parts, title, action, name, what);
+    });
+}
+
+void PaneroPdfPagesMode::askAndWriteNew(const QList<QList<int>> &parts, const QString &title, const QString &action, const QString &name, const QString &what)
+{
     PaneroSavePopup::Request request;
     request.title = title;
     request.action = action;
     request.name = name;
     request.suffix = QStringLiteral("pdf");
     request.count = parts.size();
-    request.what = what;
+    const auto whole = m_model->document(0);
+    if (whole && !whole->outline().isEmpty() && whole->hasAttachments())
+        request.what = i18nc("@info pages", "%1, without the bookmarks and the attached files", what);
+    else if (whole && !whole->outline().isEmpty())
+        request.what = i18nc("@info pages", "%1, without the bookmarks", what);
+    else if (whole && whole->hasAttachments())
+        request.what = i18nc("@info pages", "%1, without the attached files", what);
+    else
+        request.what = what;
+    trace(QStringLiteral("new files what=%1").arg(request.what));
     request.fileFolder = QFileInfo(m_path).absolutePath();
     request.settingsGroup = QStringLiteral("PDF");
     QPointer<PaneroPdfPagesMode> self(this);
@@ -974,6 +1113,8 @@ void PaneroPdfPagesMode::writeNew(const QList<QList<int>> &parts, const QString 
                 popup.run();
                 return;
             }
+            if (written.isEmpty())
+                return; // stopped
             const QString message = written.size() == 1
                 ? i18np("Saved 1 page as “%2”.", "Saved %1 pages as “%2”.", parts.first().size(), fileName(written.first()))
                 : i18n("Saved %1 PDFs in “%2”: %3 … %4.", written.size(), QFileInfo(QFileInfo(written.first()).absolutePath()).fileName(),
@@ -993,7 +1134,7 @@ void PaneroPdfPagesMode::setBusy(bool busy)
     refresh(QList<int>() << -1);
 }
 
-void PaneroPdfPagesMode::fail(const QString &text, const QString &detail)
+void PaneroPdfPagesMode::notSaved(const QString &text, const QString &detail)
 {
     trace(QStringLiteral("error %1 %2").arg(text, detail));
     if (m_host && !m_activityKey.isEmpty())
@@ -1001,6 +1142,11 @@ void PaneroPdfPagesMode::fail(const QString &text, const QString &detail)
     m_activityKey.clear();
     m_staged.clear();
     setBusy(false);
+}
+
+void PaneroPdfPagesMode::fail(const QString &text, const QString &detail)
+{
+    notSaved(text, detail);
     PaneroPopup popup(m_window, PaneroPopup::Error, text, detail);
     popup.addButton(i18n("Close"), QIcon(), 2, PaneroPopup::Cancel);
     popup.run();
@@ -1010,9 +1156,69 @@ void PaneroPdfPagesMode::save()
 {
     if (!m_active || m_busy || !m_edit.isChanged())
         return;
+    if (m_inserting) { // the pages that are on their way belong to it
+        m_saveWhenInserted = true;
+        return;
+    }
+    setBusy(true); // (it is looked at on a worker)
+    PaneroPdfSigned::ask(m_window, m_path, m_model->document(0), this, [this](const PaneroPdfSigned::Answer &to) {
+        if (!to.save || !m_active) {
+            setBusy(false);
+            return;
+        }
+        // written next to the original, so it can take the original's place in one step
+        const PaneroSafeWriter::Original original = m_original;
+        const QString prefix = to.copy.isEmpty() ? QStringLiteral(".panero-pdf-") : QString();
+        PaneroWork::run(this, [original, prefix]() { return PaneroSafeWriter::look(original, prefix); }, [this, to](const PaneroSafeWriter::State &state) {
+            setBusy(false);
+            if (!m_active)
+                return;
+            if (to.copy.isEmpty())
+                write(state);
+            else
+                writeCopy(to, state);
+        });
+    });
+}
+
+void PaneroPdfPagesMode::writeCopy(const PaneroPdfSigned::Answer &to, const PaneroSafeWriter::State &state)
+{
+    if (state.changed) {
+        fail(i18n("“%1” was changed by another program", fileName(m_path)), i18n("Nothing was saved. Leave Pages and open the file again to see the changes."));
+        return;
+    }
+    PaneroPdfNewFiles::Output output;
+    output.arguments = m_edit.qpdfArguments(QStringLiteral("out"));
+    output.pages = m_edit.count();
+    output.target = to.copy;
+    auto *job = new PaneroPdfNewFiles({output}, to.keepExisting, m_host, i18n("Saving a copy of %1", fileName(m_path)), this);
+    setBusy(true);
+    connect(job, &PaneroPdfNewFiles::finished, this, [this](const QStringList &written, const QString &error) {
+        setBusy(false);
+        if (!error.isEmpty()) {
+            fail(i18n("The copy was not saved"), error);
+            return;
+        }
+        if (written.isEmpty())
+            return; // stopped
+        const QString path = written.first();
+        PaneroPdfSigned::known(path);
+        const int page = qMin(m_currentPage, m_edit.count() - 1);
+        Q_EMIT savedCopy(path, page, i18n("Saved as “%1”. “%2” is as it was, with its signature.", fileName(path), fileName(m_path)));
+    });
+    job->start();
+}
+
+void PaneroPdfPagesMode::write(const PaneroSafeWriter::State &state)
+{
     const QString name = fileName(m_path);
-    if (PaneroSafeWriter::changed(m_original)) {
+    if (state.changed) {
         fail(i18n("“%1” was changed by another program", name), i18n("Nothing was saved. Leave Pages and open the file again to see the changes."));
+        return;
+    }
+    if (state.readOnly) {
+        fail(i18n("“%1” is read-only", name),
+             i18n("Nothing was saved. Extract saves pages as a new PDF; or allow changes in the file's Properties and save again."));
         return;
     }
     const QString qpdf = QStandardPaths::findExecutable(QStringLiteral("qpdf"));
@@ -1020,15 +1226,11 @@ void PaneroPdfPagesMode::save()
         fail(i18n("Saving pages needs the qpdf program"), i18n("It was not found. Install the package qpdf."));
         return;
     }
-    // Written next to the original, so it can take the original's place in one step.
-    const QString folder = QFileInfo(m_original.path).absolutePath();
-    m_staged = PaneroSafeWriter::stage(folder, QStringLiteral(".panero-pdf-"));
-    if (!m_staged->open()) {
-        m_staged.clear();
-        fail(i18n("“%1” cannot be changed", name), i18n("Panero cannot write in %1.", folder));
+    m_staged = state.staged;
+    if (!m_staged) {
+        fail(i18n("“%1” cannot be changed", name), i18n("Panero cannot write in %1.", QFileInfo(m_original.path).absolutePath()));
         return;
     }
-    m_staged->close();
     const QStringList args = m_edit.qpdfArguments(m_staged->fileName());
     m_process = new QProcess(this);
     m_process->setProgram(qpdf);
@@ -1066,7 +1268,7 @@ void PaneroPdfPagesMode::save()
 void PaneroPdfPagesMode::written(int exitCode, const QString &errors)
 {
     if (m_stopped) {
-        fail(i18n("Saving was stopped"), i18n("“%1” is as it was.", fileName(m_path)));
+        notSaved(i18n("Saving was stopped"), i18n("“%1” is as it was.", fileName(m_path))); // no message: the user did it
         return;
     }
     // 3: qpdf wrote the file with warnings (a slightly damaged input it repaired)
@@ -1151,6 +1353,8 @@ void PaneroPdfPagesMode::committed(const PaneroSafeWriter::Commit &commit)
     case PaneroSafeWriter::Outcome::Changed:
         fail(i18n("“%1” was changed by another program", fileName(m_path)), i18n("Nothing was saved; a copy of the original is in the Trash."));
         return;
+    case PaneroSafeWriter::Outcome::ReadOnly:
+    case PaneroSafeWriter::Outcome::Exists:
     case PaneroSafeWriter::Outcome::NotWritten:
     case PaneroSafeWriter::Outcome::NotReplaced:
         fail(i18n("The pages could not be saved"), i18n("“%1” is as it was; a copy of it is in the Trash.", fileName(m_path)) + QStringLiteral("\n") + commit.detail);

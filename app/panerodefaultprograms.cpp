@@ -50,6 +50,16 @@ QStringList typesOf(const QString &desktopId)
     return KDesktopFile(path).desktopGroup().readXdgListEntry("MimeType");
 }
 
+/// The type a switch names comes first ("photos": JPEG, not the launcher's first one, APNG)
+QStringList mainTypesFirst(QStringList types)
+{
+    for (const QString &type : {QStringLiteral("image/jpeg"), QStringLiteral("video/mp4"), QStringLiteral("text/plain")}) {
+        if (types.removeAll(type) > 0)
+            types.prepend(type);
+    }
+    return types;
+}
+
 QStringList entries(const KConfigGroup &group, const QString &type)
 {
     return group.readEntry(type, QString()).split(QLatin1Char(';'), Qt::SkipEmptyParts);
@@ -78,9 +88,29 @@ QList<PaneroDefaultPrograms::Program> PaneroDefaultPrograms::programs()
     return list;
 }
 
+bool PaneroDefaultPrograms::isDefault(const QString &file, const QString &desktopId, const QStringList &types)
+{
+    if (types.isEmpty())
+        return false;
+    KConfig mimeApps(file, KConfig::SimpleConfig);
+    const KConfigGroup defaults(&mimeApps, DefaultsGroup);
+    int ours = 0;
+    for (const QString &type : types) {
+        if (defaults.readEntry(type, QString()).section(QLatin1Char(';'), 0, 0) == desktopId)
+            ++ours;
+        else if (type == types.first())
+            return false; // PDF, JPEG, MP4, plain text: what the switch names
+    }
+    return ours * 2 > types.size();
+}
+
 bool PaneroDefaultPrograms::isEnabled(const QString &id)
 {
-    return KConfigGroup(KSharedConfig::openConfig(), Group).readEntry(enabledKey(id), false);
+    for (const Program &program : programs()) {
+        if (program.id == id)
+            return isDefault(mimeAppsFile(), program.desktopId, mainTypesFirst(typesOf(program.desktopId)));
+    }
+    return false;
 }
 
 QString PaneroDefaultPrograms::otherProgramName(const QString &id)

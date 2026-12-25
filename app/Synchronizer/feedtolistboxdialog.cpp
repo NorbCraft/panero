@@ -127,7 +127,7 @@ FeedToListBoxDialog::FeedToListBoxDialog(QWidget *parent, Synchronizer *sync,
     line->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     hbox->addWidget(line);
 
-    cbSelected = new QCheckBox(i18n("Selected files only"), this);
+    cbSelected = new QCheckBox(i18n("Marked files only"), this);
     cbSelected->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     cbSelected->setEnabled(selectedNum != 0);
     cbSelected->setChecked(selectedNum != 0);

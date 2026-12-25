@@ -7,7 +7,9 @@
 #ifndef PANEROTOOLHEADER_H
 #define PANEROTOOLHEADER_H
 
-#include <QToolBar>
+#include "panerobar.h"
+
+#include <QHash>
 
 class KConfigGroup;
 
@@ -16,9 +18,10 @@ class KConfigGroup;
  * separated by space. Users can reorder and hide commands (right-click →
  * Configure Toolbar); commands before the space sit on the left, the rest on
  * the right. Each tool keeps its own order, icon size and text position in its
- * own settings group.
+ * own settings group. What has no room in a narrow window is in a "…" menu
+ * (PaneroBar).
  */
-class PaneroToolHeader : public QToolBar
+class PaneroToolHeader : public PaneroBar
 {
 public:
     /// What the user is doing (TOOLS-SPEC §1.1); a gap separates neighbouring groups.
@@ -47,6 +50,8 @@ public:
     /// The shown commands in the user's order without the space; a null
     /// entry marks the gap between two groups (the full screen bar).
     QList<QAction *> visibleCommands() const;
+    /// Where @p command is in the bar.
+    QWidget *widgetFor(QAction *command) const;
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
@@ -54,11 +59,12 @@ protected:
 private:
     void showOptions(const QPoint &point);
     void configureCommands();
-    QAction *addSpacer(bool expanding);
+    void addSpacer(bool expanding);
     QStringList savedList(const char *key, const QStringList &fallback) const;
     // The tool's own settings group (D-037 for Photos: "Image Viewer Header").
     KConfigGroup settings() const;
     QList<QAction *> m_commands;
+    QHash<QAction *, QAction *> m_items; // a command's place in the bar: its button
     QList<QAction *> m_spacers;
     QStringList m_defaultOrder;
     QString m_title;

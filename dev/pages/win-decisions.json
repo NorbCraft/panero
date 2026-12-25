@@ -1,0 +1,402 @@
+{
+ "id": "win-decisions",
+ "title": "Panero for Windows: your decisions",
+ "summaryTitle": "Panero for Windows: decisions",
+ "eyebrow": "Panero · Windows · decisions before the work starts · 2026-12-25",
+ "heading": "Panero for Windows: what do you want?",
+ "lead": "I looked at what Panero needs on Windows. <b>Nothing stands in the way:</b> since today the whole program, with Photos, PDF, Player and Text, compiles for Windows, and in a trial its windows open (the pictures). What remains is work on the points where Windows is different. Below is every point that you can decide, each with my recommendation already ticked: <b>change what you want differently, add notes, and press Submit</b>. The work starts after the release of 0.5.0.",
+ "facts": [
+  [
+   "17",
+   "decisions, one recommendation each"
+  ],
+  [
+   "4 of 4",
+   "tools start in the trial"
+  ],
+  [
+   "26 of 51",
+   "unit tests pass there already"
+  ]
+ ],
+ "images": {
+  "title": "The trial: Panero's Windows program, started in Wine",
+  "items": [
+   {
+    "src": "build/windows-check/wine/pictures/main.png",
+    "crop": "1260x765+66+97",
+    "alt": "Panero's main window as a Windows program, with drives, folder tree and two panels",
+    "caption": "The main window"
+   },
+   {
+    "src": "build/windows-check/wine/pictures/pdf.png",
+    "crop": "1160x820+4+30",
+    "alt": "Panero PDF as a Windows program with a page",
+    "caption": "Panero PDF"
+   },
+   {
+    "src": "build/windows-check/wine/pictures/photos.png",
+    "crop": "1000x740+200+80",
+    "alt": "Panero Photos as a Windows program with a picture",
+    "caption": "Panero Photos"
+   },
+   {
+    "src": "build/windows-check/wine/pictures/text.png",
+    "crop": "1100x800+4+30",
+    "alt": "Panero Text as a Windows program with a Markdown file",
+    "caption": "Panero Text, with Markdown beside its text"
+   },
+   {
+    "src": "build/windows-check/wine/pictures/player.png",
+    "crop": "1180x760+110+70",
+    "alt": "Panero Player as a Windows program, playing a sound",
+    "caption": "Panero Player"
+   }
+  ]
+ },
+ "questions": [
+  {
+   "group": "The first Windows version",
+   "id": "W1",
+   "title": "What comes in the first Windows version?",
+   "ctx": "The last Windows version was preview 13 in November: the file manager and the image viewer. Since then came Photos' editor, PDF, Player and Text. All of it compiles for Windows since today.",
+   "options": [
+    {
+     "v": "a",
+     "label": "Everything: the file manager and all four tools",
+     "det": "You test one build that has it all. Installed, it takes about 280 MB; about 160 MB of that are the Player's video libraries, which on Linux come from the system.",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "First the file manager with Photos and Text",
+     "det": "Sooner to test, and less than half the size. PDFs, videos and music open in the programs you have on Windows until PDF and Player follow."
+    }
+   ]
+  },
+  {
+   "group": "The first Windows version",
+   "id": "W2",
+   "title": "How does it look?",
+   "ctx": "The setting for the icons stays either way (Settings › Appearance). This is only about what a new user sees first.",
+   "options": [
+    {
+     "v": "a",
+     "label": "Panero's look, with Windows' icons for files, folders and drives",
+     "det": "As preview 13 was: Panero's panels, toolbar and symbols, Windows' own title bar, and Explorer's icons in the lists.",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "The same icons as on Linux",
+     "det": "Panero looks the same on both systems, but folders and programs do not look as in Explorer."
+    }
+   ]
+  },
+  {
+   "group": "The first Windows version",
+   "id": "W3",
+   "title": "Which Windows?",
+   "ctx": "Microsoft ended the support for Windows 10 in October 2025, but many computers still have it. Panero's base (Qt 5) runs on both.",
+   "options": [
+    {
+     "v": "a",
+     "label": "Windows 11, and Windows 10 as far as it goes",
+     "det": "It is tested on Windows 11. A fault that shows only on Windows 10 is repaired when it is easy.",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "Windows 11 only",
+     "det": "The installer refuses older versions. Nothing has to be looked at twice."
+    }
+   ]
+  },
+  {
+   "group": "Clouds, phones and servers",
+   "id": "W4",
+   "title": "How do the clouds work on Windows?",
+   "ctx": "You said it yourself: OneDrive is part of Windows, nobody needs it twice. Preview 13 already found the folders of the OneDrive, Google Drive and Dropbox programs.",
+   "options": [
+    {
+     "v": "a",
+     "label": "The folders of the programs you have",
+     "det": "They stand under Cloud in the sidebar. Files show the cloud badges, and the right-click menu has Always Keep on This Device and Free Up Space. Panero signs in nowhere and uploads nothing itself.",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "And Panero's own cloud drives, too (Add Cloud…)",
+     "det": "For clouds without a Windows program. Each user must install a driver (WinFsp) first, and everything Panero does for uploads, offline folders and conflicts has to be made and tested once more for Windows."
+    }
+   ]
+  },
+  {
+   "group": "Clouds, phones and servers",
+   "id": "W5",
+   "title": "The Cloud button on the toolbar?",
+   "ctx": "On Linux it shows whether everything is uploaded. On Windows the cloud programs upload, and each has its own icon near the clock.",
+   "options": [
+    {
+     "v": "a",
+     "label": "Leave it out on Windows",
+     "det": "The badges on the files and OneDrive's own icon say it. No second place that could say something else.",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "Show it as a list of the cloud folders",
+     "det": "A click opens a folder, but the button cannot say reliably what is still uploading."
+    }
+   ]
+  },
+  {
+   "group": "Clouds, phones and servers",
+   "id": "W6",
+   "title": "Phones?",
+   "ctx": "On Linux a phone is in the sidebar and in the drive list. Windows gives a phone no drive letter, so Panero needs new code to read one.",
+   "options": [
+    {
+     "v": "a",
+     "label": "Not in the first version",
+     "det": "A phone's photos are reached with Explorer, as today, and can be copied to a folder that Panero shows. It goes on the list for later.",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "Build it now",
+     "det": "It works as on Linux, but the first Windows version comes later, and it needs your phones for testing."
+    }
+   ]
+  },
+  {
+   "group": "Clouds, phones and servers",
+   "id": "W7",
+   "title": "Servers?",
+   "ctx": "Shared folders of the network (\\\\server\\folder) work in Panero for Windows already. Connect to Server… (SFTP, WebDAV) is only on Linux.",
+   "options": [
+    {
+     "v": "a",
+     "label": "Shared folders only, for now",
+     "det": "What most people have at home or in an office works. SFTP can follow when somebody asks for it.",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "SFTP, too",
+     "det": "For your own servers and web space. The part of KDE for it is not among the ready-made Windows packages, so we would have to build it ourselves."
+    }
+   ]
+  },
+  {
+   "group": "Photos, PDF, Player and Text",
+   "id": "W8",
+   "title": "How do Photos and PDF print?",
+   "ctx": "Panero's print page (paper, size, crop, photo sheets, pages) can stay the same. Only the last step differs: Linux prints through CUPS, Windows through the printer's own driver.",
+   "options": [
+    {
+     "v": "a",
+     "label": "Panero's print page, and the printer's own settings behind a button",
+     "det": "Paper, both sides, color and copies are chosen in Panero; print quality and kind of paper in the printer's window, which each maker has made.",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "Only the Windows print window",
+     "det": "Less to build. Photo sheets and exact sizes would be harder to use, and it would be another way than on Linux."
+    },
+    {
+     "v": "c",
+     "label": "No printing in the first version",
+     "det": "Save as PDF or JPEG still works; people print from another program."
+    }
+   ]
+  },
+  {
+   "group": "Photos, PDF, Player and Text",
+   "id": "W9",
+   "title": "F3 and F4 on a text file?",
+   "ctx": "On Linux they open Panero Text since the last builds. In preview 13 they opened Krusader's old viewer or Notepad.",
+   "options": [
+    {
+     "v": "a",
+     "label": "Panero Text, as on Linux",
+     "det": "The same program and the same keys on both systems. Notepad stays under Open With.",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "Notepad for F4",
+     "det": "As on a Windows computer without Panero, but without Markdown, tabs in Panero's look and the version from before in the Recycle Bin."
+    }
+   ]
+  },
+  {
+   "group": "Together with Windows",
+   "id": "W10",
+   "title": "Do the tools open files by a double-click in Explorer?",
+   "ctx": "On Linux Panero makes its tools the default programs once, and the settings give them back. Windows does not let a program do that: only the user can, in Windows' settings.",
+   "options": [
+    {
+     "v": "a",
+     "label": "Panero offers its tools, you choose",
+     "det": "Photos, PDF, Player and Text are in Open with. A button in Panero's settings opens the right page of Windows' settings. Nothing changes by itself.",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "Panero does not register anything",
+     "det": "Files open in Panero's tools only from inside Panero."
+    }
+   ]
+  },
+  {
+   "group": "Together with Windows",
+   "id": "W11",
+   "title": "Folders from Explorer and other programs?",
+   "ctx": "Windows has no setting for another file manager.",
+   "options": [
+    {
+     "v": "a",
+     "label": "“Open in Panero” in Explorer's right-click menu",
+     "det": "For folders and drives. The installer asks for it with a tick, and uninstalling removes it.",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "Nothing in Explorer",
+     "det": "Panero is started from its own icon."
+    },
+    {
+     "v": "c",
+     "label": "Panero instead of Explorer for every folder",
+     "det": "Only with changes to Windows' registry that Microsoft does not support. An update of Windows can undo them or leave folders that do not open."
+    }
+   ]
+  },
+  {
+   "group": "Together with Windows",
+   "id": "W12",
+   "title": "Files that only an administrator may change?",
+   "ctx": "For example in Program Files. On Linux Panero asks for the password (Edit as Administrator…).",
+   "options": [
+    {
+     "v": "a",
+     "label": "Panero says that it may not, for now",
+     "det": "Safe and simple. For such a file you start Panero or Notepad as administrator yourself.",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "Windows' own question (Do you want to allow…)",
+     "det": "More comfortable. It needs a small program with administrator rights, which must be written and checked with great care."
+    }
+   ]
+  },
+  {
+   "group": "Giving it to people",
+   "id": "W13",
+   "title": "How is it installed?",
+   "ctx": "Both existed for preview 13, and both can be made again.",
+   "options": [
+    {
+     "v": "a",
+     "label": "An installer, and a ZIP to run without installing",
+     "det": "The installer needs no administrator, puts Panero in the Start menu and replaces an older version. The ZIP is for a USB stick or a computer where nothing may be installed.",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "Only the installer",
+     "det": "One file less to explain and to test."
+    }
+   ]
+  },
+  {
+   "group": "Giving it to people",
+   "id": "W14",
+   "title": "The warning at the first start?",
+   "ctx": "Windows warns before programs that are not signed (“Windows protected your PC”); a click on More info › Run anyway starts them. Microsoft's own signing service takes private persons only from the USA and Canada, as far as I could find. SignPath Foundation signs open source programs for free, but it decides itself which ones, wants two-factor sign-in on GitHub and a page about it in the repository, and then stands as the publisher.",
+   "options": [
+    {
+     "v": "a",
+     "label": "First without a signature, then ask SignPath",
+     "det": "The download page explains the warning with a picture. After the first Windows release you apply with a project that people can see and use; I prepare the page and the form.",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "Ask SignPath before the first release",
+     "det": "No warning from the first day, if they accept it. The release waits for their answer."
+    },
+    {
+     "v": "c",
+     "label": "Never sign it",
+     "det": "Nothing to do, but every user sees the warning with every version."
+    }
+   ]
+  },
+  {
+   "group": "Giving it to people",
+   "id": "W15",
+   "title": "How do people get a newer version?",
+   "ctx": "On Linux the package tools do it. An updater inside Panero was decided against (safety, upkeep).",
+   "options": [
+    {
+     "v": "a",
+     "label": "They download it, as now",
+     "det": "The new installer replaces the old version and keeps the settings.",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "And through winget, Microsoft's package tool",
+     "det": "One command updates Panero with everything else. For it I would send a small description to Microsoft's public list on GitHub from your account, so outside your own repository; each version again."
+    }
+   ]
+  },
+  {
+   "group": "How we work",
+   "id": "W16",
+   "title": "How do I test on Windows?",
+   "ctx": "From this Linux computer I can now compile Panero for Windows and start it in Wine, a stand-in for Windows (the pictures). It is no real Windows: Explorer's menu, OneDrive, printers and the title bar are missing. Your virtual machine win11 is on this computer, but the file with the access to it (~/.config/panero-dev/vm.env) is not.",
+   "options": [
+    {
+     "v": "a",
+     "label": "In your virtual machine, and on GitHub's Windows computers",
+     "det": "You set up the access once more; the next session gives you the steps with commands to copy. I work only in one folder of my own there. GitHub tests every version that is pushed.",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "Only on GitHub's Windows computers",
+     "det": "Nothing to set up. Each try takes longer, and OneDrive and your printer can only be tested by you."
+    }
+   ]
+  },
+  {
+   "group": "How we work",
+   "id": "W17",
+   "title": "In which steps?",
+   "ctx": "Decided already: Linux and Windows have the same version number, so the one with Windows is 0.5.1.",
+   "options": [
+    {
+     "v": "a",
+     "label": "One test build with everything, then 0.5.1 for both",
+     "det": "As you liked it with the last fixes: one page, one build, everything in it.",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "Two test builds",
+     "det": "First the file manager with Photos and Text, then PDF, Player and printing. You see something sooner and test twice."
+    }
+   ]
+  }
+ ],
+ "groupNotes": {
+  "Clouds, phones and servers": "Not possible on Windows, so not a question: Panero's Open and Save dialog in other programs. Windows has no place for it.",
+  "Photos, PDF, Player and Text": "Photos (with RAW and HEIC, the editor and Markup), PDF (with Pages and Fill &amp; Sign), Player (with Trim) and Text work as on Linux. Only these points differ.",
+  "Together with Windows": "As on Linux, without a question: a second start shows the folder in the window you have, File › New Window opens another one, deleted files go to the Recycle Bin, Panero follows Windows' light or dark look, and unsaved work is offered again."
+ }
+}

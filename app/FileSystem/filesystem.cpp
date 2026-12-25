@@ -7,6 +7,7 @@
 */
 
 #include "filesystem.h"
+#include "paneroslowpaths.h"
 
 #include <memory>
 
@@ -23,6 +24,7 @@
 #include <KWidgetsAddons/KMessageBox>
 
 #include <algorithm>
+#include <cstdio>
 #include <QFile>
 #include <QTimer>
 
@@ -54,7 +56,55 @@ QList<QUrl> FileSystem::getUrls(const QStringList &names) const
 
 FileItem *FileSystem::getFileItem(const QString &name) const
 {
-    return _fileItems.contains(name) ? _fileItems.value(name) : nullptr;
+    if (FileItem *item = _fileItems.value(name))
+        return item;
+    return _previousItems ? _previousItems->value(name) : nullptr;
+}
+
+void FileSystem::cancelRefresh()
+{
+    if (_refreshJob)
+        _refreshJob->kill(KJob::EmitResult);
+}
+
+void FileSystem::dispose()
+{
+    if (!_refreshDepth) {
+        deleteLater();
+        return;
+    }
+    _disposed = true; // scanOrRefresh() deletes it at its end
+    cancelRefresh();
+}
+
+FileSystem::Hold::Hold(FileSystem *fileSystem) : _fileSystem(fileSystem)
+{
+    if (_fileSystem)
+        ++_fileSystem->_holds;
+}
+
+FileSystem::Hold::~Hold()
+{
+    if (!_fileSystem || --_fileSystem->_holds > 0 || !_fileSystem->_refreshPutOff)
+        return;
+    // a little later: a rename that has just begun reads the folder itself when it is done
+    FileSystem *fileSystem = _fileSystem;
+    QTimer::singleShot(300, fileSystem, [fileSystem]() {
+        if (fileSystem->_refreshPutOff)
+            fileSystem->refresh();
+    });
+}
+
+bool FileSystem::Hold::changed() const
+{
+    return _fileSystem && _fileSystem->_refreshPutOff;
+}
+
+bool FileSystem::putOff()
+{
+    if (_holds > 0)
+        _refreshPutOff = true;
+    return _holds > 0;
 }
 
 KIO::filesize_t FileSystem::totalSize() const
@@ -93,7 +143,7 @@ bool FileSystem::scanOrRefresh(const QUrl &directory, bool onlyScan)
 {
     qDebug() << "from current dir=" << _currentDirectory.toDisplayString()
              << "; to=" << directory.toDisplayString();
-    if (_isRefreshing) {
+    if (_isRefreshing || _disposed) {
         // NOTE: this does not happen (unless async)";
         return false;
     }
@@ -106,6 +156,11 @@ bool FileSystem::scanOrRefresh(const QUrl &directory, bool onlyScan)
     }
 
     const bool dirChange = !url.isEmpty() && cleanUrl(url) != _currentDirectory;
+    if (!dirChange && putOff())
+        return true;
+    if (_refreshPutOff && qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        fprintf(stderr, "ui: folder read after it was put off\n");
+    _refreshPutOff = false;
 
     const QUrl toRefresh =
             dirChange ? url.adjusted(QUrl::NormalizePathSegments) : _currentDirectory;
@@ -115,27 +170,42 @@ bool FileSystem::scanOrRefresh(const QUrl &directory, bool onlyScan)
     }
 
     _isRefreshing = true;
+    _cancelled = false;
+    ++_refreshDepth;
 
+    _leftOut = 0;
     FileItemDict tempFileItems(_fileItems); // old file items are still used during refresh
     _fileItems.clear();
+    // the view shows them until the directory is read; a slow one is read while the user goes
+    // on: a menu or a key then asks for an item by its name (it got none and Panero crashed)
+    const FileItemDict *const outerPreviousItems = _previousItems;
+    _previousItems = dirChange ? nullptr : &tempFileItems;
+    const auto finish = [this, &tempFileItems, outerPreviousItems]() {
+        _previousItems = outerPreviousItems;
+        clear(tempFileItems);
+        --_refreshDepth;
+        if (_disposed && !_refreshDepth)
+            deleteLater();
+    };
     if (dirChange)
         // show an empty directory while loading the new one and clear selection
         emit cleared();
 
-    const bool refreshed = refreshInternal(toRefresh, onlyScan);
+    const bool refreshed = refreshInternal(toRefresh, onlyScan) && !_disposed;
     _isRefreshing = false;
 
     if (!refreshed) {
         // cleanup and abort
         if (!dirChange)
             emit cleared();
-        clear(tempFileItems);
+        finish();
         return false;
     }
 
     emit scanDone(dirChange);
-
-    clear(tempFileItems);
+    finish();
+    if (_disposed)
+        return false;
 
     updateFilesystemInfo();
 
@@ -218,6 +288,14 @@ FileItem *FileSystem::createLocalFileItem(const QString &name, const QString &di
     return createFileItemFromStat(statLocalFile(name, directory), directory, virt);
 }
 
+QString FileSystem::cannotOpen(const QString &path, int code)
+{
+    if (code == EACCES || code == EPERM)
+        return i18n("You do not have permission to open the folder %1.", path);
+    return code ? i18nc("%2: the system's reason", "Cannot open the folder %1: %2", path, qt_error_string(code))
+                : i18n("Cannot open the folder %1.", path);
+}
+
 FileSystem::LocalStat FileSystem::statLocalFile(const QString &name, const QString &directory)
 {
     const QDir dir = QDir(directory);
@@ -281,7 +359,10 @@ FileSystem::LocalStat FileSystem::statLocalFile(const QString &name, const QStri
         }
         else {
             const QFileInfo linkFile(dir, s.linkDestination);
-            if (!linkFile.exists())
+            const QString server = PaneroSlowPaths::serverMount(linkFile.absoluteFilePath());
+            if (!server.isEmpty() && !PaneroSlowPaths::serverAnswers(server))
+                s.isDir = true; // nobody knows now: such links lead to folders most of the time
+            else if (!linkFile.exists())
                 s.brokenLink = true;
             else if (linkFile.isDir())
                 s.isDir = true;

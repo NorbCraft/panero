@@ -81,6 +81,9 @@ private:
     /// A column edge the user drags: the width moves between this column and the next
     /// visible one, so the panel stays filled (Panero, dev.5 owner note).
     void tradeWithNeighbour(int column, int delta);
+    int textWidth(int column) const; ///< what the column's longest text and its title need
+    /// A Name column wider than the panel, in a folder with shorter names.
+    void shrinkToNames();
     void traceColumns() const; ///< PANERO_UI_TRACE: "ui: columns x=… y=… name=… sum=… width=…"
     /// The model learns that an optional column (Date Taken, Rating, the metadata
     /// columns of FM-5) is shown or hidden: it reads their values only then.
@@ -96,6 +99,7 @@ private:
     /// Panero: the panel's width when the user dragged a column wider than the panel
     /// (the list scrolls sideways until the panel's width changes); 0 otherwise
     int _overflowWidth = 0;
+    mutable QHash<int, int> _textWidths; ///< textWidth(), for one drag or listing
     bool _headerPressed = false; ///< Panero: a mouse button went down on the header (a column drag)
     QTimer *_visibleRowsTimer = nullptr;
     mutable QString _tracedPlaces; ///< the last "ui: column places" line (traced when it changes)

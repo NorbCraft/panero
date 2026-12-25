@@ -31,23 +31,34 @@ void PaneroPhotoStripProvider::requestThumbnail(const QString &path, QObject *co
         requestVideoThumbnail(path, context, done, !PaneroSlowPaths::isSlowPath(path) || downloaded);
         return;
     }
-    auto *watcher = new QFutureWatcher<QImage>(context);
-    QObject::connect(watcher, &QFutureWatcher<QImage>::finished, context, [watcher, done]() {
-        const QImage image = watcher->result();
+    using Thumbnail = QPair<QImage, QDateTime>;
+    auto *watcher = new QFutureWatcher<Thumbnail>(context);
+    QObject::connect(watcher, &QFutureWatcher<Thumbnail>::finished, context, [this, watcher, path, done]() {
+        const Thumbnail thumbnail = watcher->result();
         watcher->deleteLater();
-        done(image);
+        if (thumbnail.second.isValid())
+            m_dates.insert(path, thumbnail.second);
+        done(thumbnail.first);
     });
     watcher->setFuture(QtConcurrent::run([path, downloaded]() {
+        // (a cloud photo that is not on this PC is not asked for its date either)
+        const QDateTime date = downloaded || !PaneroSlowPaths::isSlowPath(path) ? QFileInfo(path).lastModified() : QDateTime();
         // The shared cache first; a thumbnail made here is shared too.
         const QImage cached = PaneroThumbnailCache::load(path);
         if (!cached.isNull())
-            return cached;
+            return Thumbnail(cached, date);
         const auto frame = PaneroImageDecoder::decode(path, QSize(PaneroThumbnailCache::Size, PaneroThumbnailCache::Size), downloaded);
         if (frame.status != PaneroImageFrame::Status::Ready)
-            return QImage();
+            return Thumbnail(QImage(), date);
         PaneroThumbnailCache::store(path, frame.image);
-        return frame.image;
+        return Thumbnail(frame.image, date);
     }));
+}
+
+bool PaneroPhotoStripProvider::isOutdated(const QString &path, const QDateTime &modified) const
+{
+    const QDateTime known = m_dates.value(path);
+    return known.isValid() && modified.isValid() && known != modified;
 }
 
 void PaneroPhotoStripProvider::requestVideoThumbnail(const QString &path, QObject *context, const std::function<void(const QImage &)> &done,

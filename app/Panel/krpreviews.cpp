@@ -48,14 +48,27 @@ void KrPreviews::clear()
 
 void KrPreviews::update()
 {
-    if(_job) {
+    if (_job && !_view->isVeryLarge()) {
         _updatePending = true;
         return;
     }
-    for (KrViewItem *it = _view->getFirst(); it != nullptr; it = _view->getNext(it)) {
-        if(!_previews.contains(it->getFileItem()))
-            updatePreview(it);
+    // (in a very large folder what the view has come to is added to the running job)
+    const QList<KrViewItem *> items = _view->previewItems();
+    for (KrViewItem *item : items) {
+        if (!_previews.contains(item->getFileItem()))
+            updatePreview(item);
     }
+}
+
+void KrPreviews::updateSoon()
+{
+    if (_updateSoon)
+        return;
+    _updateSoon = true;
+    QTimer::singleShot(0, this, [this]() {
+        _updateSoon = false;
+        update();
+    });
 }
 
 void KrPreviews::deletePreview(KrViewItem *item)

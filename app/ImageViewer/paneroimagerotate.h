@@ -57,6 +57,9 @@ Plan plan(const PaneroImageSave::Source &source);
 /// file changed since @p source was read.
 Result rotate(const PaneroImageSave::Source &source, int quarterTurns);
 
+/// A PNG with an animation (APNG): saving it keeps only its first picture.
+bool animatedPng(const QString &path);
+
 /// EXIF orientation (1–8) after turning a photo with orientation @p orientation
 /// by @p quarterTurns clockwise. Exposed for tests.
 int turnedOrientation(int orientation, int quarterTurns);

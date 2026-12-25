@@ -4,7 +4,7 @@ Format: `D-NNN — title (date, status)`. Supersede rather than edit.
 
 ## Index
 
-Status as of 2026-12-07. "Partly superseded" means the later decision
+Status as of 2026-12-23. "Partly superseded" means the later decision
 replaces only the parts named; the rest still applies. Update this table
 when a new decision supersedes an older one.
 
@@ -78,6 +78,15 @@ when a new decision supersedes an older one.
 | D-066 | 0.10.0~dev.1 tested, Phase 29 done (N1 a): marks red (Q1 a), Fill & Sign an accent button beside Pages (Q2 a), Cancel beside Save in every mode (Q3 a), the key-frame note as it is (Q4 a); PDFs get Panero's own file icon (Papirus drew Adobe Acrobat's mark); Panero PDF opens several PDFs as tabs that can be dragged out into windows and back; drop-down lists drawn under their fields again; Phase 30 integrated, test build 0.11.0~dev.1 | active (TOOLS-SPEC §1.1 "Cancel on the left": superseded) |
 | D-067 | 0.11.0~dev.1 tested (N1 b, another round): Extract Here into a folder named like the archive (A1), Send by E-mail starts the mail program itself and offers another when it fails (X6), the portal switch offers to restart the portal (X9), the Name column can be widened past the panel in Find's results, Set Up Later gives "Two panels" (Q6 a), the chooser's places are the sidebar's pinned folders (Q8 a); the phone freeze fixed (KIO worker processes, the folder tree stops at a phone, 3 s hand-overs; GIO copies not needed, measured); Phase 31 Panero Text built with the recommended answers X1–X7 (owner: the last phase for now, then fixes; Qt 6 later); test build 0.12.0~dev.1 | active (TOOLS-SPEC §8.1: settings in the tool's View › More, KTextEditor's own saving, binary files get a message, a user's editor program keeps F4) |
 | D-068 | Phases 25–31 merged into `main` after the last check of 0.12.0~dev.1 (owner, 2026-12-22); a full review of `main` by another agent follows; supersedes M1 b of D-063 (`main` only with a release) | active |
+| D-069 | 0.12.0~dev.1 tested (N1 b, another round): Panero Text is the only viewer and editor (Krusader's viewer, editor, Lister and per-panel sidebar removed), photos opened from other programs show in a new tab of the left panel, open windows come to the front on Wayland, the Name column widens only to its longest name, Panero's Open and Save dialog looks like Panero itself (Pinned, Recent, Cloud, Devices, Folders, the path bar) and stays above the program's window; programs that draw their own dialog keep it; Panero works with Files hidden; the frozen VS Code was the sound system, not Panero; test build 0.12.0~dev.2 | active (supersedes the viewer and hex view parts of TOOLS-SPEC §8, the Name column part of D-067) |
+| D-070 | The full review answered (page `review-012`) and 0.12.0~dev.2 tested, every check accepted: everything marked "now" in 0.12.0~dev.3, "next" in dev.4, "later" in an extra dev.5; one Panero by default (Q1 a), Extract asks as Copy does (Q2 a), a message with Undo after moving to the Trash (Q3 a), a question before a public Google link (Q4 a), no AppImage in the next release (Q6 b), a short second review before the merge (Q9 a); the dialog gets thumbnails, the list and a preview; then a proposal for a Panero cloud icon in the system tray, not built yet | active; supersedes "several Paneros" of D-069 and the AppImage of D-045 |
+| D-071 | One test build with all the fixes of the review (0.12.0~dev.3 has what dev.3, dev.4 and dev.5 would have had); no builds in between | active; changes the builds of D-070 |
+| D-072 | Choices made while fixing the review's findings | active; corrects D-067 (how Panero Text saves) |
+| D-073 | The next public release is 0.5.0; after it the last number grows | active; supersedes "versions only increase" (D-038, D-040) for versions that were never public, and "a new tool is a new minor version" (D-067) |
+| D-074 | 0.12.0~dev.3 tested (page `p31-dev3`): fixes for New Window, the Open dialog's views, the message after F8 and the Activity button; old branches deleted here, history kept, nothing on GitHub changed before the owner's OK; then 0.5.0, then Windows | active; changes the tags of D-073 (they stay here) |
+| D-075 | 0.5.0~rc.1 tested (page `v050-rc1`): another build first; Panero started again without a folder opens a second window, a double click on a photo always brings Panero to the front, Undo says what it brought back; old branches, two issues and the stash as recommended | active; supersedes "the icon brings the open window to the front" of D-070 Q1 for a start that reaches Panero, and what D-074 says about X1 |
+| D-076 | 0.5.0~rc.2 accepted (page `v050-rc2`): 0.5.0 is merged and pushed, but not released; Linux and Windows come out together as 0.5.1 | active; changes "0.5.0 is the next public release" of D-073 |
+| D-077 | Panero for Windows (page `win-decisions`): everything in the first version, clouds through the providers' own folders, phones, Windows' own question for administrator rights, only an installer | active; adds to D-015, D-019, D-020 and D-022 |
 
 ## D-001 — Base on Krusader v2.8.1 (Qt5/KF5) (2026-11-17, accepted)
 
@@ -2279,3 +2288,543 @@ a prompt for it, and also merge into the main."
 - The advance branches (`feature/p25a-base` … `feature/p30-files`,
   `mockup/*`) stay as they are, never merged on their own
   (`dev/ADVANCE-WORK.md`).
+
+## D-069 — 0.12.0~dev.1 tested; one viewer and editor; the dialog like Panero (2026-12-22, owner)
+
+The answers to `p31-dev1` (db doc `tests/p31-dev1`): everything accepted
+or working except F1 (rejected), X2 and X4 (problems, no note). Q1 a, Q2
+a, Q3 a, N1 b (another round). Two messages followed in the chat. The
+branch is `feature/fixes-0.12-dev2` from `main`.
+
+- **One viewer and editor** (the owner: "replace the old krusader
+  viewer/editor with panero text"): F3 and F4, View and Edit in Find,
+  Locate, Synchronize Folders, the preview pop-up and user actions all go
+  through `PaneroFileOpener`: pictures to Panero Photos, PDFs to Panero
+  PDF, videos and music to Panero Player, everything else to Panero Text.
+  Krusader's viewer and editor windows (`app/KViewer/`), the Lister and
+  the old per-panel sidebar are removed (about 4,700 lines).
+  - Any other file shows as **bytes** (offset, 16 bytes, characters);
+    a text over 50 MB shows as lines, read only, a part at a time, so a
+    file of any size opens at once.
+  - Files on servers and phones open from a working copy in Panero's own
+    folder (only the user can read it) that is sent back after each save;
+    a failed send keeps the copy and says so.
+  - F4 on a picture opens Photos at Edit. An editor program the user set
+    keeps F4 and Shift+F4, as before.
+- **A photo opened from another program** and "Show in Panero" from it
+  (the owner: "open a new tab on the left panel … Or would it be better
+  to have a second session of panero?"): a **new tab in the left panel**,
+  in the running Panero; the open tabs stay. A second session was not
+  built: two Paneros would write the same settings and tabs, each with
+  its own Undo and Activity. (Starting Panero twice by hand still works.
+  Found while answering this: the second one took a connected cloud drive
+  away from the first, perhaps with files on their way; now it uses the
+  first one's connection.)
+- **F1, the Name column** (rejected: "make the name possible to resize.
+  It should not be overly dimensioned as you did"): the normal view is
+  the start again; the column can be dragged wider, never past what its
+  longest name needs.
+- **X4:** on Wayland a second file opened into a window that was already
+  open stayed behind the other windows, so F3/F4 seemed to do nothing.
+  The window now comes to the front with the activation token of the key
+  or click (`PaneroWindowFront`), in every tool and for Panero itself.
+- **X2:** the page's command could not work (`gdbus call` leaves at once,
+  and the portal closes a dialog whose program is gone). The next page
+  uses a real program.
+- **VS Code's frozen Save** ("it opens a second vscode windows but it is
+  fully frozen"): not Panero. VS Code draws GTK's own dialog; GTK plays
+  the desktop's sound for it, and the sound server hung in the kernel,
+  waiting for the laptop's sound chip. Panero changes nothing here; the
+  owner got the ways out (a restart, event sounds off, VS Code's own
+  dialog with `files.simpleDialog.enable`).
+- **The Open and Save dialog like Panero itself** (the owner: "Add the
+  folder tree also, and the cloud too, It should look similar in the end
+  with panero itself. Also how the path is added"): the sidebar's
+  sections Pinned, Recent, Cloud, Devices and Folders (the tree), the
+  panels' path bar, the panels' columns, New Folder, hidden files, and
+  the extra choices the other program offers. Cancel and the main button
+  are at the bottom when the dialog is a window of its own (the window's
+  title says what it is for); inside a tool the header keeps them.
+  - A cloud drive is connected by the running Panero (its D-Bus service),
+    never by the dialog; when Panero is not running, a click on the drive
+    starts it minimised. Only drives are offered, not servers: other
+    programs can only read real folders.
+  - On Wayland the dialog is tied to the program's window (xdg-foreign
+    through KWayland): it stays above it, takes the keyboard and closes
+    with the program. KWayland is an **optional** build dependency
+    (`libkf5wayland-dev`); without it the dialog is a window of its own.
+    A program under XWayland gets the dialog under XWayland too.
+- **Which programs show Panero's dialog** is the program's choice (the
+  portal), checked in private Wayland sessions: Flatpak programs, Firefox
+  and Chromium, GTK 4 programs with the current file dialog. VS Code (its
+  Electron asks for version 4 of the portal, Zorin 18 has 3),
+  LibreOffice, and some GNOME programs (Image Viewer, Text Editor) draw
+  their own dialog and keep it. **Panero does not force them**
+  (`GTK_USE_PORTAL` and the like for the whole session): it would gain
+  two or three programs and can break others, GNOME's own portal first.
+- **"Fully remove the files from the os"** (the owner, as an idea): with
+  Files hidden from the whole session (`gui-without-files-test.sh`)
+  Panero opens folders, "Show in folder" (closed, closing and running),
+  Properties, the Trash, the computer and the network. Zorin itself still
+  needs Files or Nemo for the icons on the desktop
+  (`zorin-desktop-icons`), so removing the package installs Nemo; hiding
+  or ignoring Files is the better way, and Panero does not do it.
+- **The desktop's own addresses** (`trash:///`, `network:///`,
+  `computer:///`, `recent:///`, phones) open the matching place in
+  Panero when another program asks for them.
+
+## D-070 — The full review answered; 0.12.0~dev.2 tested (2026-12-23, owner)
+
+Pages `review-012` (https://claude.ai/artifact/7nX1YnDCBpkATLMFBBs8Yd, db doc
+`tests/review-012`) and `p31-dev2`
+(https://claude.ai/artifact/AAGeutnebPbsSXggtwAHcf, db doc `tests/p31-dev2`).
+
+**0.12.0~dev.2:** all nine pictures accepted, X1–X5 work. N1 (a): done; the
+review it asks for has been made, and the merge into `main` waits for the
+fixes. Q1 (a) with a note: the Open and Save dialog gets **thumbnails or
+the list, as Panero has them, and the quick preview** if it can be done
+there. The option said "later"; the note asks for it, so it goes into dev.3
+with the dialog's other fixes (B13).
+
+**The review** (`dev/REVIEW-2026-12-0.12-dev2.md`, column "Decision"): the
+owner agreed with every group's rating.
+
+| Build | What | Findings |
+|---|---|---|
+| 0.12.0~dev.3 | A1–A8, B1–B16 ("now"), Q2, Q3, Q4 and the notes on dev.2 | 78 |
+| 0.12.0~dev.4 | C1–C13 ("next") and Q1 | 57 |
+| 0.12.0~dev.5 | D1–D5 ("later"); the owner's addition to Q8: "and also a dev 5 with what is chosen as later" | 41 |
+| not done | E1 (2-16, 2-17, 3-21, 3-23), the AppImage's repair (9-3) | 5 |
+
+(9-11, the private address in old commits, is Q7.)
+
+- **Q1 (a) One Panero:** the icon brings the open window to the front, "New
+  Window" starts a second one when it is wanted. In dev.4. A second main
+  window in the same process is not small (the main window is a global in
+  about 270 places), so "New Window" is a second process; 4-9 is fixed with
+  it.
+- **Q2 (a)** Extract asks as Copy does (Keep Both, Replace, Skip) when files
+  of the same name are there. In dev.3.
+- **Q3 (a)** "3 files moved to the Trash · Undo" each time; a question only
+  when the files come from several folders. In dev.3.
+- **Q4 (a)** Copy Share Link asks first for Google Drive too. In dev.3.
+- **Q5 (a)** The boxes on the last page of the first start stay ticked.
+- **Q6 (b)** No AppImage in the next public release, only the .deb (against
+  the recommendation; the owner: "the 0.4.0 was probably never used by
+  anyone. No issue here."). What 9-3 says is wrong with it stays written
+  down for whoever wants to bring it back.
+- **Q7 (a)** The owner switches "Keep my email addresses private" on at
+  GitHub; the public history is not rewritten.
+- **Q8 (a)** Together, in builds: dev.3, dev.4, and dev.5.
+- **Q9 (a)** A short second review by a fresh agent, only of the fixed
+  places, then the merge and the release. With dev.5 added it comes after
+  dev.5 (agent decision; the page said "after dev.4").
+
+**Pushing** (the owner's note: "after you finish push it. We have many
+changes that I do not want to lose."): the branch is pushed when the fixes
+are finished. Until then not: the findings file describes open security
+faults (1-1, 1-10, 1-12, 2-11) and the repository is public. They are fixed
+in parts 2 and 3 of dev.3; from then on a push gives nothing away, and the
+session that finishes them asks the owner.
+
+**A new idea, to be proposed after these builds, not built yet** (the
+owner): one Panero in the system tray, in the right part of Zorin's bar,
+with the clouds' activity, like OneDrive's icon in Windows but for every
+cloud Panero knows, and a setting whether it starts with the computer. A
+first look is in `dev/IMPROVEMENTS.md`, "Ideas".
+
+## D-071 — One test build with all the fixes (2026-12-24, owner)
+
+The owner, after part 1: "Implement all other fixes and I will check the
+final version with all the fixes". So there are no builds dev.4 and dev.5:
+**0.12.0~dev.3** has everything D-070 put into the three builds, and the
+owner tests once. The order stays (parts 2, 3 and 4, then the lists "dev.4"
+and "dev.5" as parts 5 and 6), as do one commit per topic and a test for each
+fix. Everything else of D-070 stands: what is not done, no push before 1-1,
+1-10, 1-12 and 2-11 are fixed, and the owner is asked before it.
+
+## D-072 — Choices made while fixing the review's findings (from 2026-12-24, agent)
+
+Small decisions of the build 0.12.0~dev.3, by module, where a finding left the
+way open or the code showed something else. The owner can change any of them.
+
+**Panero Text** (3-1, 3-3, 3-4, 3-13, 3-15, 7-4, 7-7, 7-12, 7-14, 7-16)
+- D-067 says that KTextEditor saves safely. It does not: with KF5 5.115 it
+  opens the file, empties it and writes. Panero writes texts itself now
+  (`PaneroTextWriter`): beside the file, flushed, then in its place. A file
+  with another owner or a second name, or in a folder that takes no new files,
+  is written in place, and its old content comes back when that fails.
+- Only what was typed changes. "Remove trailing spaces" and "New line at the
+  end" of the editor are off unless the user switches them on. The editor's
+  modelines and `.editorconfig` files for these two are not followed.
+- Several kinds of line ends in one file cannot be kept (the editor has one for
+  the whole file): the window says so when the file opens.
+- After its own save Panero calls three private slots of KTextEditor by name,
+  so its recovery file and Undo go on correctly. `gui-text-save-test.sh crash`
+  says when a later version no longer has them.
+- A file that nobody typed in is read again by itself when another program
+  changes it; else the user chooses. New: Save a Copy… (Ctrl+Shift+S).
+- The Markdown preview is made on a worker and apart from the view, which is
+  about thirty times as fast; pictures are decoded on a worker and kept.
+- The working copy of a file on a server has a folder named after its address,
+  with a lock while it is open.
+
+**Archives** (1-1 to 1-4, 1-10 to 1-12, 1-14, 1-16)
+- An archive is unpacked into a hidden folder in the destination
+  (`.panero-extract-…`); what is not there yet is renamed into place, the rest
+  goes the way of every other move, with its question (the owner, D-070 Q2). A
+  folder onto a folder of the same name is merged. On a slow drive the hidden
+  folder is in the temporary folder.
+- Compress has a new choice for an archive that is there: Add to It or Replace.
+  Without a choice (another way into `pack()`) the new archive gets a free name.
+- When a packer leaves files out (it could not read them), the archive stays and
+  Panero says that it is not complete; it was an error, and the archive was
+  removed, or nothing was said.
+- A password never stands on a command line where the program can read it from
+  its input: 7z always, a zip through 7z when 7z is there. zip and unzip cannot;
+  they are used for a password with other than plain characters (7z refuses it)
+  and where 7z is not installed. rar, arj and ace were left as they are: none of
+  them is on the development computer, so nothing could be checked.
+- The krarc worker (archives opened as folders) follows the same rules, waits as
+  long as the packer needs (it gave up after 30 seconds and said "done"), and
+  looks at the right archive before it renames.
+- The progress window waits while a question is open; it could cover it.
+
+**Copy and undo** (1-5 to 1-8, 1-15, D-070 Q3)
+- A folder that is typed in F5 or F6 and not there yet is always the folder the
+  items go into, also for one folder: "~/new" is made, and "Pictures" becomes
+  "~/new/Pictures". One *file* can still get a new name that way. Undo removes the
+  folders that were made, when they are empty.
+- Multi-Rename is one step of Undo: all names, or none when one cannot be
+  given back.
+- One Undo at a time, and one that was refused (Cancel) stays the next step.
+- Undoing a copy or a new folder asks in Panero's own pop-up; it was KDE's.
+- "3 items moved to the Trash · Undo" stands over the panels above the status
+  lines, in the place of the other messages of the window (Copy Share Link, an
+  interrupted copy): one message at a time.
+- Each Panero writes its number into the list of operations. An operation of a
+  Panero that still runs is not "interrupted".
+- After a crash a file counts as half copied only when it is shorter than the
+  original and ends with the same bytes as the original at that place. It goes to
+  the Trash; everything else stays.
+
+**Synchronize Folders** (1-23, 1-24)
+- The run is a class of its own now (`SynchronizeRun`); the window only shows it.
+- Copies come first, deletions last, and nothing is deleted after Stop. Local
+  deletions are one step in the Trash, with the message and Undo of F8. On a
+  server they are permanent: the window says so and asks, and a folder that has
+  something else in it than the list showed stays.
+- Each file that would be replaced or deleted is looked at again first. When its
+  size or date is no longer the one of the comparison, it stays. "Confirm
+  overwrites" stays off by default: the list has shown what is replaced.
+- The window stays open when something was left out, with Compare Again.
+- Names that end with a space were cut off, so another file could be overwritten
+  ("notes.txt " wrote over "notes.txt"); found while testing.
+
+**Cloud drives** (2-1 to 2-9, 2-11, 2-12, 2-14, 2-19, D-070 Q4)
+- The folder in which drives appear is read-only while nothing is mounted in it,
+  so no program can put files where a drive was. When a drive goes, every tab in
+  it goes to the home folder. Files that an earlier version left there stop the
+  connection, with a button that opens the folder.
+- What rclone's bisync says is read in one place (`PaneroBisync::parse()`). Three
+  results wait for the user: a repair, more than half deleted on one side, the
+  folder gone in the cloud. Until then nothing is synchronized or deleted.
+- A repair keeps the newer version of each file and puts the other one in
+  `.panero-backup` in the cloud or in the Trash here.
+- Changed on both sides: the newer one keeps its name, the other one gets
+  `.conflict1` (both were renamed before).
+- A server without file times is compared by checksums. Without both a folder
+  cannot be kept in sync, and Panero says so: comparing sizes alone overlooks a
+  change of the same length.
+- Panero deletes a local copy itself only when it knows that the cloud has it (the
+  last good run is newer than the file's last change); everything else goes to
+  the Trash.
+- Quit, Disconnect and Sign Out ask when files still wait for their upload (Wait
+  is the default). After "Anyway" the next start connects the drive by itself,
+  without a message, until the files are there.
+- Sign out: when changes cannot be uploaded, "Keep Them" is the default.
+- Free Up Space leaves out what a program has open. rclone holds a file for five
+  seconds after it was read, so Panero looks at the programs and waits a little.
+- A sign-in that is typed in the server's address is taken out of it and put in
+  the fields; it stood in rclone's command line and in the settings.
+- Copy Share Link asks first for Google Drive too, so it has "…" there.
+
+**The desktop** (4-1, 4-2, 4-9, 1-9, D-070 Q1)
+- One Panero is not a setting: "Single instance mode" in the settings is gone.
+  A start opens a window of its own only with `--new-window` or `--profile`, from
+  another home folder, or when the open window does not answer within 3 seconds.
+- Main windows have a bus name of their own (`…panero.Window`), so a tool that was
+  opened first no longer gets the folders. Krusader's D-Bus objects
+  `/Instances/…` (open a tab from a script) are gone: nothing used them.
+- New Window has no key: Ctrl+N is Connect to Server, and Ctrl+Shift+N is New
+  Folder in Files. It can be given one in Configure Shortcuts.
+- Files for the document portal go in groups of 16. A drag of more than 5,000 files
+  is offered as plain paths only.
+- Without a free file watcher the panels are read again when an operation ends.
+  Changes that other programs make to the size of a file are still not seen then
+  (Ctrl+R); a file watcher costs one of 128 per user, and Panero cannot get more.
+- KDirWatch compares whole seconds and drops the second of two changes in one
+  second. A panel compares the folder's exact time itself, when Panero's own
+  work ends and once more a second later.
+
+**How every window starts and ends** (3-8, 3-14, 3-24, 4-4, 7-6)
+- One place prepares the main windows, one connects a new one, one runs the tools
+  (`app/main.cpp`), however Panero was started.
+- Unsaved work (an edit in Photos, changed pages, a filled form) is kept beside
+  Panero's data a moment after each change, readable by the user only and without
+  password fields. It is offered when the same file is opened again.
+- On Wayland the desktop is asked to name the unsaved work before it ends the
+  session; on X11 Panero asks itself (Cancel Log Out, Log Out).
+- Quit counts what the tools write (Combine, Trim, Paste Edit …) as work that runs.
+  A tool that is asked to close while it writes a file finishes it first.
+- The display stays on while a film plays, not for music and not while it is
+  paused.
+
+**New files and replaced ones** (3-6, 3-7, 3-9 to 3-12, 3-20, 5-8, 5-11)
+- What the tools make is written beside its place under a hidden name, checked,
+  and put there in one step (`PaneroNewFiles`); what it replaces goes to the
+  Trash, and Undo brings it back.
+- A file whose permissions forbid changes is never replaced in place, although the
+  folder would allow it.
+- Before an open photo, PDF or text is saved it is compared with the version that
+  was read. When another program changed it, Panero asks.
+- A link stays a link: the file it leads to is written.
+
+**Photos** (5-2 to 5-19)
+- Without the location a copy also has no place names, and no copy keeps the
+  stored small picture of the original.
+- Blur and Pixelate grow with the size of the picture, so large letters cannot be
+  read under them either.
+- An edited PNG has 8 bits a colour unless the photo has 16.
+- An animation too large for memory is shown as a picture and says so. Playing it
+  from the disk is in `dev/IMPROVEMENTS.md`, as is a watch on the open folder.
+- Similar Photos keeps the photo with the most pixels; a smaller one is only
+  preferred above 80 % of them.
+- In a slideshow the time of a photo starts when it is on the screen; after 30
+  seconds without it the show goes on. A video the show starts on plays.
+- A rating is one Undo step, as a rotation is.
+- Slideshow, Home and End follow the order that is shown.
+
+**PDF** (6-1 to 6-16)
+- Notes get an appearance of their own (`PaneroPdfAppearance`) in an incremental
+  update, so other programs print them. The letters are shapes.
+- Boxes of one name are one field, also when they were made separately.
+- A digitally signed PDF is not changed without a question; Enter saves a copy.
+- Extract and Split start from an empty PDF: no bookmarks and no attached files of
+  the document they come from, and the pop-up says so. Combine keeps those of the
+  first PDF.
+- Which printers there are is asked each time Print opens.
+
+**Printing** (6-3, 6-4)
+- Photos and PDF write the sheets to a PDF and hand it over with `lp`. Qt's own
+  printing never says that the printer refused, and "Sent to" was wrong then.
+
+**Panero Player** (7-5, 7-8 to 7-11, 7-15, 7-17)
+- A film that cannot be played is named, and the next one plays.
+- Nothing of a film on a cloud drive is read in advance.
+- Trim keeps place, camera, chapters and (in MKV files) fonts. What a container
+  cannot hold is named in the message.
+- Only the end of the film ends a clip; a read error is an error.
+
+**Find, Recent, exports** (8-6, 8-11, 8-12, 8-16, 8-17)
+- The desktop's index only gives the first hits. Every other document is read, PDF
+  and office files last: the index has no numbers, no parts of words and not every
+  folder.
+- Hide Recent empties Panero's list and stops it; it was only out of sight.
+- Export Settings leaves out what the user did (recent folders and files, servers,
+  searches, tabs), unless it is asked for, and only the user may read the file.
+- Import numbers the files it keeps (`.before-import-2`), and Import Krusader
+  Settings leaves all groups that only Panero has.
+- Names that are not UTF-8 are a limit of Qt: it cannot find such files. Copy, Move
+  and Delete name them and go on with the others; the Open and Save dialog says how
+  many it cannot show.
+
+**Drives and servers** (8-9, 8-14, 8-15, 2-13, 2-15, 2-18)
+- All places that mount a drive use one helper (`PaneroVolumes`). Drives with a
+  password (LUKS) are opened by Panero through UDisks; Solid leaves the question to
+  a part of Plasma.
+- There are two kinds of slow folders. `PaneroSlowPaths::isSlowPath()` is a cloud
+  drive: nothing is read in advance. `mayWait()` is also a folder the computer
+  mounted from a server: it is read on a worker, but gets previews as before.
+- `.Trash-<uid>` at the top of a cloud drive is made by KDE. Panero removes the
+  empty folder 30 seconds after the last file went.
+
+**Archive passwords** (10-9)
+- The program that reads archives asks Panero over the session bus. A protected
+  archive opens without a question; the first file that is read asks, once.
+- Passwords are in memory only, for five minutes or until Panero closes. KDE's
+  wallet is no longer used: passwords that Krusader stored there are not read.
+
+**Large folders** (8-10)
+- While another program adds files, a panel reads its folder again after nine times
+  the time the last reading took. With more than 2,000 files, previews are made for
+  what is shown and a page around it.
+
+**Look and words** (8-18, 10-1 to 10-18)
+- The accent is `#2a7bae` (white on it: 4.6 to 1). Quiet texts have a contrast of
+  4.5 at least. `paneroappearancetest` checks the pairs.
+- Panero's own style (`PaneroStyle`) is used whatever the desktop's is, and every
+  command has a symbol of Panero's line set (`icon-check.py`).
+- Narrow windows: titles give room first, then buttons lose their names, then
+  commands go into a "…" menu. Save and Cancel always stay (`PaneroBar`).
+- Windows with many fields scroll them and never open larger than the screen
+  (`PaneroFit`). The smallest screen Panero is tested on is 1024x600.
+- Enter presses the button that has the focus. Without one it is the filled button.
+- Questions at closing: Cancel, Don't Save, Save, in that order everywhere.
+- A window's title is the file's name, without the name of the tool.
+- "Mark", not "select"; "Info" for the command of the key I; places have names
+  (Trash, Search Results), no addresses. `text-check.py` checks what a program can.
+- Ctrl++ marks by pattern on every keyboard. On a US keyboard it is the same key as
+  Ctrl+Shift+= (this folder into the other panel, D-024): marking wins there, and
+  Alt+Shift+O does the other.
+- Panels have no automatic underlined letters: Alt and a letter belongs to menus.
+- Who stops something gets no message that it was stopped.
+- The sample user actions have no keys, and those that ran as root are gone.
+
+**Building and testing** (9-1 to 9-13)
+- Qt 5.15 and KDE Frameworks 5.115 are the oldest versions; the branches for older
+  ones are gone.
+- The texts of the licences of rclone's 237 modules are in the package, and
+  fetching rclone stops when a module has none.
+- Krusader's own papers are in `doc/krusader`, unchanged.
+- `sanitizer-suite.sh` runs in CI every week and after a merge into `main`.
+  `release.yml` makes an AppImage only when it is asked to (D-070 Q6).
+- Programs whose text Panero reads are asked to answer in English
+  (`paneroenglish.h`), whatever the desktop's language is.
+
+## D-073 — The version numbers: 0.5.0 is next (2026-12-25, owner)
+
+The owner: the numbers went from 0.1.0 to 0.12.0 although 0.4.0 is the last public
+release, and should not grow "so crazy". 0.5 to 0.12 were only test builds; the jump
+came from a new middle number for each phase.
+
+- **The next public release is 0.5.0**, with everything since 0.4.0. Its test builds
+  are `0.5.0~rc.N`, because `0.5.0~dev.1` to `dev.5` exist (Print Photos).
+- **After it the last number grows** with each release, also with new functions:
+  0.5.1, 0.5.2, … The middle number grows only when the owner says so (a big step, for
+  example Qt 6). 1.0.0 is the first official release.
+- **A test build has the number of the next release**, and only its own counter grows
+  (`0.5.1~dev.1`, `~dev.2`, …), however many there are.
+- **Tags:** the 17 tags `v0.5.0-dev.1` … `v0.12.0-dev.3`, which are not on GitHub, go
+  there as `test/0.5.0-dev.1` … `test/0.12.0-dev.3` (if the owner wants them there,
+  question G3), so that no version above 0.5.0 stands beside the release.
+  `dev/HISTORY.md` says which test build had what.
+- **Linux and Windows have the same number.** A Windows build that needs changes in
+  the code comes with the next last number, for both.
+
+To do with the first 0.5.0 build, nothing is changed yet: `CMakeLists.txt`, the
+metainfo, one section 0.5.0 in place of the test builds' in `app/panero-whatsnew.md`
+and one entry in `debian/changelog` (Debian wants growing numbers there), and
+`dev/release-notes/v0.12.0.md` becomes `v0.5.0.md`. Tests that name a version are
+checked. On the owner's computer apt asks once, because 0.5.0 is lower than
+0.12.0~dev.3, and What's New does not open by itself that one time
+(`shouldShowAfterStart`). The settings stay.
+
+## D-074 — 0.12.0~dev.3 tested; the way to 0.5.0 and Windows (2026-12-25, owner)
+
+The page `p31-dev3`, submitted for good on 2026-12-25: all twelve pictures
+accepted, X3, X7 and X8 work, X5 and X6 were not tried. What the owner wrote:
+
+- **X1, New Window** "is not opening a second one". It did open: exactly over the
+  first, with its size and folders, because their desktop centres new windows. A
+  second window is now a little smaller, so the one behind is seen around it. That
+  size is not kept as the usual one.
+- **X2, Open and Save:** no accent line around the files, the thumbnails in the same
+  rounded card, Details and Thumbnails as one control as in the main window (any
+  click switches), and no button moves when the view changes: Sort shows in both.
+- **X4, the message after F8:** an × closes it. All the short messages have it,
+  except those of work that still runs.
+- **The toolbar:** Activity is left of Cloud. The percentage and the time stand on
+  its left while files are copied, and no button moves. A window without room for
+  them keeps the round button. A toolbar the user changed gets only the new order.
+- **N1 (a)** the short second review, then the merge. **G1 (a)** the history stays,
+  the old branches go (`dev/HISTORY.md`, tags `archive/…`). **G2 (c)** cleaned up on
+  this computer only; nothing on GitHub is changed, its old branches neither.
+  **G3 (b)** the tags of the test builds stay on this computer, so the names
+  `test/…` of D-073 are not needed.
+- **The order of the work** (the owner): the next build; the owner checks it and
+  gives the OK; then the merge, the push and the release 0.5.0; then Windows. For
+  Windows a page with a decision for each part that is affected, each with a
+  recommendation; the owner decides.
+
+## D-075 — 0.5.0~rc.1 tested (2026-12-25, owner)
+
+The page `v050-rc1`: all six pictures accepted; T2, T3 and T7 work; T5 and T6 were
+not tried. **R1 (c)** "Not yet: another build first", so nothing went to GitHub.
+**R2 (a)** the old branches on GitHub are deleted after the push, and the seven
+archive tags pushed. **R3 (a)** the issues 17 and 27 are closed after the release.
+**R4 (a)** the old stash is deleted (done). The owner answers the page for Windows
+later. The notes:
+
+- **T1, New Window** "is still not opening another session". What D-074 says about it
+  was wrong, or not the whole of it: the journal has the command line of each start,
+  and the owner's desktop ran `panero -qwindowtitle Panero`, not
+  `panero --new-window`. GNOME reads a program's menu file once; when an update adds
+  an action (New Window, on 2026-12-24) and changes neither the name nor the command,
+  GNOME goes on with what it read until the next log-in. It then has a "New Window" of
+  its own, which starts the program again, and Panero answered by showing the window
+  that was open. Everybody who updates from 0.4.0 would have met this.
+  - **Now:** Panero started again with nothing to show opens a second window. A folder
+    or a file from another program still goes to the window that is open. A click on
+    the icon in the taskbar is not a start: the desktop brings the window to the
+    front itself.
+  - This is what file managers do, and it does not depend on the desktop. It is
+    also a change of D-070 Q1 for one case: `panero` in a terminal, and Panero's
+    entry in a menu, used to bring the open window to the front.
+  - Not a second window: a double click on the icon (within a second of the first
+    window), and a window that nobody sees (in the tray, started for a cloud drive).
+- **T1, the photo:** after a double click on a photo, Panero comes to the front, also
+  when another program opened the photo or was used in between. The photo's window
+  closed first, so the desktop had given the focus away before Panero asked for it;
+  now it closes when Panero has it. Esc does the same for a photo opened from a panel.
+- **T4:** after Undo or Ctrl+Z the same short message says what happened: "2 items
+  restored from the Trash", "Undone: Move". Only when it worked; an undo that fails
+  shows its error alone.
+
+## D-076 — 0.5.0~rc.2 accepted; 0.5.0 pushed, not released (2026-12-25, owner)
+
+The page `v050-rc2`: all three pictures accepted, T1 to T3 work. **N1 (a)** Panero chosen
+again in the menu opens a second window. **R1 (a)** "OK: merge, push and release 0.5.0".
+Then, in the chat, the owner changed the last part: "the 0.5.0 is done. we can skip
+releasing it. you can finish and push the 0.5.0, and after that work on the windows
+version. When the windows works, we release together the linux and windows."
+
+- **0.5.0** is the program of rc.2 with its version number: merged into `main`, tagged
+  `v0.5.0`, pushed. No release on GitHub. The owner uses its package.
+- **The next public release is 0.5.1, for Linux and Windows on the same day.** Its notes
+  say what is new since 0.4.0, because 0.5.0 had no release.
+- A serious fault in the meantime (files lost, a crash) is no reason to wait: then Linux
+  gets the next number at once, if the owner says so.
+- After the push: the old branches on GitHub are deleted and the archive tags pushed
+  (R2 of `v050-rc1`). The issues 17 and 27 wait for the release (R3: "after the
+  release").
+
+## D-077 — Panero for Windows: what the first version has (2026-12-25, owner)
+
+The page `win-decisions` (its options and reasons: `dev/pages/win-decisions.json`).
+Against the recommendation: W6, W12 and W13.
+
+- **W1 (a) Everything**, the file manager and all four tools. **W2 (a)** Panero's look with
+  Windows' icons for files, folders and drives, and Windows' title bar. **W3 (a)** Windows
+  11, tested there; Windows 10 as far as it goes.
+- **W4 (a) Clouds** are the folders of the programs the user has (OneDrive, Google Drive,
+  Dropbox …), as D-020 says: Panero signs in nowhere. **W5 (a)** no Cloud button on the
+  toolbar.
+- **W6 (b) Phones now**, not later. The owner: "I will leave another smartphone connected
+  and tested once in vm by me."
+- **W7 (a)** shared folders only, no SFTP for now.
+- **W8 (a)** Photos and PDF print with Panero's page; the printer's own settings are behind
+  a button.
+- **W9 (a)** F3 and F4 open Panero Text. **W10 (a)** Panero offers its tools under Open
+  with, the user chooses; a button opens Windows' settings. **W11 (a)** "Open in Panero" in
+  Explorer's menu for folders and drives, a tick in the installer.
+- **W12 (b) Windows' own question** (Do you want to allow…) for files that only an
+  administrator may change. It needs a small program with administrator rights; it does
+  as little as possible and is reviewed on its own.
+- **W13 (b) Only the installer**, no ZIP to run without installing. (CI may still make the
+  folder it tests.)
+- **W14 (a)** the first release without a signature, then SignPath is asked. **W15 (a)**
+  people download a newer version themselves.
+- **W16 (a) Tests** in the owner's virtual machine and on GitHub's Windows computers. The
+  owner sets the access up once more.
+- **W17 (a)** one test build with everything, `0.5.1~dev.1`, then 0.5.1 for both.

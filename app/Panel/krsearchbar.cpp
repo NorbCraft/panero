@@ -15,6 +15,7 @@
 #include "../defaults.h"
 #include "../krglobal.h"
 #include "../icon.h"
+#include "../ToolKit/paneroelidedlabel.h"
 #include "../ToolKit/paneromodebar.h"
 
 #include <QActionGroup>
@@ -29,8 +30,6 @@
 #include <QLineEdit>
 #include <QLocale>
 #include <QMenu>
-#include <QPainter>
-#include <QStyle>
 #include <QToolButton>
 #include <QToolTip>
 #include <QVBoxLayout>
@@ -80,22 +79,6 @@ QDateTime sinceFor(int date)
         return QDateTime();
     }
 }
-/// A label that shortens its text with "…" instead of growing (the status of Find)
-class ElidedLabel : public QLabel
-{
-public:
-    using QLabel::QLabel;
-
-protected:
-    void paintEvent(QPaintEvent *) override
-    {
-        QPainter painter(this);
-        const QRect box = contentsRect();
-        const QString shown = fontMetrics().elidedText(text(), Qt::ElideRight, box.width());
-        style()->drawItemText(&painter, box, int(alignment()), palette(), isEnabled(), shown, foregroundRole());
-    }
-};
-
 qint64 sizeFor(int size)
 {
     static const qint64 sizes[] = {0, 10LL * 1024 * 1024, 100LL * 1024 * 1024, 1024LL * 1024 * 1024};
@@ -120,7 +103,7 @@ KrSearchBar::KrSearchBar(KrView *view, QWidget *parent)
 
     // combo box for changing search mode
     _modeBox = new QComboBox(this);
-    _modeBox->addItems(QStringList() << i18n("Search") << i18n("Select") << i18n("Filter"));
+    _modeBox->addItems(QStringList() << i18n("Search") << i18n("Mark") << i18n("Filter"));
     _modeBox->setToolTip(i18n("Change the search mode"));
     connect(_modeBox, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &KrSearchBar::onModeChange);
 
@@ -129,7 +112,7 @@ KrSearchBar::KrSearchBar(KrView *view, QWidget *parent)
     // combo box for entering search string
     _textBox = new KComboBox(this);
     _textBox->setEditable(true);
-    _modeBox->setToolTip(i18n("Enter or select search string"));
+    _textBox->setToolTip(i18n("The text to look for: type it or choose a saved one"));
     QStringList savedSearches = KConfigGroup(krConfig, "Private")
                       .readEntry("Predefined Selections", QStringList());
     if (savedSearches.count() > 0)
@@ -142,13 +125,13 @@ KrSearchBar::KrSearchBar(KrView *view, QWidget *parent)
     _saveSearchBtn = saveSearchBtn;
     saveSearchBtn->setIcon(Icon("document-save"));
     saveSearchBtn->setFixedSize(20, 20);
-    saveSearchBtn->setToolTip(i18n("Save the current search string"));
+    saveSearchBtn->setToolTip(i18n("Save this text for later"));
     connect(saveSearchBtn, &QToolButton::clicked, this, &KrSearchBar::saveSearchString);
 
     _openSelectDialogBtn = new QToolButton(this);
     _openSelectDialogBtn->setIcon(Icon("configure"));
     _openSelectDialogBtn->setFixedSize(20, 20);
-    _openSelectDialogBtn->setToolTip(i18n("Open selection dialog"));
+    _openSelectDialogBtn->setToolTip(i18n("Mark by pattern: more choices"));
 
     auto *outer = new QVBoxLayout(this);
     outer->setContentsMargins(0, 0, 0, 0);
@@ -400,6 +383,10 @@ bool KrSearchBar::eventFilter(QObject *watched, QEvent *event)
             ke->key() != Qt::Key_Backspace &&
             ke->key() != Qt::Key_Left &&
             ke->key() != Qt::Key_Right &&
+            // these change the text (in the list Del moves files to the Trash, "`" goes home)
+            ke->key() != Qt::Key_Delete &&
+            ke->key() != Qt::Key_Insert &&
+            ke->key() != Qt::Key_QuoteLeft &&
             // Find: Home and End stay in the field, Tab goes on to the chips
             !(_find && (ke->key() == Qt::Key_Home || ke->key() == Qt::Key_End || ke->key() == Qt::Key_Tab))) {
             const bool handled = _view->handleKeyEvent(ke);
@@ -598,9 +585,7 @@ QWidget *KrSearchBar::createFindRow(QHBoxLayout *top)
     connect(_sizeChip, &QToolButton::clicked, this, [this]() { chooseFromChip(_sizeChip, sizeItems(), &_size, QStringLiteral("size")); });
     updateChips();
 
-    _findStatus = new ElidedLabel(row);
-    _findStatus->setTextFormat(Qt::PlainText);
-    _findStatus->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred); // never widens the panel
+    _findStatus = new PaneroElidedLabel(row); // never widens the panel
     _findStatus->setMinimumWidth(40);
     _stopButton = new QToolButton(row);
     _stopButton->setAutoRaise(true);
@@ -644,6 +629,11 @@ void KrSearchBar::showFind()
     traceFind(QStringLiteral("opened folder=%1").arg(folderName(_session->isResults(_folder) ? _origin : _folder)));
 }
 
+bool KrSearchBar::isTypingWords() const
+{
+    return _find && isVisible() && _textBox->hasFocus();
+}
+
 void KrSearchBar::folderChanged(const QUrl &url)
 {
     _folder = url;
@@ -655,6 +645,12 @@ void KrSearchBar::folderChanged(const QUrl &url)
     if (_find)
         traceFind(QStringLiteral("left"));
     hideBar();
+}
+
+void KrSearchBar::resultsRead()
+{
+    if (_find && _session->isResults(_folder))
+        _session->recount();
 }
 
 void KrSearchBar::setFindState(bool find)
@@ -801,6 +797,8 @@ void KrSearchBar::updateFindStatus()
         text = i18n("The first %1 found in %2 · refine the search", QLocale().toString(PaneroFindSession::Limit), where);
     } else if (status.stopped) {
         text = i18np("Stopped · 1 found in %2", "Stopped · %1 found in %2", status.found, where);
+    } else if (status.found == 0 && status.taken) {
+        text = i18n("Nothing is left of what was found in %1", where);
     } else if (status.found == 0) {
         text = i18n("Nothing found in %1", where);
     } else {

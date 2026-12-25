@@ -151,17 +151,15 @@ private Q_SLOTS:
         QCOMPARE(hits(query), QStringList{QStringLiteral("Notes/report.pdf")});
         query.words = QStringLiteral("holiday"); // the name still counts
         QCOMPARE(hits(query).size(), 3);
-        // the desktop's index answered for Notes: nothing there is read
+        // what the desktop's index names is not read again; what it leaves out is (8-6)
         query.words = QStringLiteral("quarterly");
-        query.indexedFolders = QStringList{path(QStringLiteral("Notes"))};
-        query.indexed = {path(QStringLiteral("Notes/report.pdf"))};
-        QCOMPARE(hits(query, &result), QStringList{QStringLiteral("Notes/report.pdf")});
-        QCOMPARE(result.read, qint64(0));
-        // ... but the files outside the indexed folders still are
+        hits(query, &result);
+        const qint64 all = result.read;
         write(QStringLiteral("Elsewhere/quarterly-notes.txt.bak"), "x");
         write(QStringLiteral("Elsewhere/summary.txt"), "The quarterly plan");
+        query.indexed = {path(QStringLiteral("Notes/report.pdf"))};
         QCOMPARE(hits(query, &result), (QStringList{QStringLiteral("Elsewhere/quarterly-notes.txt.bak"), QStringLiteral("Elsewhere/summary.txt"), QStringLiteral("Notes/report.pdf")}));
-        QCOMPARE(result.read, qint64(1));
+        QCOMPARE(result.read, all); // summary.txt more, report.pdf less
         QVERIFY(QDir(path(QStringLiteral("Elsewhere"))).removeRecursively());
     }
 
@@ -209,6 +207,24 @@ private Q_SLOTS:
         printf("index ok=%d found=%s\n", ok ? 1 : 0, qPrintable(found.join(QLatin1Char('|'))));
         fflush(stdout);
         QVERIFY(!service.isEmpty());
+    }
+
+    /// With dev/scripts/search-index-test.sh only: the whole search, as Find does it with that index.
+    void indexedSearch()
+    {
+        const QString folder = qEnvironmentVariable("PANERO_INDEX_PROBE");
+        if (folder.isEmpty())
+            QSKIP("needs a private index (dev/scripts/search-index-test.sh)");
+        PaneroSearch::Query query;
+        query.roots = QStringList{folder};
+        query.insideDocuments = true;
+        query.words = qEnvironmentVariable("PANERO_INDEX_WORDS");
+        bool ok = false;
+        query.indexed = PaneroDesktopIndex::documents(PaneroDesktopIndex::coveredFolders(query.roots), PaneroSearch::words(query.words), &ok);
+        QVERIFY(ok);
+        const PaneroSearch::Result result = PaneroSearch::run(query, nullptr, nullptr, nullptr);
+        printf("found %d (%d named by the index)\n", int(result.found), query.indexed.size());
+        fflush(stdout);
     }
 
     void emptyAndStop()

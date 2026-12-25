@@ -21,7 +21,6 @@ add_library(PanelView STATIC ${PanelView_SRCS})
 target_link_libraries(PanelView
     Dialogs
     GUI
-    KViewer
     KF5::Archive
     KF5::ConfigCore
     KF5::CoreAddons

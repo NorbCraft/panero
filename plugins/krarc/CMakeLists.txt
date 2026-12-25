@@ -17,6 +17,7 @@ add_definitions(-DTRANSLATION_DOMAIN="panero")
 
 # TODO porting : new variables needed?
 target_link_libraries(kio_krarc
+    Qt5::DBus
     Qt5::Gui
     KF5::Archive
     KF5::ConfigCore

@@ -88,6 +88,7 @@ wait_more() { # pattern before-count tenths-of-a-second
 # window for Find (Ctrl+F): its answer (the trace) must come within $1 tenths of a second
 round() { # tenths
   local win before
+  WORKERS=""; THREADS=0
   win=$(tw_main_window 30)
   [ -n "$win" ] || return 2
   sleep 2

@@ -10,16 +10,20 @@
 #include "krglobal.h"
 #include "krusader.h"
 #include "krusaderview.h"
+#include "paneroviewercontroller.h"
 #include "panelmanager.h"
+#include "GUI/panerodrivefilter.h"
 #include "Panel/krpanel.h"
 #include "Panel/listpanel.h"
 #include "Panel/panelfunc.h"
 #include "Panel/PanelView/krview.h"
 #include "Panel/PanelView/krviewitem.h"
+#include "Tools/panerowindowfront.h"
 
 #include <QCoreApplication>
 #include <QDebug>
 #include <QDBusConnection>
+#include <QHash>
 #include <QDBusConnectionInterface>
 #include <QDBusInterface>
 #include <QDBusReply>
@@ -47,6 +51,8 @@
 #include <KWindowSystem/KX11Extras>
 
 #include <memory>
+
+#include <unistd.h>
 
 namespace
 {
@@ -262,12 +268,8 @@ void raiseMainWindow(const QString &startupId)
         return;
     const bool x11 = QGuiApplication::platformName() == QLatin1String("xcb");
     // the token lets the window through focus-stealing prevention: the answer to a click
-    if (!startupId.isEmpty() && window->windowHandle()) {
-        if (QGuiApplication::platformName() == QLatin1String("wayland"))
-            KWindowSystem::setCurrentXdgActivationToken(startupId);
-        else if (x11)
-            KStartupInfo::setNewStartupId(window->windowHandle(), startupId.toUtf8()); // ends the launch feedback
-    }
+    if (x11 && !startupId.isEmpty() && window->windowHandle())
+        KStartupInfo::setNewStartupId(window->windowHandle(), startupId.toUtf8()); // ends the launch feedback
     if (x11) {
         // dev.4 (owner): GNOME refuses to raise or activate a window whose last input is
         // older than the active window's and shows "Panero is ready" instead; callers
@@ -277,41 +279,51 @@ void raiseMainWindow(const QString &startupId)
         KUserTimestamp::updateUserTimestamp();
         KWindowSystem::setUserTime(window->winId(), long(KUserTimestamp::userTimestamp()));
     }
-    window->setWindowState(window->windowState() & ~Qt::WindowMinimized);
-    window->show();
-    window->raise();
-    if (x11)
+    if (x11) {
+        window->setWindowState(window->windowState() & ~Qt::WindowMinimized);
+        window->show();
+        window->raise();
         KX11Extras::forceActiveWindow(window->winId(), long(KUserTimestamp::userTimestamp()));
-    else
-        window->activateWindow();
+    } else {
+        PaneroWindowFront::bring(window, startupId);
+    }
     if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
         fprintf(stderr, "ui: filemanager1 raise %s\n", x11 ? "x11-force" : "activate");
 }
 
 QUrl toUrl(const QString &text)
 {
-    return QUrl::fromUserInput(text, QDir::currentPath(), QUrl::AssumeLocalFile).adjusted(QUrl::StripTrailingSlash);
+    return PaneroDriveFilter::urlFromDesktop(text, QDir::currentPath(), QStringLiteral("/run/user/%1/gvfs").arg(getuid()));
 }
 
-/// Puts the cursor on @p item as soon as @p panel lists it (tried for a few seconds).
-void selectWhenListed(QPointer<ListPanel> panel, const QUrl &item, int attempts)
+/// Puts the cursor on the first of @p items as soon as @p panel lists it (tried for a few
+/// seconds) and marks them when they are several.
+void selectWhenListed(QPointer<ListPanel> panel, const QList<QUrl> &items, int attempts)
 {
     if (!panel)
         return;
-    if (KrViewItem *entry = panel->view->findItemByUrl(item)) {
-        panel->view->setCurrentKrViewItem(entry);
+    KrViewItem *first = panel->view->findItemByUrl(items.first());
+    // (one that is gone meanwhile: the others are shown all the same)
+    for (int i = 1; !first && attempts <= 0 && i < items.size(); ++i)
+        first = panel->view->findItemByUrl(items.at(i));
+    if (first) {
+        panel->view->setCurrentKrViewItem(first);
+        if (items.size() > 1)
+            panel->view->setSelectionUrls(items);
         panel->view->widget()->setFocus();
-        if (tracing())
-            fprintf(stderr, "ui: filemanager1 current=%s\n", qPrintable(item.fileName()));
+        if (tracing()) {
+            fprintf(stderr, "ui: filemanager1 current=%s\n", qPrintable(first->name()));
+            fprintf(stderr, "ui: filemanager1 marked %u\n", panel->view->numSelected());
+        }
         return;
     }
     if (attempts > 0)
-        QTimer::singleShot(100, panel, [panel, item, attempts]() { selectWhenListed(panel, item, attempts - 1); });
+        QTimer::singleShot(100, panel, [panel, items, attempts]() { selectWhenListed(panel, items, attempts - 1); });
 }
 
 /// @p folder in a tab (one that shows it already, or a new one in the active panel);
-/// @p current: the item to put the cursor on
-void showFolder(const QUrl &folder, const QString &current)
+/// @p names: the items to show in it, the cursor on the first one
+void showFolder(const QUrl &folder, const QStringList &names)
 {
     if (!MAIN_VIEW)
         return;
@@ -327,16 +339,38 @@ void showFolder(const QUrl &folder, const QString &current)
     panel->slotFocusOnMe();
     if (tracing())
         fprintf(stderr, "ui: filemanager1 folder=%s tab=%s current=%s\n", qPrintable(folder.toDisplayString(QUrl::PreferLocalFile)),
-                tab >= 0 ? "open" : "new", qPrintable(current));
-    if (current.isEmpty())
+                tab >= 0 ? "open" : "new", qPrintable(names.value(0)));
+    if (names.isEmpty())
         return;
     // the cursor on the item once the folder is listed (a new tab reads it after this
     // call; an open tab may not list a file that came later: it is read again)
-    QUrl item = folder;
-    item.setPath(QDir::cleanPath(folder.path() + QLatin1Char('/') + current));
-    if (tab >= 0 && !panel->view->findItemByUrl(item))
+    QList<QUrl> items;
+    bool missing = false;
+    for (const QString &name : names) {
+        QUrl item = folder;
+        item.setPath(QDir::cleanPath(folder.path() + QLatin1Char('/') + name));
+        missing = missing || !panel->view->findItemByUrl(item);
+        items << item;
+    }
+    if (tab >= 0 && missing)
         panel->func->refresh();
-    selectWhenListed(panel, item, 50);
+    selectWhenListed(panel, items, 50);
+}
+
+/// The folders of @p items, each opened once, with all its items (review 4-12, 4-13)
+void showItems(const QList<QUrl> &items)
+{
+    QList<QUrl> folders;
+    QHash<QUrl, QStringList> names;
+    for (const QUrl &item : items) {
+        const QUrl url = item.adjusted(QUrl::StripTrailingSlash);
+        const QUrl folder = url.adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash);
+        if (!names.contains(folder))
+            folders << folder;
+        names[folder] << url.fileName();
+    }
+    for (const QUrl &folder : qAsConst(folders))
+        showFolder(folder, names.value(folder));
 }
 } // namespace
 
@@ -347,7 +381,7 @@ void PaneroFileManager1::ShowFolders(const QStringList &uris, const QString &sta
     if (tracing())
         fprintf(stderr, "ui: filemanager1 ShowFolders %d\n", int(uris.size()));
     for (const QString &uri : uris)
-        showFolder(toUrl(uri), QString());
+        showFolder(toUrl(uri), QStringList());
     raiseMainWindow(startupId);
 }
 
@@ -355,10 +389,10 @@ void PaneroFileManager1::ShowItems(const QStringList &uris, const QString &start
 {
     if (tracing())
         fprintf(stderr, "ui: filemanager1 ShowItems %d\n", int(uris.size()));
-    for (const QString &uri : uris) {
-        const QUrl url = toUrl(uri);
-        showFolder(url.adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash), url.fileName());
-    }
+    QList<QUrl> items;
+    for (const QString &uri : uris)
+        items << toUrl(uri);
+    showItems(items);
     raiseMainWindow(startupId);
 }
 
@@ -381,7 +415,13 @@ void PaneroFileManager1::ShowItemProperties(const QStringList &uris, const QStri
 
 bool PaneroDefaultFileManager::isEnabled()
 {
-    return KConfigGroup(KSharedConfig::openConfig(), Group).readEntry(EnabledKey, false);
+    if (!KConfigGroup(KSharedConfig::openConfig(), Group).readEntry(EnabledKey, false))
+        return false;
+    // Another file manager chosen in the desktop's settings meanwhile: the switch is off, and
+    // "Show in folder" goes there as well. The AppImage's and the package's launcher are both Panero.
+    KConfig mimeApps(mimeAppsFile(), KConfig::SimpleConfig);
+    const QString entry = KConfigGroup(&mimeApps, DefaultsGroup).readEntry(FolderType, QString()).section(QLatin1Char(';'), 0, 0);
+    return entry == QLatin1String(PANERO_APP_ID ".desktop") || entry == QLatin1String(PANERO_APP_ID "-appimage.desktop");
 }
 
 QString PaneroDefaultFileManager::otherFileManagerName()
@@ -468,7 +508,6 @@ void PaneroDefaultFileManager::startService()
     static PaneroFileManager1 *object = nullptr;
     if (!object) {
         object = new PaneroFileManager1(QCoreApplication::instance());
-        // also reachable through Panero's own name: a second start hands its folder over
         if (!bus.registerObject(ObjectPath, object, QDBusConnection::ExportAllSlots))
             qWarning() << "Could not register" << ObjectPath << bus.lastError();
     }
@@ -483,20 +522,44 @@ void PaneroDefaultFileManager::startService()
         qWarning().noquote() << error;
     if (on)
         syncBusName(true);
+    // Closing takes a moment (settings, drives): a "Show in folder" from another program in
+    // that time starts a new Panero instead of asking the one that no longer answers
+    static bool leaves = false;
+    if (!leaves) {
+        leaves = true;
+        QObject::connect(qApp, &QCoreApplication::aboutToQuit, qApp, []() {
+            QDBusConnectionInterface *names = QDBusConnection::sessionBus().interface();
+            if (names) {
+                names->unregisterService(BusName);
+                names->unregisterService(QStringLiteral(PANERO_APP_ID));
+            }
+        });
+    }
 }
 
-bool PaneroDefaultFileManager::openInRunning(const QString &url, const QString &activationToken)
+void PaneroDefaultFileManager::show(const PaneroInstance::Launch &launch)
 {
-    if (!isEnabled())
-        return false;
-    QDBusConnection bus = QDBusConnection::sessionBus();
-    if (!bus.isConnected() || !bus.interface() || !bus.interface()->isServiceRegistered(QStringLiteral(PANERO_APP_ID)))
-        return false;
-    const QUrl target = toUrl(url);
-    const bool folder = !target.isLocalFile() || QFileInfo(target.toLocalFile()).isDir();
-    QDBusMessage call = QDBusMessage::createMethodCall(QStringLiteral(PANERO_APP_ID), ObjectPath, Interface,
-                                                       folder ? QStringLiteral("ShowFolders") : QStringLiteral("ShowItems"));
-    call << QStringList{target.toString()} << activationToken;
-    const QDBusMessage reply = bus.call(call, QDBus::Block, 5000);
-    return reply.type() == QDBusMessage::ReplyMessage;
+    if (launch.background || !MAIN_VIEW)
+        return;
+    if (!launch.left.isEmpty())
+        LEFT_MNG->newTabs(launch.left);
+    if (!launch.right.isEmpty())
+        RIGHT_MNG->newTabs(launch.right);
+    if (launch.fromTool && !launch.items.isEmpty()) {
+        PaneroViewerController::reveal(launch.items.first(), QSet<QString>(launch.marks.constBegin(), launch.marks.constEnd()),
+                                       PaneroViewerController::Where::NewTab);
+    } else {
+        QList<QUrl> files;
+        for (const QString &item : launch.items) {
+            const QUrl url = toUrl(item);
+            // (a file on a server cannot be told from a folder without asking it)
+            if (!url.isLocalFile() || !QFileInfo(url.toLocalFile()).isFile())
+                showFolder(url, QStringList());
+            else
+                files << url;
+        }
+        showItems(files);
+    }
+    raiseMainWindow(launch.token);
 }
+

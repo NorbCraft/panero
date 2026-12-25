@@ -6,16 +6,20 @@
 
 #include "paneroimagedecoder.h"
 #include "paneroapng.h"
+#include "../ToolKit/paneroimagefile.h"
 
 #include "../FileSystem/panerocloudfiles.h"
 #include "../FileSystem/paneroslowpaths.h"
 
 #include <KLocalizedString>
 #include <QColorSpace>
+#include <QFile>
 #include <QFileInfo>
+#include <QHash>
 #include <QImageReader>
 #include <QAtomicInteger>
 #include <QTransform>
+#include <QtEndian>
 #include <QtConcurrentRun>
 
 #include <algorithm>
@@ -31,6 +35,8 @@ constexpr qint64 DefaultDecodeBudget = 1024LL * 1024 * 1024;
 constexpr int MaxPreviewSide = 4096;
 constexpr qint64 MaxAnimationBytes = 32LL * 1024 * 1024;
 constexpr int MaxAnimationFrames = 256;
+// Pictures whose size is only known when they are read
+constexpr qint64 MaxUnmeasuredBytes = 64LL * 1024 * 1024;
 
 QAtomicInteger<qint64> decodeBudgetBytes(DefaultDecodeBudget);
 QAtomicInt decodesStarted(0);
@@ -90,6 +96,28 @@ PaneroImageFrame errorFrame(const QString &message, PaneroImageFrame::Status sta
     return frame;
 }
 
+/// The size a TGA, PCX, SGI or Sun raster file gives in its header, before it is read.
+QSize sizeInHeader(const QString &path, const QByteArray &format)
+{
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly))
+        return QSize();
+    const QByteArray head = file.read(32);
+    if (head.size() < 32)
+        return QSize();
+    const auto *bytes = reinterpret_cast<const uchar *>(head.constData());
+    if (format == "tga")
+        return QSize(qFromLittleEndian<quint16>(bytes + 12), qFromLittleEndian<quint16>(bytes + 14));
+    if (format == "pcx")
+        return QSize(qFromLittleEndian<quint16>(bytes + 8) - qFromLittleEndian<quint16>(bytes + 4) + 1,
+                     qFromLittleEndian<quint16>(bytes + 10) - qFromLittleEndian<quint16>(bytes + 6) + 1);
+    if (format == "rgb" || format == "rgba" || format == "sgi" || format == "bw")
+        return QSize(qFromBigEndian<quint16>(bytes + 6), qFromBigEndian<quint16>(bytes + 8));
+    if (format == "ras")
+        return QSize(int(qMin(qFromBigEndian<quint32>(bytes + 4), 0x7fffffffu)), int(qMin(qFromBigEndian<quint32>(bytes + 8), 0x7fffffffu)));
+    return QSize();
+}
+
 QImage displayFrame(QImage image, const QSize &bounds)
 {
     if (image.colorSpace().isValid())
@@ -138,6 +166,17 @@ PaneroImageDecoder::PaneroImageDecoder(QObject *parent)
     connect(&m_watcher, &QFutureWatcher<PaneroImageFrame>::finished, this, [this]() {
         m_running = false;
         const Request completed = m_active;
+        if (m_stale) {
+            m_stale = false;
+            // still wanted: read once more
+            const auto again = std::find_if(m_visible.cbegin(), m_visible.cend(), [&completed](const Request &request) {
+                return covers(completed, request);
+            });
+            if (again != m_visible.cend() && !m_pending.contains(*again))
+                m_pending.prepend(*again);
+            startNext();
+            return;
+        }
         const auto wanted = std::find_if(m_visible.cbegin(), m_visible.cend(), [&completed](const Request &request) {
             return covers(completed, request);
         });
@@ -161,7 +200,9 @@ bool PaneroImageDecoder::supportsPath(const QString &path)
 {
     static const QList<QByteArray> formats = QImageReader::supportedImageFormats();
     const QByteArray suffix = QFileInfo(path).suffix().toLower().toLatin1();
-    return suffix == QByteArrayLiteral("apng") || formats.contains(suffix);
+    // Qt's list names one or two endings a format; these are the same formats by another name
+    static const QHash<QByteArray, QByteArray> others{{"jpe", "jpg"}, {"jfif", "jpg"}, {"dib", "bmp"}, {"apng", "png"}};
+    return formats.contains(others.value(suffix, suffix));
 }
 
 bool PaneroImageDecoder::Request::operator==(const Request &other) const
@@ -205,6 +246,13 @@ int PaneroImageDecoder::decodeCount()
 
 void PaneroImageDecoder::forget(const QString &path)
 {
+    dropCached(path);
+    if (m_running && m_active.path == path)
+        m_stale = true;
+}
+
+void PaneroImageDecoder::dropCached(const QString &path)
+{
     m_cache.erase(std::remove_if(m_cache.begin(), m_cache.end(), [&path](const CachedFrame &entry) {
         return entry.request.path == path;
     }), m_cache.end());
@@ -236,7 +284,7 @@ void PaneroImageDecoder::show(const QString &path, const QSize &bounds, const QS
         const bool cached = std::any_of(m_cache.cbegin(), m_cache.cend(), [&request](const CachedFrame &entry) {
             return entry.request.path == request.path && entry.request.bounds == request.bounds && entry.request.page == request.page;
         });
-        if (!cached && !(m_running && covers(m_active, request)))
+        if (!cached && !(m_running && !m_stale && covers(m_active, request)))
             m_pending.append(request);
     }
 
@@ -268,7 +316,7 @@ void PaneroImageDecoder::cacheFrame(const Request &request, const PaneroImageFra
 {
     if (frame.status != PaneroImageFrame::Status::Ready)
         return;
-    forget(request.path);
+    dropCached(request.path);
     m_cache.append({request, frame});
 }
 
@@ -284,15 +332,32 @@ PaneroImageFrame PaneroImageDecoder::decode(const QString &path, const QSize &bo
         return frame;
     }
 
+    if (!QFileInfo::exists(path))
+        return errorFrame(i18n("“%1” is no longer there.", QFileInfo(path).fileName()), PaneroImageFrame::Status::Gone);
+
     QImageReader reader(path);
+    paneroPrepareReader(reader, path);
     const QByteArray format = reader.format();
     const int pageCount = format == QByteArrayLiteral("tiff") || format == QByteArrayLiteral("tif")
         ? qMax(1, reader.imageCount()) : 1;
     if (page < 0 || page >= pageCount || (page > 0 && !reader.jumpToImage(page)))
         return errorFrame(i18n("This image page could not be read."));
-    const QSize sourceSize = reader.size();
-    if (sourceSize.isEmpty())
-        return errorFrame(i18n("The image dimensions could not be read."));
+    QSize sourceSize = reader.size();
+    QImage whole; // read already, to know its size
+    if (sourceSize.isEmpty()) {
+        // KDE's readers for TGA, PCX, SGI, RAS, HDR and EPS say the size only with the picture (review 5-2)
+        if (format.isEmpty() || !reader.canRead())
+            return errorFrame(i18n("The image dimensions could not be read."));
+        const QSize told = sizeInHeader(path, format);
+        if (QFileInfo(path).size() > MaxUnmeasuredBytes || (told.isValid() && decodedBytes(told, 4) > decodeBudget()))
+            return errorFrame(i18n("This image is too large to decode safely."), PaneroImageFrame::Status::TooLarge);
+        decodesStarted.fetchAndAddOrdered(1);
+        if (!reader.read(&whole))
+            return errorFrame(reader.errorString());
+        sourceSize = whole.size();
+        if (decodedBytes(sourceSize, 4) > decodeBudget())
+            return errorFrame(i18n("This image is too large to decode safely."), PaneroImageFrame::Status::TooLarge);
+    }
 
     PaneroImageFrame frame;
     const QFileInfo original(path);
@@ -327,12 +392,16 @@ PaneroImageFrame PaneroImageDecoder::decode(const QString &path, const QSize &bo
             return errorFrame(i18n("This image is too large to decode safely."), PaneroImageFrame::Status::TooLarge);
         target = fitBudget(target, depth, budget);
     }
-    if (target != sourceSize)
-        reader.setScaledSize(target);
-
-    decodesStarted.fetchAndAddOrdered(1);
-    if (!reader.read(&frame.image))
-        return errorFrame(reader.errorString());
+    if (!whole.isNull()) {
+        frame.image = target == sourceSize ? whole : whole.scaled(target, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+        whole = QImage();
+    } else {
+        if (target != sourceSize)
+            reader.setScaledSize(target);
+        decodesStarted.fetchAndAddOrdered(1);
+        if (!reader.read(&frame.image))
+            return errorFrame(reader.errorString());
+    }
     if (orientation != QImageIOHandler::TransformationNone) {
         const auto colorSpace = frame.image.colorSpace();
         const auto rotate = QTransform().rotate(swapsAxes ? 90 : 0);
@@ -344,12 +413,19 @@ PaneroImageFrame PaneroImageDecoder::decode(const QString &path, const QSize &bo
     if (!preserveProfile)
         frame.image = displayFrame(std::move(frame.image), bounds);
     if (playAnimation && !bounds.isEmpty()) {
-        if (reader.supportsAnimation())
+        bool moves = false; // it has more than one picture
+        if (reader.supportsAnimation()) {
+            moves = reader.imageCount() > 1;
             readAnimation(reader, bounds, frame);
-        else if (format == QByteArrayLiteral("png"))
+        } else if (format == QByteArrayLiteral("png")) {
+            const bool still = frame.canEdit;
             loadPaneroApng(path, bounds, frame);
+            moves = still && !frame.canEdit;
+        }
         if (!frame.animation.isEmpty())
             frame.canEdit = false;
+        else if (moves)
+            frame.animationNote = i18n("This animation is too large to play here. You see its first picture.");
     }
     frame.status = PaneroImageFrame::Status::Ready;
     return frame;

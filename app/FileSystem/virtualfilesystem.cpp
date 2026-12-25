@@ -47,7 +47,7 @@ VirtualFileSystem::VirtualFileSystem()
 
 void VirtualFileSystem::copyFiles(const QList<QUrl> &urls, const QUrl &destination,
                          KIO::CopyJob::CopyMode /*mode*/, bool /*showProgressInfo*/,
-                         JobMan::StartMode /*startMode*/)
+                         JobMan::StartMode /*startMode*/, const QList<QUrl> & /*madeFolders*/)
 {
     const QString dir = QDir(destination.path()).absolutePath().remove('/');
 
@@ -196,6 +196,12 @@ void VirtualFileSystem::setFiles(const QString &dir, const QList<QUrl> &urls, co
     _metaInfoDict[name] = metaInfo;
 }
 
+QList<QUrl> VirtualFileSystem::files(const QString &dir)
+{
+    const QList<QUrl> *urls = _virtFilesystemDict.value(QString(dir).remove('/'));
+    return urls ? *urls : QList<QUrl>();
+}
+
 // ==== protected ====
 
 bool VirtualFileSystem::refreshInternal(const QUrl &directory, bool onlyScan)
@@ -231,6 +237,10 @@ bool VirtualFileSystem::refreshInternal(const QUrl &directory, bool onlyScan)
     while (it.hasNext()) {
         const QUrl url = it.next();
         FileItem *item = createFileItem(url);
+        if (isDisposed()) { // while it waited for a server
+            delete item;
+            return false;
+        }
         if (!item) { // remove URL from the list for a file that no longer exists
             it.remove();
         } else {
@@ -322,6 +332,7 @@ FileItem *VirtualFileSystem::createFileItem(const QUrl &url)
     }
 
     KIO::StatJob *statJob = KIO::stat(url, KIO::HideProgressInfo);
+    _refreshJob = statJob;
     connect(statJob, &KIO::Job::result, this, &VirtualFileSystem::slotStatResult);
 
     // ugly: we have to wait here until the stat job is finished

@@ -6,16 +6,22 @@
 
 #include "paneropdfdocument.h"
 
+#include "paneropdfappearance.h"
+
 #include <KLocalizedString>
 
+#include <QFileInfo>
 #include <QFontMetricsF>
 #include <QLinkedList>
-#include <QMutexLocker>
 #include <QPainter>
+#include <QUuid>
 
 #include <poppler-annotation.h>
 #include <poppler-form.h>
 #include <poppler-qt5.h>
+
+#include <algorithm>
+#include <cmath>
 
 namespace
 {
@@ -60,6 +66,93 @@ QRectF around(const QVector<QPointF> &points)
     return QRectF(QPointF(left, top), QPointF(right, bottom));
 }
 
+/// The length of an arrow's head for a line of @p line points.
+double headOf(double line)
+{
+    return qMax(8.0, line * 4);
+}
+
+/// How @p note looks, as Fill & Sign's preview draws it (paneropdffillmode.cpp, paintItem()).
+QByteArray appearanceOf(const PaneroPdfDocument::Note &note, const QSizeF &size)
+{
+    using Kind = PaneroPdfDocument::Note::Kind;
+    using PaneroPdfAppearance::fill;
+    using PaneroPdfAppearance::stroke;
+    const double line = PaneroPdfDocument::Note::lineWidthOf(note.width);
+    const auto points = [&size](const QPointF &p) { return QPointF(p.x() * size.width(), p.y() * size.height()); };
+    const QRectF corners(points(note.points.value(0)), points(note.points.value(1)));
+    QPainterPath path;
+    switch (note.kind) {
+    case Kind::Highlight:
+        for (const QRectF &box : note.boxes)
+            path.addRect(QRectF(points(box.topLeft()), points(box.bottomRight())));
+        return fill(path, note.colour, size);
+    case Kind::Note: {
+        const QRectF box = QRectF(corners.topLeft(), QSizeF(PaneroPdfDocument::Note::iconSide(), PaneroPdfDocument::Note::iconSide()));
+        path.addRoundedRect(box.adjusted(1, 1, -1, -1), 3, 3);
+        QPainterPath lines;
+        for (int i = 1; i <= 3; ++i) {
+            const qreal y = box.top() + box.height() * (0.2 + 0.2 * i);
+            lines.moveTo(box.left() + box.width() * 0.25, y);
+            lines.lineTo(box.right() - box.width() * 0.25, y);
+        }
+        return fill(path, note.colour, size) + stroke(path, note.colour.darker(150), 1, size)
+            + stroke(lines, note.colour.lightness() > 140 ? QColor(60, 60, 60) : QColor(Qt::white), 1.2, size);
+    }
+    case Kind::Arrow: {
+        const QPointF tail = corners.topLeft(), head = corners.bottomRight();
+        path.moveTo(tail);
+        path.lineTo(head);
+        const double angle = std::atan2(head.y() - tail.y(), head.x() - tail.x());
+        const double spread = 150.0 * M_PI / 180.0;
+        for (const double turn : {spread, -spread}) {
+            path.moveTo(head);
+            path.lineTo(head + QPointF(std::cos(angle + turn), std::sin(angle + turn)) * headOf(line));
+        }
+        return stroke(path, note.colour, line, size);
+    }
+    case Kind::Rectangle:
+        path.addRect(corners.normalized());
+        return stroke(path, note.colour, line, size);
+    case Kind::Ellipse:
+        path.addEllipse(corners.normalized());
+        return stroke(path, note.colour, line, size);
+    case Kind::Text: {
+        // the letters as shapes, at the size textBox() measures
+        QFont font(QStringLiteral("Helvetica"));
+        font.setPixelSize(100);
+        const QFontMetricsF metrics(font);
+        qreal baseline = metrics.ascent();
+        const QStringList lines = note.text.split(QLatin1Char('\n'));
+        for (const QString &text : lines) {
+            path.addText(QPointF(0, baseline), font, text);
+            baseline += metrics.lineSpacing();
+        }
+        const qreal scale = PaneroPdfDocument::Note::textSizeOf(note.width) / 100.0;
+        const qreal padding = PaneroPdfDocument::Note::TextPadding;
+        const QPointF at = corners.topLeft() + QPointF(padding, padding);
+        return fill(QTransform(scale, 0, 0, scale, at.x(), at.y()).map(path), note.colour, size);
+    }
+    }
+    return QByteArray();
+}
+
+/// The page's own rotation (/Rotate) in quarter turns clockwise.
+int turnsOf(const Poppler::Page &page)
+{
+    switch (page.orientation()) {
+    case Poppler::Page::Landscape:
+        return 1;
+    case Poppler::Page::UpsideDown:
+        return 2;
+    case Poppler::Page::Seascape:
+        return 3;
+    case Poppler::Page::Portrait:
+        break;
+    }
+    return 0;
+}
+
 /// The Poppler annotation for @p note on a page of @p size points (as displayed).
 std::unique_ptr<Poppler::Annotation> makeAnnotation(const PaneroPdfDocument::Note &note, const QSizeF &size)
 {
@@ -67,8 +160,8 @@ std::unique_ptr<Poppler::Annotation> makeAnnotation(const PaneroPdfDocument::Not
     std::unique_ptr<Poppler::Annotation> annotation;
     QRectF boundary;
     const double line = PaneroPdfDocument::Note::lineWidthOf(note.width);
-    // a margin for the line, normalized each way
-    const QSizeF pad(size.width() > 0 ? line / size.width() : 0, size.height() > 0 ? line / size.height() : 0);
+    // a point, normalized each way
+    const QSizeF point(size.width() > 0 ? 1 / size.width() : 0, size.height() > 0 ? 1 / size.height() : 0);
     switch (note.kind) {
     case Kind::Highlight: {
         auto *highlight = new Poppler::HighlightAnnotation();
@@ -110,7 +203,8 @@ std::unique_ptr<Poppler::Annotation> makeAnnotation(const PaneroPdfDocument::Not
         QT_WARNING_POP
         arrow->setLineEndStyle(Poppler::LineAnnotation::OpenArrow);
         // room for the arrow's head
-        boundary = around(note.points).adjusted(-pad.width() * 4, -pad.height() * 4, pad.width() * 4, pad.height() * 4);
+        const double pad = headOf(line);
+        boundary = around(note.points).adjusted(-pad * point.width(), -pad * point.height(), pad * point.width(), pad * point.height());
         annotation.reset(arrow);
         break;
     }
@@ -118,7 +212,9 @@ std::unique_ptr<Poppler::Annotation> makeAnnotation(const PaneroPdfDocument::Not
     case Kind::Ellipse: {
         auto *shape = new Poppler::GeomAnnotation();
         shape->setGeomType(note.kind == Kind::Rectangle ? Poppler::GeomAnnotation::InscribedSquare : Poppler::GeomAnnotation::InscribedCircle);
-        boundary = around(note.points);
+        // the line runs along the corners the user drew: half of it lies outside
+        boundary = around(note.points)
+                       .adjusted(-line / 2 * point.width(), -line / 2 * point.height(), line / 2 * point.width(), line / 2 * point.height());
         annotation.reset(shape);
         break;
     }
@@ -151,6 +247,85 @@ std::unique_ptr<Poppler::Annotation> makeAnnotation(const PaneroPdfDocument::Not
     return annotation;
 }
 
+/// A name for the check box @p field, to find it in the written file.
+QByteArray nameBox(const Poppler::Page &page, const Poppler::FormField &field)
+{
+    const QRectF place = field.rect().normalized();
+    const QList<Poppler::Annotation *> annotations = page.annotations({Poppler::Annotation::AWidget});
+    QByteArray name;
+    for (Poppler::Annotation *annotation : annotations) {
+        const QRectF box = annotation->boundary().normalized();
+        if (!name.isEmpty() || (box.topLeft() - place.topLeft()).manhattanLength() > 1e-4 || (box.bottomRight() - place.bottomRight()).manhattanLength() > 1e-4)
+            continue;
+        const QString unique = QStringLiteral("panero-") + QUuid::createUuid().toString(QUuid::WithoutBraces);
+        annotation->setUniqueName(unique);
+        name = unique.toLatin1();
+    }
+    qDeleteAll(annotations);
+    return name;
+}
+
+/// The values go into @p document's fields; @p applied counts them. @p off gets the
+/// names of check boxes that Poppler leaves looking ticked.
+QString writeFields(const Poppler::Document &document, const QHash<int, PaneroPdfDocument::FieldValue> &values, int *applied, QList<QByteArray> *off)
+{
+    struct Entry {
+        std::shared_ptr<Poppler::Page> page;
+        std::shared_ptr<Poppler::FormField> field;
+        PaneroPdfDocument::FieldValue value;
+    };
+    // All of them first: a value is drawn at each place of its field only on pages that are loaded.
+    QList<Entry> texts, boxes;
+    for (int i = 0; i < document.numPages(); ++i) {
+        const std::shared_ptr<Poppler::Page> page(document.page(i));
+        if (!page)
+            return i18n("Page %1 cannot be read.", i + 1);
+        const QList<Poppler::FormField *> fields = page->formFields();
+        for (Poppler::FormField *each : fields) {
+            const std::shared_ptr<Poppler::FormField> field(each);
+            const auto value = values.constFind(field->id());
+            if (value == values.constEnd() || field->isReadOnly())
+                continue;
+            (field->type() == Poppler::FormField::FormButton ? boxes : texts) << Entry{page, field, *value};
+        }
+    }
+    *applied = texts.size() + boxes.size();
+    for (const Entry &entry : qAsConst(texts)) {
+        if (entry.field->type() == Poppler::FormField::FormText) {
+            static_cast<Poppler::FormFieldText *>(entry.field.get())->setText(entry.value.text);
+        } else if (entry.field->type() == Poppler::FormField::FormChoice) {
+            auto *choice = static_cast<Poppler::FormFieldChoice *>(entry.field.get());
+            if (choice->isEditable() && entry.value.chosen.isEmpty())
+                choice->setEditChoice(entry.value.text);
+            else
+                choice->setCurrentChoices(entry.value.chosen);
+        }
+    }
+    // Boxes of one name share a value ("married": Yes, No): first all go off, then one
+    // goes on. Poppler ticks each box of that value then, but takes the tick off only
+    // the first: the others are switched off in the written file.
+    const auto button = [](const Entry &entry) { return static_cast<Poppler::FormFieldButton *>(entry.field.get()); };
+    QHash<QString, int> alike;
+    for (const Entry &entry : qAsConst(boxes)) {
+        if (button(entry)->buttonType() != Poppler::FormFieldButton::CheckBox || !button(entry)->state() || entry.value.checked)
+            continue;
+        if (alike[entry.field->fullyQualifiedName() + QChar(0) + button(entry)->caption()]++ > 0) {
+            const QByteArray name = nameBox(*entry.page, *entry.field);
+            if (!name.isEmpty())
+                *off << name;
+        }
+    }
+    for (const Entry &entry : qAsConst(boxes)) {
+        if (button(entry)->buttonType() == Poppler::FormFieldButton::CheckBox)
+            button(entry)->setState(false);
+    }
+    for (const Entry &entry : qAsConst(boxes)) {
+        if (entry.value.checked || button(entry)->buttonType() == Poppler::FormFieldButton::Radio)
+            button(entry)->setState(entry.value.checked);
+    }
+    return QString();
+}
+
 Poppler::Page::Rotation popplerRotation(int quarterTurns)
 {
     switch (((quarterTurns % 4) + 4) % 4) {
@@ -166,9 +341,50 @@ Poppler::Page::Rotation popplerRotation(int quarterTurns)
 }
 }
 
-std::shared_ptr<PaneroPdfDocument> PaneroPdfDocument::open(const QString &path, const QByteArray &password, Status *status)
+/// Takes the document for one call. A search waits until nobody else wants it: a page
+/// that comes into view is drawn at once, not after hundreds of searched ones (6-13).
+class PaneroPdfDocument::Turn
+{
+public:
+    enum Kind { Now, Later };
+    explicit Turn(const PaneroPdfDocument *document, Kind kind = Now)
+        : m_document(document)
+        , m_kind(kind)
+    {
+        if (kind == Now)
+            ++document->m_waiting;
+        document->m_lock.lock();
+        while (kind == Later && document->m_waiting > 0)
+            document->m_free.wait(&document->m_lock);
+    }
+    ~Turn()
+    {
+        if (m_kind == Now && --m_document->m_waiting == 0)
+            m_document->m_free.wakeAll();
+        m_document->m_lock.unlock();
+    }
+
+private:
+    Q_DISABLE_COPY(Turn)
+    const PaneroPdfDocument *m_document;
+    Kind m_kind;
+};
+
+std::shared_ptr<PaneroPdfDocument> PaneroPdfDocument::open(const QString &path, const QByteArray &password, Status *status, QByteArray *used)
 {
     std::unique_ptr<Poppler::Document> document(Poppler::Document::load(path, password, password));
+    if (used)
+        *used = password;
+    if (document && document->isLocked()) {
+        // AES-256 has the password in UTF-8; the older kinds (AES-128, RC4) in 8 bits
+        const QString text = QString::fromUtf8(password);
+        const QByteArray latin = text.toLatin1();
+        if (latin != password && QString::fromLatin1(latin) == text) {
+            document.reset(Poppler::Document::load(path, latin, latin));
+            if (used)
+                *used = latin;
+        }
+    }
     if (!document) {
         *status = Status::Damaged;
         return nullptr;
@@ -195,12 +411,27 @@ std::shared_ptr<PaneroPdfDocument> PaneroPdfDocument::open(const QString &path, 
         return nullptr;
     }
     result->m_outline = readOutline(document->outline(), 0);
+    result->m_attachments = document->hasEmbeddedFiles();
     result->m_document = std::move(document);
     *status = Status::Ok;
     return result;
 }
 
 PaneroPdfDocument::~PaneroPdfDocument() = default;
+
+QString PaneroPdfDocument::problem(const QString &path)
+{
+    const QFileInfo file(path);
+    if (!file.exists())
+        return i18n("It is not there any more.");
+    if (file.isDir())
+        return i18n("It is a folder.");
+    if (!file.isReadable())
+        return i18n("You do not have permission to read it.");
+    if (file.size() == 0)
+        return i18n("The file is empty.");
+    return i18n("It is not a PDF file, or it is damaged.");
+}
 
 QSizeF PaneroPdfDocument::pageSize(int page) const
 {
@@ -209,7 +440,7 @@ QSizeF PaneroPdfDocument::pageSize(int page) const
 
 QImage PaneroPdfDocument::render(int page, qreal dpi, int quarterTurns) const
 {
-    QMutexLocker locker(&m_lock);
+    const Turn turn(this);
     const std::unique_ptr<Poppler::Page> p(page >= 0 && page < m_sizes.size() ? m_document->page(page) : nullptr);
     if (!p)
         return QImage();
@@ -238,7 +469,7 @@ QImage PaneroPdfDocument::thumbnail(int page, int side) const
 QList<PaneroPdfDocument::Link> PaneroPdfDocument::links(int page) const
 {
     QList<Link> result;
-    QMutexLocker locker(&m_lock);
+    const Turn turn(this);
     const std::unique_ptr<Poppler::Page> p(page >= 0 && page < m_sizes.size() ? m_document->page(page) : nullptr);
     if (!p)
         return result;
@@ -265,7 +496,7 @@ QList<PaneroPdfDocument::Link> PaneroPdfDocument::links(int page) const
 QList<PaneroPdfDocument::Word> PaneroPdfDocument::words(int page) const
 {
     QList<Word> result;
-    QMutexLocker locker(&m_lock);
+    const Turn turn(this);
     const std::unique_ptr<Poppler::Page> p(page >= 0 && page < m_sizes.size() ? m_document->page(page) : nullptr);
     if (!p)
         return result;
@@ -294,7 +525,7 @@ QList<QRectF> PaneroPdfDocument::search(int page, const QString &text, bool matc
     QList<QRectF> result;
     if (text.isEmpty())
         return result;
-    QMutexLocker locker(&m_lock);
+    const Turn turn(this, Turn::Later);
     const std::unique_ptr<Poppler::Page> p(page >= 0 && page < m_sizes.size() ? m_document->page(page) : nullptr);
     if (!p)
         return result;
@@ -322,7 +553,7 @@ QSizeF PaneroPdfDocument::Note::textBox(const QString &text, int width)
 QList<PaneroPdfDocument::FormField> PaneroPdfDocument::formFields(int page) const
 {
     QList<FormField> result;
-    QMutexLocker locker(&m_lock);
+    const Turn turn(this);
     const std::unique_ptr<Poppler::Page> p(page >= 0 && page < m_sizes.size() ? m_document->page(page) : nullptr);
     if (!p)
         return result;
@@ -358,6 +589,8 @@ QList<PaneroPdfDocument::FormField> PaneroPdfDocument::formFields(int page) cons
             entry.checked = button->state();
             if (entry.kind == FormField::Kind::Radio)
                 entry.group = button->siblings();
+            else
+                entry.value = button->caption(); // (Poppler: the name of its ticked state)
             break;
         }
         case Poppler::FormField::FormChoice: {
@@ -380,6 +613,17 @@ QList<PaneroPdfDocument::FormField> PaneroPdfDocument::formFields(int page) cons
     return result;
 }
 
+bool PaneroPdfDocument::isDigitallySigned() const
+{
+    const Turn turn(this);
+    const QVector<Poppler::FormFieldSignature *> fields = m_document->signatures();
+    const bool is = std::any_of(fields.begin(), fields.end(), [](const Poppler::FormFieldSignature *field) {
+        return field->signatureType() != Poppler::FormFieldSignature::UnsignedSignature;
+    });
+    qDeleteAll(fields);
+    return is;
+}
+
 QString PaneroPdfDocument::writeChanges(const QString &source, const Changes &changes, const QString &target)
 {
     std::unique_ptr<Poppler::Document> document(Poppler::Document::load(source));
@@ -389,44 +633,36 @@ QString PaneroPdfDocument::writeChanges(const QString &source, const Changes &ch
     for (const Note &note : changes.notes)
         notes[note.page] << note;
     int applied = 0;
+    QList<PaneroPdfAppearance::Look> looks;
+    QList<QByteArray> off;
+    if (!changes.fields.isEmpty()) {
+        const QString problem = writeFields(*document, changes.fields, &applied, &off);
+        if (!problem.isEmpty())
+            return problem;
+    }
     for (int i = 0; i < document->numPages(); ++i) {
-        const bool hasNotes = notes.contains(i);
-        if (changes.fields.isEmpty() && !hasNotes)
+        if (!notes.contains(i))
             continue;
         const std::unique_ptr<Poppler::Page> page(document->page(i));
         if (!page)
             return i18n("Page %1 cannot be read.", i + 1);
-        if (!changes.fields.isEmpty()) {
-            const QList<Poppler::FormField *> fields = page->formFields();
-            for (Poppler::FormField *field : fields) {
-                const auto value = changes.fields.constFind(field->id());
-                if (value == changes.fields.constEnd() || field->isReadOnly())
-                    continue;
-                ++applied;
-                switch (field->type()) {
-                case Poppler::FormField::FormText:
-                    static_cast<Poppler::FormFieldText *>(field)->setText(value->text);
-                    break;
-                case Poppler::FormField::FormButton:
-                    static_cast<Poppler::FormFieldButton *>(field)->setState(value->checked);
-                    break;
-                case Poppler::FormField::FormChoice: {
-                    auto *choice = static_cast<Poppler::FormFieldChoice *>(field);
-                    if (choice->isEditable() && value->chosen.isEmpty())
-                        choice->setEditChoice(value->text);
-                    else
-                        choice->setCurrentChoices(value->chosen);
-                    break;
-                }
-                case Poppler::FormField::FormSignature:
-                    break;
-                }
-            }
-            qDeleteAll(fields);
-        }
         for (const Note &note : notes.value(i)) {
-            const std::unique_ptr<Poppler::Annotation> annotation = makeAnnotation(note, page->pageSizeF());
+            PaneroPdfAppearance::Look look;
+            look.page = page->pageSizeF();
+            const std::unique_ptr<Poppler::Annotation> annotation = makeAnnotation(note, look.page);
+            const QString name = QStringLiteral("panero-") + QUuid::createUuid().toString(QUuid::WithoutBraces);
+            annotation->setUniqueName(name);
             page->addAnnotation(annotation.get());
+            const QRectF boundary = annotation->boundary();
+            look.name = name.toLatin1();
+            look.box = QRectF(QPointF(boundary.left() * look.page.width(), boundary.top() * look.page.height()),
+                              QPointF(boundary.right() * look.page.width(), boundary.bottom() * look.page.height()));
+            look.turns = turnsOf(*page);
+            look.content = appearanceOf(note, look.page);
+            look.multiply = note.kind == Note::Kind::Highlight;
+            if (note.kind == Note::Kind::Rectangle || note.kind == Note::Kind::Ellipse)
+                look.inset = Note::lineWidthOf(note.width) / 2;
+            looks << look;
         }
     }
     if (applied < changes.fields.size())
@@ -436,5 +672,5 @@ QString PaneroPdfDocument::writeChanges(const QString &source, const Changes &ch
     converter->setPDFOptions(converter->pdfOptions() | Poppler::PDFConverter::WithChanges);
     if (!converter->convert())
         return i18n("Poppler could not write the PDF (error %1).", int(converter->lastError()));
-    return QString();
+    return PaneroPdfAppearance::add(target, looks, off);
 }

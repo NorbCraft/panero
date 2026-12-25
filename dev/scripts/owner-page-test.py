@@ -95,6 +95,36 @@ def on_download(context, download):
     download.connect('finished', lambda d: saved.append(d.get_destination()))
 
 
+def decisions_only():
+    """A page with questions only: a changed answer and a note reach the file and come back."""
+    wanted = js('return QUESTIONS.map(q => (q.options.find(o => o.rec) || {}).v || "");')
+    chosen = js('return QUESTIONS.map(q => document.querySelector(\'input[name="\' + q.id + \'"]:checked\')?.value || "");')
+    check('every recommendation is preselected (%d)' % len(wanted), wanted == chosen and '' not in wanted)
+    check('no empty list of checks', js('return document.getElementById("checksSection").hidden;'))
+    qid, other = js('const q = QUESTIONS[0]; return [q.id, q.options.find(o => !o.rec).v];')
+    js('''const r = document.getElementById("%s-%s"); r.checked = true; r.dispatchEvent(new Event("change"));
+          const note = document.getElementById("%s-note"); note.value = "only <b>this</b>"; note.dispatchEvent(new Event("input"));
+          document.getElementById("saveFileBtn").click(); return true;''' % (qid, other, qid))
+    for _ in range(50):
+        if saved:
+            break
+        wait(100)
+    data = json.load(open(GLib.filename_from_uri(saved[0])[0], encoding='utf-8')) if saved else {}
+    answer = data.get('state', {}).get('answers', {}).get(qid)
+    check('the file has the changed answer and its note', answer == {'choice': other, 'note': 'only <b>this</b>'})
+    check('the summary names it as not the recommendation', '[not the recommendation] — note: only <b>this</b>' in data.get('summary', ''))
+    js('localStorage.clear(); return true;')
+    load('file://' + PAGE)
+    js('''const dt = new DataTransfer(); dt.items.add(new File([%s], "results.json"));
+          const input = document.getElementById("loadFile"); input.files = dt.files; input.dispatchEvent(new Event("change")); return true;'''
+       % json.dumps(json.dumps(data)))
+    wait_status('loaded')
+    back = js('return [document.querySelector(\'input[name="%s"]:checked\').value, document.getElementById("%s-note").value];' % (qid, qid))
+    check('Load results fills the page from the file', back == [other, 'only <b>this</b>'])
+    print('owner page: %d passed, %d failed' % (passed, failed))
+    return 1 if failed else 0
+
+
 def main():
     global view
     context = WebKit2.WebContext.new_ephemeral()  # nothing kept on the disk, nothing from a run before
@@ -115,19 +145,20 @@ def main():
         view.get_snapshot(WebKit2.SnapshotRegion.VISIBLE, WebKit2.SnapshotOptions.NONE, None, shot)
         loop.run()
     state = js('''const b = id => !document.getElementById(id).hidden;
-        const imgs = [...document.querySelectorAll(".gallery img")];
+        const imgs = [...document.querySelectorAll(".gallery img, img.shot")];
         return { save: b("saveFileBtn"), submit: b("submitBtn"), load: b("loadBtn"),
                  checks: document.querySelectorAll(".check").length, total: CHECKS.filter(c => c.id).length,
-                 questions: document.querySelectorAll(".q[role=radiogroup]").length, total_q: QUESTIONS.length,
-                 imgs: imgs.length, shown: imgs.filter(i => i.complete && i.naturalWidth > 0).length,
+                 questions: document.querySelectorAll("[role=radiogroup]").length, total_q: QUESTIONS.length,
+                 imgs: imgs.length, gallery: document.querySelectorAll(".gallery img").length,
+                 rowImgs: CHECKS.filter(c => c.img).length, shown: imgs.filter(i => i.complete && i.naturalWidth > 0).length,
                  status: document.getElementById("status").textContent };''')
     check('opened from the disk: Save results shown, Submit hidden', state['save'] and not state['submit'] and state['load'])
-    check('every check has a row (%d)' % state['total'], state['checks'] == state['total'] > 0)
+    check('every check has a row (%d)' % state['total'], state['checks'] == state['total'] and state['total'] + state['total_q'] > 0)
     check('every question has a card (%d)' % state['total_q'], state['questions'] == state['total_q'])
-    check('the pictures show (%d of %d)' % (state['shown'], state['imgs']), state['shown'] == state['imgs'])
+    check('the pictures show (%d of %d)' % (state['shown'], state['imgs']), state['shown'] == state['imgs'] == state['gallery'] + state['rowImgs'])
     check('the status says how to finish', 'Save results' in state['status'])
 
-    if state['imgs']:
+    if state['gallery']:
         opened = js('document.querySelector(".gallery img").click(); return document.getElementById("zoom").open;')
         closed = js('document.getElementById("zoom").click(); return !document.getElementById("zoom").open;')
         check('a picture enlarges and closes again', opened and closed)
@@ -145,6 +176,9 @@ def main():
         check('a check with a picture shows it, Accept / Reject / Skip (%s)' % shot['id'],
               shot['shown'] and shot['labels'] == 'Accept|Reject|Skip')
         check('… and the summary says "accepted"', shot['line'].endswith(': accepted'))
+
+    if not state['total']:
+        return decisions_only()
 
     # two checks without a picture if there are (their Problem reads "PROBLEM" in the summary)
     first, second = js('''const plain = CHECKS.filter(c => c.id && !c.img).map(c => c.id);

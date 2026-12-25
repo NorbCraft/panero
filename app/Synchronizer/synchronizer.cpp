@@ -8,12 +8,11 @@
 #include "synchronizer.h"
 #include "../Dialogs/paneromessage.h"
 #include "synchronizerdirlist.h"
+#include "../defaults.h"
 #include "../krglobal.h"
 #include "../krservices.h"
 #include "../FileSystem/filesystem.h"
 #include "../FileSystem/krquery.h"
-
-#include <utime.h>
 
 // QtCore
 #include <QRegExp>
@@ -33,28 +32,19 @@
 #include <QPushButton>
 #include <QLabel>
 
+#include <KConfigCore/KConfigGroup>
+#include <KConfigCore/KSharedConfig>
 #include <KI18n/KLocalizedString>
-#include <KIO/DeleteJob>
-#include <KIO/JobUiDelegate>
-#include <KIO/SkipDialog>
 #include <KCoreAddons/KProcess>
 #include <KIOWidgets/KUrlCompletion>
 #include <KWidgetsAddons/KMessageBox>
-
-
-#ifdef HAVE_POSIX_ACL
-#include <sys/acl.h>
-#ifdef HAVE_NON_POSIX_ACL_EXTENSIONS
-#include <acl/libacl.h>
-#endif
-#endif
 
 
 #define  DISPLAY_UPDATE_PERIOD        2
 
 Synchronizer::Synchronizer()
     : displayUpdateCount(0), markEquals(true), markDiffers(true), markCopyToLeft(true),
-      markCopyToRight(true), markDeletable(true), parentWidget(nullptr), resultListIt(resultList)
+      markCopyToRight(true), markDeletable(true), parentWidget(nullptr)
 {
 }
 
@@ -65,6 +55,9 @@ Synchronizer::~Synchronizer()
 
 QUrl Synchronizer::fsUrl(const QString& strUrl)
 {
+    // fromUserInput() takes a space at the end away: another file
+    if (QDir::isAbsolutePath(strUrl))
+        return QUrl::fromLocalFile(strUrl);
     QUrl result = QUrl::fromUserInput(strUrl, QString(), QUrl::AssumeLocalFile);
     return KrServices::escapeFileUrl(result);
 }
@@ -91,9 +84,6 @@ void Synchronizer::reset()
     stopped = false;
     recurseSubDirs = followSymLinks = ignoreDate = asymmetric = cmpByContent = ignoreCase = autoScroll = false;
     markEquals = markDiffers = markCopyToLeft = markCopyToRight = markDeletable = markDuplicates = markSingles = false;
-    leftCopyEnabled = rightCopyEnabled = deleteEnabled = overWrite = autoSkip = paused = false;
-    leftCopyNr = rightCopyNr = deleteNr = 0;
-    leftCopySize = rightCopySize = deleteSize = 0;
     comparedDirs = fileCount = 0;
     leftBaseDir.clear();
     rightBaseDir.clear();
@@ -153,6 +143,13 @@ int Synchronizer::compare(QString leftURL, QString rightURL, KrQuery *query, boo
         refresh(true);
 
     emit statusInfo(i18n("Number of files: %1", fileCount));
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE")) {
+        int count[TT_MAX] = {};
+        for (SynchronizerFileItem *item : qAsConst(resultList))
+            count[item->task()]++;
+        fprintf(stderr, "ui: synchronize compared equal=%d different=%d left=%d right=%d delete=%d stopped=%d\n", count[TT_EQUALS], count[TT_DIFFERS],
+                count[TT_COPY_TO_LEFT], count[TT_COPY_TO_RIGHT], count[TT_DELETE], int(stopped));
+    }
     return fileCount;
 }
 
@@ -192,8 +189,13 @@ void Synchronizer::compareLoop()
                 break;
             }
         }
+        // everything that runs waits for a drive: sleep until the next event instead of asking
+        // again and again
+        bool waiting = !stopped && !stack.isEmpty();
+        for (int thread = 0; thread < (int)stack.count() && thread < parallelThreads; thread++)
+            waiting = waiting && stack.at(thread)->state() == ST_STATE_PENDING;
         if (!stack.isEmpty())
-            qApp->processEvents();
+            qApp->processEvents(waiting ? QEventLoop::WaitForMoreEvents : QEventLoop::AllEvents);
     }
 
     QListIterator<SynchronizerTask *> it(stack);
@@ -838,428 +840,30 @@ void Synchronizer::setScrolling(bool scroll)
     }
 }
 
-void Synchronizer::synchronize(QWidget *syncWdg, bool leftCopyEnabled, bool rightCopyEnabled,
-                               bool deleteEnabled, bool overWrite, int parThreads)
+SynchronizeRun *Synchronizer::createRun(SynchronizeRun::Options options, QWidget *window)
 {
-    this->leftCopyEnabled   = leftCopyEnabled;
-    this->rightCopyEnabled  = rightCopyEnabled;
-    this->deleteEnabled     = deleteEnabled;
-    this->overWrite         = overWrite;
-    this->parallelThreads   = parThreads;
-    this->syncDlgWidget     = syncWdg;
-
-    autoSkip = paused = disableNewTasks = false;
-
-    leftCopyNr = rightCopyNr = deleteNr = 0;
-    leftCopySize = rightCopySize = deleteSize = 0;
-
-    inTaskFinished = 0;
-    lastTask = nullptr;
-
-    jobMap.clear();
-    receivedMap.clear();
-
-    resultListIt = resultList;
-    synchronizeLoop();
+    options.leftBase = fsUrl(leftBaseDir);
+    options.rightBase = fsUrl(rightBaseDir);
+    options.timeOffset = timeOffset;
+    return new SynchronizeRun(resultList, options, window, this);
 }
 
-void Synchronizer::synchronizeLoop()
+bool Synchronizer::deletesToTrash() const
 {
-    if (disableNewTasks) {
-        if (!resultListIt.hasNext() && jobMap.count() == 0)
-            emit synchronizationFinished();
-        return;
-    }
-
-    while ((int)jobMap.count() < parallelThreads) {
-        SynchronizerFileItem *task = getNextTask();
-        if (task == nullptr) {
-            if (jobMap.count() == 0)
-                emit synchronizationFinished();
-            return;
-        }
-        executeTask(task);
-        if (disableNewTasks)
-            break;
-    }
+    return fsUrl(leftBaseDir).isLocalFile() && KConfigGroup(krConfig, "General").readEntry("Move To Trash", _MoveToTrash);
 }
 
-SynchronizerFileItem * Synchronizer::getNextTask()
+QStringList Synchronizer::namesToDelete(QSet<QString> *folders) const
 {
-    TaskType task;
-    SynchronizerFileItem * currentTask;
-
-    do {
-        if (!resultListIt.hasNext())
-            return nullptr;
-
-        currentTask = resultListIt.next();
-
-        if (currentTask->isMarked()) {
-            task = currentTask->task();
-
-            if (leftCopyEnabled && task == TT_COPY_TO_LEFT)
-                break;
-            else if (rightCopyEnabled && task == TT_COPY_TO_RIGHT)
-                break;
-            else if (deleteEnabled && task == TT_DELETE)
-                break;
-        }
-    } while (true);
-
-    return lastTask = currentTask;
-}
-
-
-void Synchronizer::executeTask(SynchronizerFileItem * task)
-{
-    QString leftDirName = task->leftDirectory();
-    if (!leftDirName.isEmpty())
-        leftDirName += '/';
-    QString rightDirName = task->rightDirectory();
-    if (!rightDirName.isEmpty())
-        rightDirName += '/';
-
-    QUrl leftURL = Synchronizer::fsUrl(leftBaseDir + leftDirName + task->leftName());
-    QUrl rightURL = Synchronizer::fsUrl(rightBaseDir + rightDirName + task->rightName());
-
-    switch (task->task()) {
-    case TT_COPY_TO_LEFT:
-        if (task->isDir()) {
-            KIO::SimpleJob *job = KIO::mkdir(leftURL);
-            connect(job, &KIO::MkdirJob::result, this, &Synchronizer::slotTaskFinished);
-            jobMap[ job ] = task;
-            disableNewTasks = true;
-        } else {
-            QUrl destURL(leftURL);
-            if (!task->destination().isNull())
-                destURL = Synchronizer::fsUrl(task->destination());
-
-            if (task->rightLink().isNull()) {
-                KIO::FileCopyJob *job = KIO::file_copy(rightURL, destURL, -1,
-                                                       ((overWrite || task->overWrite()) ? KIO::Overwrite : KIO::DefaultFlags) | KIO::HideProgressInfo);
-                connect(job, SIGNAL(processedSize(KJob*,qulonglong)), this,
-                        SLOT(slotProcessedSize(KJob*,qulonglong)));
-                connect(job, &KIO::FileCopyJob::result, this, &Synchronizer::slotTaskFinished);
-                jobMap[ job ] = task;
-            } else {
-                KIO::SimpleJob *job = KIO::symlink(task->rightLink(), destURL,
-                                                   ((overWrite || task->overWrite()) ? KIO::Overwrite : KIO::DefaultFlags) | KIO::HideProgressInfo);
-                connect(job, &KIO::SimpleJob::result, this, &Synchronizer::slotTaskFinished);
-                jobMap[ job ] = task;
-            }
-        }
-        break;
-    case TT_COPY_TO_RIGHT:
-        if (task->isDir()) {
-            KIO::SimpleJob *job = KIO::mkdir(rightURL);
-            connect(job, &KIO::SimpleJob::result, this, &Synchronizer::slotTaskFinished);
-            jobMap[ job ] = task;
-            disableNewTasks = true;
-        } else {
-            QUrl destURL(rightURL);
-            if (!task->destination().isNull())
-                destURL = Synchronizer::fsUrl(task->destination());
-
-            if (task->leftLink().isNull()) {
-                KIO::FileCopyJob *job = KIO::file_copy(leftURL, destURL, -1,
-                                                       ((overWrite || task->overWrite()) ? KIO::Overwrite : KIO::DefaultFlags) | KIO::HideProgressInfo);
-                connect(job, SIGNAL(processedSize(KJob*,qulonglong)), this,
-                        SLOT(slotProcessedSize(KJob*,qulonglong)));
-                connect(job, &KIO::FileCopyJob::result, this, &Synchronizer::slotTaskFinished);
-                jobMap[ job ] = task;
-            } else {
-                KIO::SimpleJob *job = KIO::symlink(task->leftLink(), destURL,
-                                                   ((overWrite || task->overWrite()) ? KIO::Overwrite : KIO::DefaultFlags) | KIO::HideProgressInfo);
-                connect(job, &KIO::SimpleJob::result, this, &Synchronizer::slotTaskFinished);
-                jobMap[ job ] = task;
-            }
-        }
-        break;
-    case TT_DELETE: {
-        KIO::DeleteJob *job = KIO::del(leftURL, KIO::DefaultFlags);
-        connect(job, &KIO::DeleteJob::result, this, &Synchronizer::slotTaskFinished);
-        jobMap[ job ] = task;
+    QStringList names;
+    for (SynchronizerFileItem *item : resultList) {
+        if (!item->isMarked() || item->task() != TT_DELETE || (item->parent() && item->parent()->task() == TT_DELETE))
+            continue;
+        names << (item->leftDirectory().isEmpty() ? item->leftName() : item->leftDirectory() + QLatin1Char('/') + item->leftName());
+        if (item->isDir())
+            *folders << names.last();
     }
-    break;
-    default:
-        break;
-    }
-}
-
-void Synchronizer::slotTaskFinished(KJob *job)
-{
-    inTaskFinished++;
-
-    SynchronizerFileItem * item = jobMap[ job ];
-    jobMap.remove(job);
-
-    KIO::filesize_t receivedSize = 0;
-
-    if (receivedMap.contains(job)) {
-        receivedSize = receivedMap[ job ];
-        receivedMap.remove(job);
-    }
-
-    if (disableNewTasks && item == lastTask)
-        disableNewTasks = false; // the blocker task finished
-
-    QString leftDirName     = item->leftDirectory().isEmpty() ? "" : item->leftDirectory() + '/';
-    QString rightDirName     = item->rightDirectory().isEmpty() ? "" : item->rightDirectory() + '/';
-    QUrl leftURL = Synchronizer::fsUrl(leftBaseDir + leftDirName + item->leftName());
-    QUrl rightURL = Synchronizer::fsUrl(rightBaseDir + rightDirName + item->rightName());
-
-    do {
-        if (!job->error()) {
-            switch (item->task()) {
-            case TT_COPY_TO_LEFT:
-                if (leftURL.isLocalFile()) {
-                    struct utimbuf timestamp;
-
-                    timestamp.actime = time(nullptr);
-                    timestamp.modtime = item->rightDate() - timeOffset;
-
-                    utime((const char *)(leftURL.adjusted(QUrl::StripTrailingSlash).toLocalFile().toLocal8Bit()), &timestamp);
-
-#ifndef Q_OS_WIN
-                    auto newOwnerID = (uid_t) - 1; // chown(2) : -1 means no change
-                    if (!item->rightOwner().isEmpty()) {
-                        struct passwd* pw = getpwnam(QFile::encodeName(item->rightOwner()));
-                        if (pw != nullptr)
-                            newOwnerID = pw->pw_uid;
-                    }
-                    auto newGroupID = (gid_t) - 1; // chown(2) : -1 means no change
-                    if (!item->rightGroup().isEmpty()) {
-                        struct group* g = getgrnam(QFile::encodeName(item->rightGroup()));
-                        if (g != nullptr)
-                            newGroupID = g->gr_gid;
-                    }
-                    int status1 = chown((const char *)(leftURL.adjusted(QUrl::StripTrailingSlash).toLocalFile().toLocal8Bit()), newOwnerID, (gid_t) - 1);
-                    int status2 = chown((const char *)(leftURL.adjusted(QUrl::StripTrailingSlash).toLocalFile().toLocal8Bit()), (uid_t) - 1, newGroupID);
-                    if (status1 < 0 || status2 < 0) {
-                        // synchronizer currently ignores chown errors
-                    }
-
-#endif
-                    chmod((const char *)(leftURL.adjusted(QUrl::StripTrailingSlash).toLocalFile().toLocal8Bit()), item->rightMode() & 07777);
-
-#ifdef HAVE_POSIX_ACL
-                    if (!item->rightACL().isNull()) {
-                        acl_t acl = acl_from_text(item->rightACL().toLatin1());
-                        if (acl && !acl_valid(acl))
-                            acl_set_file(leftURL.adjusted(QUrl::StripTrailingSlash).toLocalFile().toLocal8Bit(), ACL_TYPE_ACCESS, acl);
-                        if (acl)
-                            acl_free(acl);
-                    }
-#endif
-                }
-                break;
-            case TT_COPY_TO_RIGHT:
-                if (rightURL.isLocalFile()) {
-                    struct utimbuf timestamp;
-
-                    timestamp.actime = time(nullptr);
-                    timestamp.modtime = item->leftDate() + timeOffset;
-
-                    utime((const char *)(rightURL.adjusted(QUrl::StripTrailingSlash).toLocalFile().toLocal8Bit()), &timestamp);
-
-#ifndef Q_OS_WIN
-                    auto newOwnerID = (uid_t) - 1; // chown(2) : -1 means no change
-                    if (!item->leftOwner().isEmpty()) {
-                        struct passwd* pw = getpwnam(QFile::encodeName(item->leftOwner()));
-                        if (pw != nullptr)
-                            newOwnerID = pw->pw_uid;
-                    }
-                    auto newGroupID = (gid_t) - 1; // chown(2) : -1 means no change
-                    if (!item->leftGroup().isEmpty()) {
-                        struct group* g = getgrnam(QFile::encodeName(item->leftGroup()));
-                        if (g != nullptr)
-                            newGroupID = g->gr_gid;
-                    }
-                    int status1 = chown((const char *)(rightURL.adjusted(QUrl::StripTrailingSlash).toLocalFile().toLocal8Bit()), newOwnerID, (uid_t) - 1);
-                    int status2 = chown((const char *)(rightURL.adjusted(QUrl::StripTrailingSlash).toLocalFile().toLocal8Bit()), (uid_t) - 1, newGroupID);
-                    if (status1 < 0 || status2 < 0) {
-                        // synchronizer currently ignores chown errors
-                    }
-
-#endif
-                    chmod((const char *)(rightURL.adjusted(QUrl::StripTrailingSlash).toLocalFile().toLocal8Bit()), item->leftMode() & 07777);
-
-#ifdef HAVE_POSIX_ACL
-                    if (!item->leftACL().isNull()) {
-                        acl_t acl = acl_from_text(item->leftACL().toLatin1());
-                        if (acl && !acl_valid(acl))
-                            acl_set_file(rightURL.adjusted(QUrl::StripTrailingSlash).toLocalFile().toLocal8Bit(), ACL_TYPE_ACCESS, acl);
-                        if (acl)
-                            acl_free(acl);
-                    }
-#endif
-                }
-                break;
-            default:
-                break;
-            }
-        } else {
-            if (job->error() == KIO::ERR_FILE_ALREADY_EXIST && item->task() != TT_DELETE) {
-                KIO::RenameDialog_Result result;
-                QString newDest;
-
-                if (autoSkip)
-                    break;
-
-                auto *ui = dynamic_cast<KIO::JobUiDelegate*>(job->uiDelegate());
-                ui->setWindow(syncDlgWidget);
-
-                if (item->task() == TT_COPY_TO_LEFT) {
-                    result =
-                        ui->askFileRename(job, i18n("File Already Exists"), rightURL, leftURL,
-                                          KIO::RenameDialog_Overwrite | KIO::RenameDialog_Skip |
-                                              KIO::RenameDialog_MultipleItems,
-                                          newDest, item->rightSize(), item->leftSize(), QDateTime(),
-                                          QDateTime(), QDateTime::fromTime_t(static_cast<uint>(item->rightDate())),
-                                          QDateTime::fromTime_t(static_cast<uint>(item->leftDate())));
-                } else {
-                    result =
-                        ui->askFileRename(job, i18n("File Already Exists"), leftURL, rightURL,
-                                          KIO::RenameDialog_Overwrite | KIO::RenameDialog_Skip |
-                                              KIO::RenameDialog_MultipleItems,
-                                          newDest, item->leftSize(), item->rightSize(), QDateTime(),
-                                          QDateTime(), QDateTime::fromTime_t(static_cast<uint>(item->leftDate())),
-                                          QDateTime::fromTime_t(static_cast<uint>(item->rightDate())));
-                }
-
-                switch (result) {
-                case KIO::Result_Rename:
-                    item->setDestination(newDest);
-                    executeTask(item);
-                    inTaskFinished--;
-                    return;
-                case KIO::Result_Overwrite:
-                    item->setOverWrite();
-                    executeTask(item);
-                    inTaskFinished--;
-                    return;
-                case KIO::Result_OverwriteAll:
-                    overWrite = true;
-                    executeTask(item);
-                    inTaskFinished--;
-                    return;
-                case KIO::Result_AutoSkip:
-                    autoSkip = true;
-                case KIO::Result_Skip:
-                default:
-                    break;
-                }
-                break;
-            }
-
-            if (job->error() != KIO::ERR_DOES_NOT_EXIST || item->task() != TT_DELETE) {
-                if (autoSkip)
-                    break;
-
-                QString error;
-
-                switch (item->task()) {
-                case TT_COPY_TO_LEFT:
-                    error = i18n("Error at copying file %1 to %2.",
-                                 rightURL.toDisplayString(QUrl::PreferLocalFile),
-                                 leftURL.toDisplayString(QUrl::PreferLocalFile));
-                    break;
-                case TT_COPY_TO_RIGHT:
-                    error = i18n("Error at copying file %1 to %2.",
-                                 leftURL.toDisplayString(QUrl::PreferLocalFile),
-                                 rightURL.toDisplayString(QUrl::PreferLocalFile));
-                    break;
-                case TT_DELETE:
-                    error = i18n("Error at deleting file %1.", leftURL.toDisplayString(QUrl::PreferLocalFile));
-                    break;
-                default:
-                    break;
-                }
-
-                auto *ui = dynamic_cast<KIO::JobUiDelegate*>(job->uiDelegate());
-                ui->setWindow(syncDlgWidget);
-
-                KIO::SkipDialog_Result result = ui->askSkip(job, KIO::SkipDialog_MultipleItems, error);
-
-                switch (result) {
-                case KIO::Result_Cancel:
-                    executeTask(item);    /* simply retry */
-                    inTaskFinished--;
-                    return;
-                case KIO::Result_AutoSkip:
-                    autoSkip = true;
-                default:
-                    break;
-                }
-            }
-        }
-    } while (false);
-
-    switch (item->task()) {
-    case TT_COPY_TO_LEFT:
-        leftCopyNr++;
-        leftCopySize += item->rightSize() - receivedSize;
-        break;
-    case TT_COPY_TO_RIGHT:
-        rightCopyNr++;
-        rightCopySize += item->leftSize() - receivedSize;
-        break;
-    case TT_DELETE:
-        deleteNr++;
-        deleteSize += item->leftSize() - receivedSize;
-        break;
-    default:
-        break;
-    }
-
-    emit processedSizes(leftCopyNr, leftCopySize, rightCopyNr, rightCopySize, deleteNr, deleteSize);
-
-    if (--inTaskFinished == 0) {
-        if (paused)
-            emit pauseAccepted();
-        else
-            synchronizeLoop();
-    }
-}
-
-void Synchronizer::slotProcessedSize(KJob * job , qulonglong size)
-{
-    KIO::filesize_t dl = 0, dr = 0, dd = 0;
-    SynchronizerFileItem * item = jobMap[ job ];
-
-    KIO::filesize_t lastProcessedSize = 0;
-    if (receivedMap.contains(job))
-        lastProcessedSize = receivedMap[ job ];
-
-    receivedMap[ job ] = size;
-
-    switch (item->task()) {
-    case TT_COPY_TO_LEFT:
-        dl = size - lastProcessedSize;
-        break;
-    case TT_COPY_TO_RIGHT:
-        dr = size - lastProcessedSize;
-        break;
-    case TT_DELETE:
-        dd = size - lastProcessedSize;
-        break;
-    default:
-        break;
-    }
-
-    emit processedSizes(leftCopyNr, leftCopySize += dl, rightCopyNr, rightCopySize += dr, deleteNr, deleteSize += dd);
-}
-
-void Synchronizer::pause()
-{
-    paused = true;
-}
-
-void Synchronizer::resume()
-{
-    paused = false;
-    synchronizeLoop();
+    return names;
 }
 
 QString Synchronizer::leftBaseDirectory()

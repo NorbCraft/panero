@@ -58,8 +58,7 @@ void PaneroImageViewer::beginSimilar()
         connect(m_similarMode, &PaneroSimilarMode::trashRequested, this, &PaneroImageViewer::trashMarked);
     }
     setImmersive(false);
-    m_infoBeforeSimilar = m_infoPane->isVisible();
-    m_infoPane->hide();
+    setInfoAside(true);
     m_toolbar->hide();
     m_strip->show();
     // the folder's videos (PH-1) are not compared
@@ -79,8 +78,7 @@ void PaneroImageViewer::endSimilar()
         return;
     m_similarMode->end();
     m_toolbar->show();
-    if (m_infoBeforeSimilar)
-        m_infoPane->show();
+    setInfoAside(false);
     updateStrip();
     updateFileActions();
     if (isFullScreen())
@@ -96,16 +94,9 @@ void PaneroImageViewer::setMarked(const QStringList &paths, bool marked)
     }
 }
 
-void PaneroImageViewer::trashMarked()
+void PaneroImageViewer::trashMarked(const QStringList &paths)
 {
-    if (m_editing || m_saving || m_session->deletePending())
-        return;
-    QStringList paths;
-    for (const QString &path : m_session->paths()) {
-        if (m_session->marks().contains(path))
-            paths.append(path);
-    }
-    if (paths.isEmpty())
+    if (m_editing || m_saving || paths.isEmpty() || m_session->deletePending())
         return;
     if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
         qInfo("ui: trash marked photos=%d", int(paths.size()));

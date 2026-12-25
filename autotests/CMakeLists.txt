@@ -4,6 +4,9 @@ include(ECMAddTests)
 find_package(Qt5 ${MIN_QT_VERSION} CONFIG REQUIRED Test)
 # app sources compiled into tests ask their questions through PaneroMessage (FM-11)
 link_libraries(PaneroPopups)
+# files of the source folder: QFINDTESTDATA does not find them in a package build, where
+# the paths in the binaries are relative (-ffile-prefix-map)
+add_compile_definitions(PANERO_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 
 ecm_add_test(paneroimporttest.cpp ../app/paneroimport.cpp
     TEST_NAME paneroimporttest
@@ -57,10 +60,10 @@ ecm_add_test(panerorecentlisttest.cpp
     LINK_LIBRARIES Qt5::Test Qt5::Core PaneroRecentList)
 target_include_directories(panerorecentlisttest PRIVATE ${CMAKE_SOURCE_DIR}/app/FileSystem)
 
-ecm_add_test(paneropathstest.cpp ../app/Panel/paneropaths.cpp
+ecm_add_test(paneropathstest.cpp
     TEST_NAME paneropathstest
     LINK_LIBRARIES Qt5::Test Qt5::Core PaneroSlowPaths)
-target_include_directories(paneropathstest PRIVATE ${CMAKE_SOURCE_DIR}/app/Panel)
+target_include_directories(paneropathstest PRIVATE ${CMAKE_SOURCE_DIR}/app/FileSystem)
 
 if(NOT WIN32)
     ecm_add_test(panerogiolistingtest.cpp
@@ -69,10 +72,12 @@ if(NOT WIN32)
     target_include_directories(panerogiolistingtest PRIVATE ${CMAKE_SOURCE_DIR}/app/FileSystem)
 endif()
 
-ecm_add_test(paneroportaldragtest.cpp ../app/Panel/paneroportaldrag.cpp
-    TEST_NAME paneroportaldragtest
-    LINK_LIBRARIES Qt5::Test Qt5::Core Qt5::DBus Qt5::Concurrent)
-target_include_directories(paneroportaldragtest PRIVATE ${CMAKE_SOURCE_DIR}/app/Panel)
+if(NOT WIN32)
+    ecm_add_test(paneroportaldragtest.cpp ../app/Panel/paneroportaldrag.cpp ../app/panerodocumentportal.cpp
+        TEST_NAME paneroportaldragtest
+        LINK_LIBRARIES Qt5::Test Qt5::Core Qt5::DBus Qt5::Concurrent)
+    target_include_directories(paneroportaldragtest PRIVATE ${CMAKE_SOURCE_DIR}/app ${CMAKE_SOURCE_DIR}/app/Panel)
+endif()
 
 if(NOT WIN32) # Cloud is not offered on Windows (rclone mount needs FUSE)
 # Cloud backend (rclone / KIO servers). The mount test needs rclone in PATH and
@@ -89,12 +94,19 @@ ecm_add_test(panerocloudsecuritytest.cpp ../app/paneropackageinstaller.cpp
     LINK_LIBRARIES Qt5::Test Qt5::DBus Qt5::Network Cloud)
 target_include_directories(panerocloudsecuritytest PRIVATE ${CMAKE_SOURCE_DIR}/app/Cloud ${CMAKE_SOURCE_DIR}/app)
 add_dependencies(panerocloudsecuritytest panero-cloud-key)
+
+# Folders kept on this device, uploads at the end, drives that drop out: the same way.
+ecm_add_test(panerocloudofflinetest.cpp ../app/paneropackageinstaller.cpp
+    TEST_NAME panerocloudofflinetest
+    LINK_LIBRARIES Qt5::Test Qt5::DBus Qt5::Network Cloud)
+target_include_directories(panerocloudofflinetest PRIVATE ${CMAKE_SOURCE_DIR}/app/Cloud ${CMAKE_SOURCE_DIR}/app)
+add_dependencies(panerocloudofflinetest panero-cloud-key)
 endif()
 
 # Which mounts get a drive button (D-019): pure classification of mount table entries.
 ecm_add_test(panerodrivestest.cpp ../app/GUI/panerodrivefilter.cpp
     TEST_NAME panerodrivestest
-    LINK_LIBRARIES Qt5::Test Qt5::Core KF5::I18n)
+    LINK_LIBRARIES PaneroSlowPaths Qt5::Test Qt5::Core KF5::I18n)
 target_include_directories(panerodrivestest PRIVATE ${CMAKE_SOURCE_DIR}/app/GUI)
 
 # Multi-Rename rules (D-019): Total Commander style patterns, search & replace, conflicts, order.
@@ -134,7 +146,7 @@ target_include_directories(percentalsplittertest PRIVATE ${CMAKE_SOURCE_DIR}/app
 
 # Panero's look (D-024): file icon layer (Papirus), default icon theme, bundled
 # font, and the guard against Qt platform themes (qt5ct) changing the look.
-ecm_add_test(paneroappearancetest.cpp ../app/Panel/paneroappearance.cpp ../app/Panel/panerotheme.cpp
+ecm_add_test(paneroappearancetest.cpp ../app/Panel/paneroappearance.cpp ../app/Panel/panerostyle.cpp ../app/Panel/panerotheme.cpp
     ../app/Panel/paneroiconthemes.cpp
     TEST_NAME paneroappearancetest
     LINK_LIBRARIES Qt5::Test Qt5::Widgets Qt5::DBus KF5::ConfigCore KF5::I18n)
@@ -162,6 +174,56 @@ ecm_add_test(panerosafewritertest.cpp
     TEST_NAME panerosafewritertest
     LINK_LIBRARIES ToolKitData Qt5::Test)
 
+# Installing a missing program through PackageKit, with a stand-in for it.
+ecm_add_test(paneropackageinstallertest.cpp ../app/paneropackageinstaller.cpp
+    TEST_NAME paneropackageinstallertest
+    LINK_LIBRARIES KF5::I18n Qt5::DBus Qt5::Test Qt5::Widgets)
+set_tests_properties(paneropackageinstallertest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# Tool kit: unsaved work kept for the next start (review 3-8).
+ecm_add_test(panerounsavedtest.cpp
+    TEST_NAME panerounsavedtest
+    LINK_LIBRARIES ToolKitData Qt5::Test)
+
+# Tool kit: a path being typed stays when the places change.
+ecm_add_test(paneropathbartest.cpp
+    TEST_NAME paneropathbartest
+    LINK_LIBRARIES ToolKit KF5::KIOFileWidgets Qt5::Test)
+
+# Tool kit: the bars in narrow windows.
+ecm_add_test(panerobartest.cpp
+    TEST_NAME panerobartest
+    LINK_LIBRARIES ToolKit Qt5::Test)
+set_tests_properties(panerobartest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# Tool kit: the bar below a film; a Markdown text's links.
+ecm_add_test(paneromediabartest.cpp
+    TEST_NAME paneromediabartest
+    LINK_LIBRARIES ToolKit Qt5::Test)
+ecm_add_test(paneromarkdownviewtest.cpp
+    TEST_NAME paneromarkdownviewtest
+    LINK_LIBRARIES ToolKit Qt5::Test)
+set_tests_properties(paneromediabartest paneromarkdownviewtest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# Tool kit: the strip of thumbnails.
+ecm_add_test(panerostriptest.cpp
+    TEST_NAME panerostriptest
+    LINK_LIBRARIES ToolKit Qt5::Test)
+set_tests_properties(panerostriptest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# Tool kit: putting finished new files in place, with the files they replace in the Trash.
+ecm_add_test(paneronewfilestest.cpp
+    TEST_NAME paneronewfilestest
+    LINK_LIBRARIES ToolKitData Qt5::Test Qt5::Widgets)
+set_tests_properties(paneronewfilestest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# Panero Text: writing a text (whole or not at all, only what was typed).
+if(NOT WIN32) # (a full disk is made with setrlimit)
+    ecm_add_test(panerotextwritertest.cpp ../app/TextTool/panerotextwriter.cpp
+        TEST_NAME panerotextwritertest
+        LINK_LIBRARIES ToolKitData KF5::Archive KF5::I18n Qt5::Test)
+endif()
+
 # Tool kit: markup (PH-5): units, hit tests, painting, storing.
 ecm_add_test(paneromarkuptest.cpp
     TEST_NAME paneromarkuptest
@@ -182,15 +244,36 @@ ecm_add_test(paneroimagedecodertest.cpp ../app/ImageViewer/harness/fixtures.cpp
 ecm_add_test(paneropacktest.cpp ../app/krservices.cpp ../app/Archive/krarchandler.cpp
     ../app/Archive/kr7zencryptionchecker.cpp ../plugins/krarc/krarcbasemanager.cpp ../plugins/krarc/krlinecountingprocess.cpp
     TEST_NAME paneropacktest
-    LINK_LIBRARIES Qt5::Test Qt5::Widgets KF5::Archive KF5::ConfigCore KF5::I18n KF5::KIOCore KF5::KIOWidgets KF5::Wallet KF5::WidgetsAddons)
+    LINK_LIBRARIES PaneroSlowPaths Qt5::Concurrent Qt5::DBus Qt5::Test Qt5::Widgets KF5::Archive KF5::ConfigCore KF5::I18n KF5::KIOCore KF5::KIOWidgets KF5::WidgetsAddons)
 target_include_directories(paneropacktest PRIVATE ${CMAKE_SOURCE_DIR}/app)
 set_tests_properties(paneropacktest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+if(NOT WIN32)
+# Archives opened as folders: the krarc worker itself, with a home and a session bus of its own
+ecm_add_test(panerokrarctest.cpp
+    TEST_NAME panerokrarctest
+    LINK_LIBRARIES Qt5::DBus Qt5::Test KF5::CoreAddons KF5::KIOCore)
+target_compile_definitions(panerokrarctest PRIVATE KRARC_PLUGINS="${CMAKE_BINARY_DIR}/plugins")
+add_dependencies(panerokrarctest kio_krarc)
+
+# File names in shell commands: user actions, the command line (review 8-13)
+ecm_add_test(paneroshellquotetest.cpp ../app/krservices.cpp ../plugins/krarc/krarcbasemanager.cpp ../plugins/krarc/krlinecountingprocess.cpp
+    TEST_NAME paneroshellquotetest
+    LINK_LIBRARIES PaneroSlowPaths Qt5::Test Qt5::Widgets KF5::Archive KF5::ConfigCore KF5::CoreAddons KF5::I18n KF5::KIOCore KF5::KIOWidgets KF5::WidgetsAddons)
+target_include_directories(paneroshellquotetest PRIVATE ${CMAKE_SOURCE_DIR}/app)
+endif()
 
 # The operations journal (Phase 25A, D-057 C1): interrupted operations and their partial files.
 ecm_add_test(paneroopjournaltest.cpp ../app/JobMan/paneroopjournal.cpp
     TEST_NAME paneroopjournaltest
-    LINK_LIBRARIES Qt5::Test Qt5::Concurrent)
+    LINK_LIBRARIES Qt5::Test Qt5::Concurrent KF5::CoreAddons)
 target_include_directories(paneroopjournaltest PRIVATE ${CMAKE_SOURCE_DIR}/app/JobMan)
+
+# Multi-Rename's batch: a step that fails, old names that cannot come back, hidden names.
+ecm_add_test(panerorenamebatchtest.cpp ../app/Dialogs/panerorenamebatch.cpp ../app/JobMan/paneroopjournal.cpp
+    TEST_NAME panerorenamebatchtest
+    LINK_LIBRARIES Qt5::Test Qt5::Concurrent Qt5::Widgets KF5::CoreAddons KF5::I18n KF5::KIOCore)
+set_tests_properties(panerorenamebatchtest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 # Panero's pop-ups (Phase 25A, FM-11): KMessageBox's answers in Panero's design.
 ecm_add_test(paneropopuptest.cpp
@@ -215,3 +298,25 @@ ecm_add_test(paneroportaldialogtest.cpp
     TEST_NAME paneroportaldialogtest
     LINK_LIBRARIES Qt5::Test Qt5::Core Qt5::DBus PaneroPortalCore)
 endif()
+
+if(NOT WIN32)
+# Not a test: the terminal of dev/scripts/gui-main-window-test.sh, instead of Konsole's part
+add_library(panero_fake_terminal MODULE faketerminalpart.cpp)
+target_link_libraries(panero_fake_terminal KF5::Parts KF5::CoreAddons)
+set_target_properties(panero_fake_terminal PROPERTIES PREFIX "" LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/autotests)
+endif()
+
+# A test that skipped everything (no rclone, no FFmpeg …) is "Skipped" in ctest's list, not
+# "Passed": the two that passed are QtTest's own first and last step (review 9-1)
+get_property(_panero_tests DIRECTORY PROPERTY TESTS)
+set_tests_properties(${_panero_tests} PROPERTIES
+    SKIP_REGULAR_EXPRESSION "Totals: [12] passed, 0 failed, [1-9][0-9]* skipped")
+
+# No test opens a window on the desktop of whoever runs them (it would also want the keys)
+get_property(panero_tests DIRECTORY PROPERTY TESTS)
+foreach(test ${panero_tests})
+    get_test_property(${test} ENVIRONMENT panero_env)
+    if(NOT panero_env MATCHES "QT_QPA_PLATFORM")
+        set_property(TEST ${test} APPEND PROPERTY ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+    endif()
+endforeach()

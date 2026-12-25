@@ -52,9 +52,11 @@ public:
         Cancel,    ///< Cancel: also what Esc and closing the window answer
     };
 
-    /// @p heading: the question or the message in bold (plain or rich text); @p text:
-    /// what it means, below (may be empty).
-    PaneroPopup(QWidget *parent, Tone tone, const QString &heading, const QString &text = QString());
+    /// @p heading: the question or the message in bold; @p text: what it means, below (may
+    /// be empty). Both are shown as they are, so a file called "<b>x" is named "<b>x";
+    /// Qt::RichText is for texts with tags of our own (names in them: toHtmlEscaped()).
+    PaneroPopup(QWidget *parent, Tone tone, const QString &heading, const QString &text = QString(),
+                Qt::TextFormat format = Qt::PlainText);
 
     /// Another icon on the disc than the tone's (the Trash for "Move to Trash").
     void setBadgeIcon(const QIcon &icon);
@@ -62,6 +64,8 @@ public:
     void setLinksOpen(bool open);
     /// The items concerned, in a short list that scrolls; @p folders get a folder icon.
     void setItems(const QStringList &items, const QSet<QString> &folders = {});
+    /// What is known about a file (Info), a line each: the same list without icons.
+    void setFacts(const QStringList &lines);
     /// Text behind a "Details" button (an error's details).
     void setDetails(const QString &details);
     /// A check box left of the buttons ("Do not ask again").
@@ -73,6 +77,7 @@ public:
     QPushButton *addButton(const QString &text, const QIcon &icon, int result, Role role = Secondary);
     /// The button that has the focus and Enter (default: the Primary one, or Cancel for
     /// Danger).
+    /// Enter on another button, reached with Tab, answers with that one.
     void setDefaultResult(int result);
     /// The widget that gets the focus when the pop-up opens (a field); Enter still
     /// answers with the default button while it is enabled.
@@ -87,6 +92,8 @@ public:
     void done(int result) override;
 
     Tone tone() const { return m_tone; }
+    /// A pop-up waits for its answer: nothing else may open above it.
+    static bool isAsking();
     /// The tinted icon disc (also for other Panero windows).
     static QPixmap badge(const QIcon &icon, const QColor &tint, qreal dpr, int size = 48);
     static QColor toneColor(Tone tone);
@@ -99,8 +106,11 @@ public:
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
+    void keyPressEvent(QKeyEvent *event) override;
+    void showEvent(QShowEvent *event) override;
 
 private:
+    void addList(const QStringList &items, const QList<QIcon> &icons);
     bool belongsToMe(QObject *object) const;
     void bringForward();
     void fitSize();

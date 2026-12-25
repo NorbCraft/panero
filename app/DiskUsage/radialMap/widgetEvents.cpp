@@ -30,20 +30,16 @@
 #include <kio_version.h>
 #include <kservice_version.h>
 
-#if KIO_VERSION >= QT_VERSION_CHECK(5, 71, 0)
 #include <KIO/OpenUrlJob>
-#endif
 
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 83, 0)
 #include <KTerminalLauncherJob>
-#else
-#include <KToolInvocation>
-#endif
 
 void
 RadialMap::Widget::resizeEvent(QResizeEvent*)
 {
-    if (m_map.resize(rect())) {
+    // room for the names at the sides: they were cut to "…" in a narrow panel
+    const int names = qBound(0, (width() - 200) / 2, fontMetrics().averageCharWidth() * 11);
+    if (m_map.resize(rect().adjusted(names, 0, -names, 0))) {
         m_timer.setSingleShot(true);
         m_timer.start(500);   //will cause signature to rebuild for new size
     }
@@ -51,6 +47,17 @@ RadialMap::Widget::resizeEvent(QResizeEvent*)
     //always do these as they need to be initialised on creation
     m_offset.rx() = (width() - m_map.width()) / 2;
     m_offset.ry() = (height() - m_map.height()) / 2;
+}
+
+void
+RadialMap::Widget::changeEvent(QEvent *event)
+{
+    QWidget::changeEvent(event);
+    if (event->type() == QEvent::PaletteChange && m_tree) {
+        m_map.colorise();
+        m_map.aaPaint();
+        update();
+    }
 }
 
 void
@@ -187,31 +194,20 @@ RadialMap::Widget::mousePressEvent(QMouseEvent *e)
                 result = (QAction *) - 1;  // sanity
 
             if (result == actKonq) {
-#if KIO_VERSION >= QT_VERSION_CHECK(5, 71, 0)
                 // KJob jobs will delete themselves when they finish (see kjob.h for more info)
                 auto *job = new KIO::OpenUrlJob(url, this);
                 job->start();
-#else
-                //KRun::runCommand will show an error message if there was trouble
-                KRun::runCommand(QString("kfmclient openURL '%1'").arg(url.url()), this);
-#endif
             } else if (result == actKonsole) {
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 83, 0)
                 auto *job = new KTerminalLauncherJob(QString());
                 job->setWorkingDirectory(url.url());
                 job->start();
-#elif KSERVICE_VERSION >= QT_VERSION_CHECK(5, 79, 0)
-                KToolInvocation::invokeTerminal(QString(), QStringList(), url.url());
-#else
-                KToolInvocation::invokeTerminal(QString(), url.url());
-#endif
             } else if (result == actViewMag || result == actFileOpen) {
                 goto sectionTwo;
             } else if (result == actEditDel) {
                 const QUrl url = Widget::url(m_focus->file());
                 const QString message = (m_focus->file()->isDir()
-                                         ? i18n("<qt>The folder at <i>'%1'</i> will be <b>recursively</b> and <b>permanently</b> deleted.</qt>", url.toDisplayString())
-                                         : i18n("<qt><i>'%1'</i> will be <b>permanently</b> deleted.</qt>", url.toDisplayString()));
+                                         ? i18n("<qt>The folder at <i>'%1'</i> will be <b>recursively</b> and <b>permanently</b> deleted.</qt>", url.toDisplayString().toHtmlEscaped())
+                                         : i18n("<qt><i>'%1'</i> will be <b>permanently</b> deleted.</qt>", url.toDisplayString().toHtmlEscaped()));
                 const int userIntention = PaneroMessage::warningContinueCancel(this, message, QString(), KStandardGuiItem::del());
 
                 if (userIntention == KMessageBox::Continue) {

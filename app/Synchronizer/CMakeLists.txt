@@ -1,6 +1,7 @@
 set(Synchronizer_SRCS
     synchronizedialog.cpp
     synchronizer.cpp
+    synchronizerun.cpp
     synchronizergui.cpp
     feedtolistboxdialog.cpp
     synchronizertask.cpp
@@ -10,6 +11,7 @@ add_library(Synchronizer STATIC ${Synchronizer_SRCS})
 
 target_link_libraries(Synchronizer
     Dialogs
+    JobMan
     KF5::ConfigCore
     KF5::CoreAddons
     KF5::I18n

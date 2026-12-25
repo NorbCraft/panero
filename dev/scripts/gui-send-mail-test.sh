@@ -16,18 +16,13 @@
 # actions. No real mail program is ever started (the desktop's Evolution is
 # hidden behind a stub of the same name).
 set -uo pipefail
+source "$(dirname "$0")/lib/test-env.sh"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 DATA="$(mktemp -d /tmp/panero-send-mail.XXXXXX)"
 export PANERO_DEV_HOME="$DATA/home"
 DEVHOME="$PANERO_DEV_HOME"
 SHOTS="$ROOT/build/send-mail-shots"
 rm -rf "$SHOTS"; mkdir -p "$SHOTS"
-PASS=0; FAIL=0
-check() { # name, command...
-  local name="$1"; shift
-  if "$@"; then echo "PASS  $name"; PASS=$((PASS+1))
-  else echo "FAIL  $name"; FAIL=$((FAIL+1)); import -window root "$SHOTS/fail-${name//[^A-Za-z0-9]/_}.png" 2>/dev/null; fi
-}
 shot() { import -window root "$SHOTS/$1.png" 2>/dev/null; }
 
 "$ROOT/dev/scripts/dev-seed-config.sh" >/dev/null
@@ -133,7 +128,7 @@ stop() {
   kill "$APID" 2>/dev/null; sleep 0.5; kill -9 "$APID" 2>/dev/null; wait "$APID" 2>/dev/null
   APID=
 }
-trap 'stop; cp "$RUNLOG" "$ROOT/build/send-mail-test.log" 2>/dev/null; kill "$XPID" 2>/dev/null; rm -rf "$DATA"' EXIT
+test_on_exit 'stop; cp "$RUNLOG" "$ROOT/build/send-mail-test.log" 2>/dev/null; kill "$XPID" 2>/dev/null; test_remove "$DATA"'
 
 : > "$RUNLOG"
 dbus-run-session -- bash -c '"$1/usr/bin/panero" --left="$2" --right="$3" & p=$!; echo $p > "$4"; wait $p' \

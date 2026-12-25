@@ -26,7 +26,8 @@
  * once. Hidden files count. Folders not counted (they stay in the tree, empty,
  * with their reason): the ones @p skip names (Panero: cloud and network
  * folders, D-018) and, on Linux, other drives and the system's virtual folders
- * (/proc, /sys, /dev, /run) mounted inside the folder.
+ * (/proc, /sys, /dev, /run) mounted inside the folder. The Trash is counted as
+ * one item: what is in it can only be put back or deleted there.
  */
 namespace PaneroSpace
 {
@@ -35,6 +36,7 @@ enum class Skip {
     Cloud,      ///< a cloud or network folder: counting reads it over the network
     OtherDrive, ///< another drive mounted inside the folder
     System,     ///< the system's virtual folders (never counted)
+    Trash,      ///< the Trash: counted, but one item without anything below it
 };
 
 struct Options {
@@ -50,7 +52,7 @@ struct Progress {
 
 struct Result {
     Directory *root = nullptr; ///< the caller owns it (null when the folder cannot be read)
-    QHash<const File *, Skip> skipped; ///< folders not counted
+    QHash<const File *, Skip> skipped; ///< folders not counted, and the Trash
     qint64 files = 0;
     qint64 folders = 0;
     QStringList unreadable; ///< folders that could not be read

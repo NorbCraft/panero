@@ -15,6 +15,7 @@
 # Sound goes nowhere (libmpv's null output); the media are
 # dev/scripts/make-fixtures.sh's (keyframes.mp4: a key frame every second).
 set -uo pipefail
+source "$(dirname "$0")/lib/test-env.sh"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 FIX="$ROOT/build/fixtures"
 [ -f "$FIX/player/keyframes.mp4" ] && [ -f "$FIX/player/keyframes-turned.mp4" ] || "$ROOT/dev/scripts/make-fixtures.sh" >/dev/null
@@ -26,12 +27,6 @@ DEVHOME="$PANERO_DEV_HOME"
 RENDER="${PANERO_TEST_PLAYER_RENDER:-opengl}"
 SHOTS="$ROOT/build/trim-shots"; [ "$RENDER" = memory ] && SHOTS="$ROOT/build/trim-mem-shots"
 rm -rf "$SHOTS"; mkdir -p "$SHOTS"
-PASS=0; FAIL=0
-check() { # name, command...
-  local name="$1"; shift
-  if "$@"; then echo "PASS  $name"; PASS=$((PASS+1))
-  else echo "FAIL  $name"; FAIL=$((FAIL+1)); import -window root "$SHOTS/fail-${name//[^A-Za-z0-9]/_}.png" 2>/dev/null; fi
-}
 shot() { import -window root "$SHOTS/$1.png" 2>/dev/null; }
 
 "$ROOT/dev/scripts/dev-seed-config.sh" >/dev/null
@@ -81,7 +76,11 @@ window() {
     sleep 0.25
   done; return 1
 }
-focus() { local w; w=$(window "Panero Player") && xdotool windowfocus --sync "$w" 2>/dev/null; sleep 0.3; }
+focus() { # the Player's window: its class, for its title is the file's name
+  local w i
+  for i in $(seq 1 40); do w=$(xdotool search --onlyvisible --class 'panero\.player' 2>/dev/null | head -1); [ -n "$w" ] && break; sleep 0.25; done
+  [ -n "$w" ] && xdotool windowfocus --sync "$w" 2>/dev/null; sleep 0.3
+}
 tool() { # [--position P] files: starts the tool alone (or hands the files to the running one)
   if [ -n "$APID" ] && kill -0 "$APID" 2>/dev/null; then
     "$STAGE/usr/bin/panero" --tool player "$@" >>"$RUNLOG" 2>&1
@@ -94,7 +93,7 @@ stop() {
   kill "$APID" 2>/dev/null; sleep 1; kill -9 "$APID" 2>/dev/null; wait "$APID" 2>/dev/null
   APID=
 }
-trap 'stop; cp "$RUNLOG" "$ROOT/build/trim-test.log" 2>/dev/null; kill "$BUSPID" "$XPID" 2>/dev/null; rm -rf "$DATA"' EXIT
+test_on_exit 'stop; cp "$RUNLOG" "$ROOT/build/trim-test.log" 2>/dev/null; kill "$BUSPID" "$XPID" 2>/dev/null; test_remove "$DATA"'
 
 # the timeline in screen pixels: strip=x,y,w,h, the length of the video
 STRIP=; DURATION=
@@ -137,7 +136,7 @@ shot trim
 before=$(count "player trim save asked")
 focus; k ctrl+s
 sleep 0.5
-check "Save Clip… waits until the handles moved" test "$(count "player trim save asked")" -eq "$before"
+check "… Save Clip… waits until the handles moved" test "$(count "player trim save asked")" -eq "$before"
 
 # --- the start handle snaps to the nearest key frame ---------------------------
 before=$(count "player trim start wanted")
@@ -165,7 +164,7 @@ xdotool mousemove "${play%,*}" "${play#*,}" click 1
 check "Play Selection plays from the start handle" wait_more "ui: player trim play selection from 3000" 0
 check "and stops at the end handle" wait_more "ui: player trim selection played to" "$before" 48
 at=$(lastline "player trim selection played to" | grep -o 'to [0-9]*' | grep -o '[0-9]*')
-check "at the end handle ($at ms, the handle at $end ms)" bash -c "[ ${at:-0} -ge $((end - 40)) ] && [ ${at:-0} -le $((end + 250)) ]"
+check "… at the end handle ($at ms, the handle at $end ms)" bash -c "[ ${at:-0} -ge $((end - 40)) ] && [ ${at:-0} -le $((end + 250)) ]"
 
 # --- I and O at the play head ----------------------------------------------------
 before=$(count "player trim start wanted")
@@ -190,8 +189,8 @@ clip=$(lastline "player trim saved" | sed 's/.*trim saved //')
 echo "      $clip"
 check "it is checked before it is put in place" grep -q "ui: player trim verified" "$RUNLOG"
 check "it is named after the video and the times" bash -c "basename '$clip' | grep -Eq '^keyframes 0\.04\.0-0\.07\.[45]\.mp4$'"
-check "the original is untouched" cmp -s "$M/keyframes.mp4" "$FIX/player/keyframes.mp4"
-check "nothing hidden is left behind" bash -c "! ls -A '$M' | grep -q '^\.panero-clip'"
+check "… the original is untouched" cmp -s "$M/keyframes.mp4" "$FIX/player/keyframes.mp4"
+check "… nothing hidden is left behind" bash -c "! ls -A '$M' | grep -q '^\.panero-clip'"
 length=$(probe -show_entries format=duration "$clip" | cut -d= -f2)
 expected=$(( end - 4000 ))
 check "its length is what was kept (${length:-?} s, ${expected} ms)" python3 -c "import sys; sys.exit(0 if abs(float('${length:-0}') * 1000 - $expected) < 200 else 1)"
@@ -226,7 +225,7 @@ check "a save is under way" wait_more "ui: player trim progress 25" "$(count "pl
 focus; k Escape
 check "Esc stops it" wait_more "ui: player trim stopped" "$before"
 sleep 0.5
-check "nothing is left of it" bash -c "! ls -A '$M' | grep -q -e '^\.panero-clip' -e '^keyframes 0.01'"
+check "… nothing is left of it" bash -c "! ls -A '$M' | grep -q -e '^\.panero-clip' -e '^keyframes 0.01'"
 check "Trim stays open after a stop" test "$(count "player trim off")" -eq "$offs"
 unset PANERO_TRIM_TEST_DELAY
 
@@ -255,7 +254,7 @@ if [ -f "$DATA/sound/tone.wav" ]; then
   tool --position trim "$DATA/sound/tone.wav"
   check "audio opens in the Player" wait_more "ui: player loaded tone.wav" 0 60
   sleep 1.5
-  check "but not in Trim" test "$(count "player trim on")" -eq "$before"
+  check "… but not in Trim" test "$(count "player trim on")" -eq "$before"
   check "Trim is off for audio" bash -c "grep 'ui: player trim available' '$RUNLOG' | tail -1 | grep -q 'available 0'"
 fi
 

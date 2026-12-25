@@ -39,6 +39,8 @@ public slots:
     void goInside(const QString&);
     void openUrl(const QUrl &path, const QString& nameToMakeCurrent = QString(),
                  bool manuallyEntered = false);
+    /// openUrl() for this panel only, also while the other one browses along.
+    void openAlone(const QUrl &url);
     void rename(const QString &oldname, const QString &newname);
 
     // actions
@@ -89,10 +91,16 @@ public slots:
     /// Panero (D-024, right-click menu): Extract Here - unpack into the panel's folder
     void unpackHere();
     /// Panero (FM-1): Extract To… for these files of the panel (Quick View's footer)
-    void unpackTo(const QStringList &fileNames);
+    void unpackTo(const QStringList &marked);
     /// Panero (FM-1): Extract Here for these files of the panel
     void unpackHere(const QStringList &fileNames);
     void testArchive();
+    /// Says so and returns true when a folder is among @p fileNames that are to be archives.
+    bool folderAmong(const QStringList &fileNames);
+    /// The folder the archive commands work in, and the names @p names have there. In Find's
+    /// results (files of any folders) it is the folder all of them are below. False: there is
+    /// none, the user was told.
+    bool archiveSource(const QStringList &names, QUrl *folder, QStringList *below);
     /** Calculate the occupied space of the currently selected items and show a dialog. */
     void calcSpace();
     /** Calculate the occupied space of the current item without dialog. */
@@ -105,6 +113,9 @@ public slots:
         copyToClipboard(true);
     }
     void copyToClipboard(bool move = false);
+    /// The marked files (or the current one) to work with. When some have a name no program can
+    /// find them by, says so and offers to go on without them; empty: nothing to do.
+    QStringList markedNames();
     void pasteFromClipboard();
     void syncOtherPanel();
     /** Disable refresh if panel is not visible. */
@@ -152,12 +163,8 @@ public:
     /// local video or audio file or the tool is missing.
     bool openPlayer(const QString &name, const QString &position = QString());
     /// Panero Text (Phase 31) for a local text file, at line @p position;
-    /// false when the file is not text or the tool is not installed (the
-    /// caller then uses Krusader's viewer or editor).
+    /// false when the file is not text or the tool is not installed.
     bool openText(const QUrl &url, const QString &position = QString());
-    /// True while Settings › General › Editor is Panero's own ("internal editor",
-    /// the default): F4 and Shift+F4 open Panero Text then, else the program set there.
-    static bool builtInEditorChosen();
 
 protected slots:
     // Load the current url from history and refresh filesystem and panel to it
@@ -179,7 +186,6 @@ protected:
     bool isSyncing(const QUrl &url);
     // when externallyExecutable == true, the file can be executed or opened with other software
     void openFileNameInternal(const QString &name, bool externallyExecutable);
-    void immediateOpenUrl(const QUrl &url);
     void openUrlInternal(const QUrl &url, const QString& makeCurrent,
                          bool immediately, bool manuallyEntered);
     void runCommand(const QString& cmd);

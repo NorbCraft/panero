@@ -8,6 +8,7 @@
 
 #include <dirent.h>
 
+#include <QDebug>
 #include <QDir>
 #include <QDirIterator>
 #include <QFile>
@@ -16,9 +17,12 @@
 #include <QFileInfo>
 #include <QRegularExpression>
 #include <QStandardPaths>
+#include <QThread>
 
 #include <KConfigCore/KConfigGroup>
+#include <KI18n/KLocalizedString>
 
+#include <algorithm>
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -82,13 +86,42 @@ bool isValidRemoteName(const QString &name)
     return re.match(name).hasMatch();
 }
 
+QString withoutSignIn(const QString &address, QString *user, QString *password)
+{
+    const int scheme = address.indexOf(QLatin1String("://"));
+    const int start = scheme < 0 ? 0 : scheme + 3;
+    int end = address.indexOf(QRegularExpression(QStringLiteral("[/?#]")), start);
+    if (end < 0)
+        end = address.length();
+    int at = address.lastIndexOf(QLatin1Char('@'), end - 1);
+    if (at < start) {
+        // a password with a slash in it: what stands after the colon is no port then
+        static const QRegularExpression notAPort(QStringLiteral("^[^:\\[\\]]+:(?!\\d*$)"));
+        if (!notAPort.match(address.mid(start, end - start)).hasMatch())
+            return address;
+        at = address.lastIndexOf(QLatin1Char('@'));
+        if (at < start)
+            return address;
+    }
+    const QString signIn = address.mid(start, at - start);
+    const int colon = signIn.indexOf(QLatin1Char(':'));
+    const auto decoded = [](const QString &text) { return QUrl::fromPercentEncoding(text.toUtf8()); };
+    if (user && !signIn.isEmpty())
+        *user = decoded(colon < 0 ? signIn : signIn.left(colon));
+    if (password && colon >= 0)
+        *password = decoded(signIn.mid(colon + 1));
+    return address.left(start) + address.mid(at + 1);
+}
+
 QUrl buildServerUrl(const QString &scheme, const QString &host, int port, const QString &folder, const QString &user)
 {
-    QString h = host.trimmed();
+    QString typedUser;
+    QString h = withoutSignIn(host.trimmed(), &typedUser);
     if (h.isEmpty())
         return QUrl();
 
     QUrl url;
+    url.setUserName(typedUser);
     if (h.contains(QLatin1String("://"))) {
         // pasted a full address: keep host, port, path and user from it
         const QUrl pasted(h, QUrl::TolerantMode);
@@ -98,7 +131,6 @@ QUrl buildServerUrl(const QString &scheme, const QString &host, int port, const 
         if (pasted.port() > 0)
             url.setPort(pasted.port());
         url.setPath(pasted.path());
-        url.setUserName(pasted.userName());
     } else {
         // "host/folder" or "host:port"
         QString path;
@@ -106,11 +138,6 @@ QUrl buildServerUrl(const QString &scheme, const QString &host, int port, const 
         if (slash >= 0) {
             path = h.mid(slash);
             h = h.left(slash);
-        }
-        const int at = h.lastIndexOf(QLatin1Char('@'));
-        if (at > 0) {
-            url.setUserName(h.left(at));
-            h = h.mid(at + 1);
         }
         // host:port, but not an IPv6 literal without brackets
         const int colon = h.lastIndexOf(QLatin1Char(':'));
@@ -312,19 +339,61 @@ QString safeFileName(const QString &name)
     return f;
 }
 
-int dirtyCacheEntries(const QString &remoteCacheDir)
+/// How many of these files of the cache are not uploaded, from rclone's notes about them.
+static int notUploaded(QStringList notes)
 {
     int dirty = 0;
-    QDirIterator it(remoteCacheDir + QLatin1String("/vfsMeta"), QDir::Files | QDir::Hidden, QDirIterator::Subdirectories);
-    while (it.hasNext()) {
-        QFile f(it.next());
-        if (f.size() > 1024 * 1024 || !f.open(QIODevice::ReadOnly))
-            continue;
-        const QJsonObject o = QJsonDocument::fromJson(f.readAll()).object();
-        if (o.value(QStringLiteral("Dirty")).toBool(false))
+    // false: rclone is writing the note just now (it empties the file and writes it anew)
+    const auto counted = [&dirty](const QString &path) {
+        QFile f(path);
+        if (!f.open(QIODevice::ReadOnly))
+            return true; // gone: uploaded and taken out of the cache
+        const QJsonDocument note = QJsonDocument::fromJson(f.readAll());
+        if (note.isObject() && note.object().value(QStringLiteral("Dirty")).toBool(false))
             ++dirty;
+        return note.isObject();
+    };
+    for (int i = 0; i <= 100 && !notes.isEmpty(); ++i) {
+        if (i > 0)
+            QThread::msleep(2);
+        notes.erase(std::remove_if(notes.begin(), notes.end(), counted), notes.end());
     }
-    return dirty;
+    return dirty + notes.size(); // nobody knows what is in a note that stays unreadable
+}
+
+int dirtyCacheEntries(const QString &remoteCacheDir)
+{
+    QStringList notes;
+    QDirIterator it(remoteCacheDir + QLatin1String("/vfsMeta"), QDir::Files | QDir::Hidden, QDirIterator::Subdirectories);
+    while (it.hasNext())
+        notes << it.next();
+    return notUploaded(notes);
+}
+
+QSet<QString> openFiles(const QString &folder, const QByteArray &program)
+{
+    QSet<QString> open;
+#ifdef Q_OS_LINUX
+    const QString prefix = QFileInfo(folder).canonicalFilePath() + QLatin1Char('/');
+    const QStringList processes = QDir(QStringLiteral("/proc")).entryList(QDir::Dirs | QDir::NoDotAndDotDot);
+    for (const QString &pid : processes) {
+        if (!pid.at(0).isDigit())
+            continue;
+        QFile name(QStringLiteral("/proc/%1/comm").arg(pid));
+        if (!name.open(QIODevice::ReadOnly) || !name.readAll().contains(program))
+            continue;
+        const QFileInfoList files = QDir(QStringLiteral("/proc/%1/fd").arg(pid)).entryInfoList(QDir::AllEntries | QDir::System | QDir::NoDotAndDotDot);
+        for (const QFileInfo &file : files) {
+            const QString target = file.symLinkTarget();
+            if (target.startsWith(prefix))
+                open << target;
+        }
+    }
+#else
+    Q_UNUSED(folder)
+    Q_UNUSED(program)
+#endif
+    return open;
 }
 
 QString redactSecrets(const QString &text)
@@ -434,10 +503,7 @@ QString vfsMetaFile(const QString &remoteCacheDir, const QString &remote, const 
 
 bool isDirtyMeta(const QString &metaFile)
 {
-    QFile f(metaFile);
-    if (f.size() > 1024 * 1024 || !f.open(QIODevice::ReadOnly))
-        return false;
-    return QJsonDocument::fromJson(f.readAll()).object().value(QStringLiteral("Dirty")).toBool(false);
+    return notUploaded({metaFile}) > 0;
 }
 
 QString aliasCacheSubPath(const QString &aliasTarget)
@@ -534,7 +600,53 @@ QString cleanRcloneLogLine(const QString &line)
     return s.trimmed();
 }
 
+QString rcloneErrorMeaning(const QString &text)
+{
+    // in this order: a sign-in that cannot be refreshed without a network is no bad sign-in,
+    // a full drive also answers "403 Forbidden"
+    static const struct {
+        const char *pattern;
+        KLocalizedString words;
+    } cases[] = {
+        {"no space left on device|disk quota exceeded", ki18n("There is no free space left on this computer.")},
+        {"dial tcp|no such host|connection refused|network is unreachable|no route to host|connection reset|i/o timeout|TLS handshake timeout|"
+         "Client\\.Timeout|context deadline exceeded",
+         ki18n("The service cannot be reached. Check the internet connection.")},
+        {"x509:|certificate (?:is not valid|has expired|signed by unknown)", ki18n("The server cannot prove that it is the right one (its certificate is not valid).")},
+        {"storageQuotaExceeded|quotaLimitReached|insufficient_space|insufficient storage|quota exceeded|not enough (?:free )?(?:space|storage)|notEnoughStorage",
+         ki18n("The cloud drive is full.")},
+        {"rateLimitExceeded|too many requests|too_many_requests|activityLimitReached|\\b429\\b",
+         ki18n("The service asks Panero to wait. Try again in a few minutes.")},
+        {"invalid_grant|token (?:has )?(?:been )?(?:expired|revoked)|expired_access_token|invalid_access_token|InvalidAuthenticationToken|empty token found|"
+         "couldn't fetch token|\\b401\\b|unauthenticated|unauthori[sz]ed",
+         ki18n("The service does not accept the sign-in. If it worked before, remove the drive and add it again.")},
+        {"\\b403\\b|access ?denied|permission denied|insufficient permissions?", ki18n("The service does not allow this.")},
+        {"directory not found|object not found|file not found|\\b404\\b|itemNotFound", ki18n("The file or folder is not there any more.")},
+        {"prior lock file found", ki18n("The last synchronization was cut off. Panero tries again later.")},
+        {"fuse: device not found|fusermount3?: (?:exec|command not found)|executable file not found", ki18n("The FUSE tools (fusermount3) are not installed.")},
+        {"failed to mount FUSE|allow-non-empty", ki18n("The folder of the drive on this computer cannot be used.")},
+        {"Failed to start remote control", ki18n("The program for cloud drives could not be started.")},
+    };
+    for (const auto &c : cases) {
+        if (QRegularExpression(QLatin1String(c.pattern), QRegularExpression::CaseInsensitiveOption).match(text).hasMatch())
+            return c.words.toString();
+    }
+    return QString();
+}
+
 QString rcloneErrorSummary(const QString &stderrText, int maxLines)
+{
+    // rclone's lines are for its own users ("Run with --force if desired"): the usual ones
+    // in words of ours, theirs in the log (review 2-15)
+    const QString raw = rcloneErrorLines(stderrText, maxLines);
+    const QString meaning = raw.isEmpty() ? QString() : rcloneErrorMeaning(stderrText);
+    if (meaning.isEmpty())
+        return raw;
+    qWarning().noquote() << "rclone:" << raw;
+    return meaning;
+}
+
+QString rcloneErrorLines(const QString &stderrText, int maxLines)
 {
     static const QRegularExpression skipRe(QStringLiteral("^(?:<[5-7]>)?(?:\\d{4}/\\d\\d/\\d\\d \\d\\d:\\d\\d:\\d\\d )?(?:NOTICE|INFO|DEBUG)\\b"));
     QStringList out;
@@ -565,6 +677,28 @@ QString mountBaseDir()
     }
     // not the cache folder (PaneroRclone::cacheBase()): a mount point must be empty
     return QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation) + QLatin1String("/panero/mounts");
+}
+
+OpenMountBase::OpenMountBase()
+    : m_base(mountBaseDir())
+{
+    m_ok = QDir().mkpath(m_base) && QFile::setPermissions(m_base, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
+}
+
+OpenMountBase::~OpenMountBase()
+{
+    QFile::setPermissions(m_base, QFileDevice::ReadOwner | QFileDevice::ExeOwner);
+}
+
+QString controlDir()
+{
+    const QString dir = QDir(mountBaseDir()).filePath(QStringLiteral(".control"));
+    if (!QFileInfo(dir).isDir()) {
+        const OpenMountBase open;
+        QDir().mkpath(dir);
+    }
+    const bool ok = QFile::setPermissions(dir, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
+    return ok ? QFileInfo(dir).canonicalFilePath() : QString();
 }
 
 QString userRcloneConfigPath()

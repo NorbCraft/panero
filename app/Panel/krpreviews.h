@@ -34,6 +34,8 @@ public:
     void deletePreview(KrViewItem *item);
     //updates all items for which no preview has been loaded yet
     void update();
+    /// update() once the items that come together are all there
+    void updateSoon();
     void clear();
 
 protected slots:
@@ -52,6 +54,7 @@ protected:
     QHash<const FileItem*, QPixmap> _previewsInactive;
     KrView *_view;
     bool _updatePending = false;
+    bool _updateSoon = false;
 };
 
 #endif // __krpreviews__

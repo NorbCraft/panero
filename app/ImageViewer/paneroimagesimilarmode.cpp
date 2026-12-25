@@ -101,16 +101,18 @@ PaneroSimilarMode::PaneroSimilarMode(QMainWindow *window)
     m_bar = new PaneroModeBar(i18n("Similar Photos"), QStringLiteral("imageSimilarBar"), window);
     auto *close = new QAction(PaneroToolIcons::icon(QStringLiteral("window-close")), i18n("Close"), this);
     close->setToolTip(i18n("Leave Similar Photos (Esc)"));
-    m_bar->addButton(close, Qt::ToolButtonTextBesideIcon);
+    m_bar->addFixed(close);
     m_bar->addStretch();
     m_title = m_bar->addTitle();
     m_bar->addStretch();
     m_trash = new QAction(i18n("Move to Trash"), this);
-    m_trash->setToolTip(i18n("Move the marked photos to the Trash; Undo brings them back"));
+    m_trash->setToolTip(i18n("Move the marked photos of these groups to the Trash; Undo brings them back"));
     m_trashButton = m_bar->addPrimary(m_trash);
     m_trashButton->setObjectName(QStringLiteral("similarTrash"));
     connect(close, &QAction::triggered, this, &PaneroSimilarMode::leaveRequested);
-    connect(m_trash, &QAction::triggered, this, &PaneroSimilarMode::trashRequested);
+    connect(m_trash, &QAction::triggered, this, [this]() {
+        Q_EMIT trashRequested(markedHere());
+    });
 
     m_dock = new QDockWidget(i18n("Similar Photos"), window);
     m_dock->setObjectName(QStringLiteral("similarDock"));
@@ -149,20 +151,11 @@ PaneroSimilarMode::PaneroSimilarMode(QMainWindow *window)
     m_keepAll->setObjectName(QStringLiteral("similarKeepAll"));
     m_keepAll->setToolTip(i18n("Mark every photo but the sharpest of each group"));
     connect(m_keepAll, &QPushButton::clicked, this, [this]() {
-        QStringList mark;
-        QStringList unmark;
-        for (const QVector<int> &group : qAsConst(m_groups)) {
-            const int best = PaneroImageSimilar::best(m_photos, group);
-            for (int index : group)
-                (index == best ? unmark : mark).append(m_photos.at(index).path);
-        }
-        if (tracing())
-            qInfo("ui: similar keep best of every group marks=%d", int(mark.size()));
-        Q_EMIT markRequested(mark, unmark);
+        keepBest(m_groups);
     });
     bottom->addWidget(m_keepAll);
     auto *how = note(panel);
-    how->setText(i18n("Keep the Best marks the other photos of a group. Move to Trash puts the marked photos in the Trash; Undo brings them back."));
+    how->setText(i18n("Keep the Best marks the other photos of a group. Move to Trash puts the marked ones in the Trash; Undo brings them back."));
     bottom->addWidget(how);
     panelLayout->addLayout(bottom);
     m_dock->setWidget(panel);
@@ -293,7 +286,7 @@ void PaneroSimilarMode::fill()
         keep->setToolTip(i18n("Mark the other photos of this group"));
         paneroFlatTextButton(keep);
         connect(keep, &QPushButton::clicked, this, [this, group]() {
-            keepBest(group);
+            keepBest({group});
         });
         header->addWidget(keep);
         column->addLayout(header);
@@ -305,6 +298,12 @@ void PaneroSimilarMode::fill()
             button->setAutoRaise(true);
             button->setIconSize(QSize(thumbSize, thumbSize));
             button->setProperty("best", group.at(i) == best);
+            const QSize size = m_photos.at(group.at(i)).size;
+            button->setText(size.isValid() ? i18nc("width × height of a photo", "%1 × %2", size.width(), size.height()) : QString());
+            button->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
+            QFont small = button->font();
+            small.setPointSizeF(small.pointSizeF() * 0.8);
+            button->setFont(small);
             button->setToolTip(QFileInfo(path).fileName() + (group.at(i) == best ? QLatin1Char('\n') + i18n("The sharpest") : QString()));
             connect(button, &QToolButton::clicked, this, [this, path]() {
                 Q_EMIT showRequested(path);
@@ -335,17 +334,36 @@ void PaneroSimilarMode::fill()
     }
 }
 
-void PaneroSimilarMode::keepBest(const QVector<int> &group)
+void PaneroSimilarMode::keepBest(const QVector<QVector<int>> &groups)
 {
-    const int best = PaneroImageSimilar::best(m_photos, group);
     QStringList mark;
-    for (int index : group) {
-        if (index != best)
-            mark.append(m_photos.at(index).path);
+    QStringList unmark; // the best, and what belongs to it: its RAW file, its edited copy
+    QStringList best;
+    for (const QVector<int> &group : groups) {
+        const QStringList others = PaneroImageSimilar::others(m_photos, group);
+        mark += others;
+        for (int index : group) {
+            const QString path = m_photos.at(index).path;
+            if (!others.contains(path))
+                unmark.append(path);
+        }
+        best.append(QFileInfo(m_photos.at(PaneroImageSimilar::best(m_photos, group)).path).fileName());
     }
     if (tracing())
-        qInfo("ui: similar keep best %s marks=%d", qPrintable(QFileInfo(m_photos.at(best).path).fileName()), int(mark.size()));
-    Q_EMIT markRequested(mark, {m_photos.at(best).path});
+        qInfo("ui: similar keep best %s marks=%d", qPrintable(best.join(QLatin1Char(','))), int(mark.size()));
+    Q_EMIT markRequested(mark, unmark);
+}
+
+QStringList PaneroSimilarMode::markedHere() const
+{
+    QStringList result;
+    for (const QVector<int> &group : m_groups) {
+        for (int index : group) {
+            if (m_marks.contains(m_photos.at(index).path))
+                result.append(m_photos.at(index).path);
+        }
+    }
+    return result;
 }
 
 void PaneroSimilarMode::setMarks(const QSet<QString> &marks)
@@ -363,7 +381,7 @@ void PaneroSimilarMode::updateMarks()
         it.value()->setIcon(thumbnailIcon(m_thumbnails.value(it.key()), it.value()->property("best").toBool(), marked, accent, ratio));
         it.value()->setAccessibleName(QFileInfo(it.key()).fileName() + (marked ? QLatin1Char(' ') + i18n("(marked)") : QString()));
     }
-    const int count = int(m_marks.size());
+    const int count = int(markedHere().size());
     m_trash->setText(count > 0 ? i18np("Move %1 to Trash", "Move %1 to Trash", count) : i18n("Move to Trash"));
     m_trash->setEnabled(count > 0);
 }

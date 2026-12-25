@@ -33,7 +33,7 @@ Build-Depends: debhelper-compat (= 13),
                libkf5syntaxhighlighting-dev,
                libkf5texteditor-dev,
                libkf5textwidgets-dev,
-               libkf5wallet-dev,
+               libkf5wayland-dev,
                libkf5widgetsaddons-dev,
                libkf5windowsystem-dev,
                libkf5xmlgui-dev,
@@ -59,7 +59,7 @@ Architecture: any
 # kio/kinit: KIO workers (kioslave5, file, trash, ...) and klauncher, needed
 #   for every file operation; mirrors the Ubuntu krusader package.
 # ktexteditor-katepart: Kate's editor component: Panero Text (F3 and F4 on a
-#   text file, Phase 31) and Krusader's editor window for other files.
+#   text file).
 # breeze-icon-theme: Panero uses KDE icon names and falls back to Breeze; on
 #   non-KDE desktops (Zorin/GNOME) toolbars and menus lose most icons without it.
 # kimageformat-plugins and qt5-image-formats-plugins: HEIC, AVIF, JPEG XL,
@@ -75,6 +75,8 @@ Depends: breeze-icon-theme,
          qt5-image-formats-plugins,
          ${misc:Depends},
          ${shlibs:Depends},
+# kwayland-integration: on Wayland a file opened into an open window brings it to
+#   the front (KWindowSystem's activation tokens, D-069).
 # kio-extras: sftp/smb/fish/man/... protocols and the basic thumbnailers;
 # kdegraphics-thumbnailers, ffmpegthumbs: PDF/RAW and video
 #   and extra image format previews (same set the Ubuntu dolphin package recommends);
@@ -83,7 +85,7 @@ Depends: breeze-icon-theme,
 # fuse3: cloud drives are mounted with Panero's own rclone (FUSE);
 # gnome-keyring | kwalletmanager: the key of the encrypted cloud sign-ins is
 #   kept in the desktop keyring (Secret Service); Zorin/GNOME has gnome-keyring.
-# cups-client: Panero PDF prints by sending the PDF itself with CUPS' lp (D-057 P2).
+# cups-client: Panero prints PDFs and photos with CUPS' lp (D-057 P2, D-072).
 # libkf5filemetadata-bin: the extractors behind the panel's metadata columns
 #   (dimensions, duration, pages, artist, album, camera; FM-5).
 Recommends: cups-client,
@@ -93,6 +95,7 @@ Recommends: cups-client,
             gnome-keyring | kwalletmanager,
             kdegraphics-thumbnailers,
             kio-extras,
+            kwayland-integration,
             packagekit,
             qgnomeplatform-qt5,
             qtwayland5,
@@ -130,8 +133,13 @@ Description: twin-panel (commander-style) file manager based on Krusader
  to Total Commander and Midnight Commander users. It keeps the file-management
  engine of Krusader: tabbed panels, keyboard-driven operation, advanced
  search, a directory synchronizer, folder comparison, disk usage analysis,
- a built-in viewer and editor, user actions, bookmarks, and transparent
- handling of archives and remote locations through KIO.
+ user actions, bookmarks, and transparent handling of archives and remote
+ locations through KIO.
+ .
+ It adds cloud drives, phones as drives, undo and a history of file
+ operations, a quick view, and tools of its own: Panero Photos (a viewer with
+ an editor and printing), Panero PDF (read, mark up, fill in, combine), Panero
+ Player (video and music) and Panero Text (text, code and Markdown).
  .
  Panero is an independent fork of Krusader. It is not affiliated with or
  endorsed by KDE or the Krusader maintainers.

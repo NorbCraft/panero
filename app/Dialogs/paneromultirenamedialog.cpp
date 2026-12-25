@@ -7,9 +7,13 @@
 #include "paneromultirenamedialog.h"
 #include "panerowindowstyle.h"
 #include "paneromessage.h"
+#include "panerofit.h"
+#include "panerorenamebatch.h"
 
 #include "../icon.h"
 #include "../krglobal.h"
+#include "../FileSystem/filesystemprovider.h"
+#include "../JobMan/paneroundo.h"
 #include "../ImageViewer/paneroimagemetadata.h"
 
 #include <QCheckBox>
@@ -40,7 +44,6 @@
 #include <KConfigCore/KSharedConfig>
 #include <KCoreAddons/KFormat>
 #include <KI18n/KLocalizedString>
-#include <KIO/SimpleJob>
 #include <KWidgetsAddons/KMessageBox>
 
 using namespace PaneroMultiRename;
@@ -49,6 +52,37 @@ namespace
 {
 const char *const GROUP = "Panero Multi-Rename";
 const char *const PRESETS_GROUP = "Panero Multi-Rename Presets";
+/// the undo step (Ctrl+Z) of the batch "Undo Last Rename" stands for; 0: none in this run
+int s_undoStep = 0;
+QPointer<PaneroMultiRenameDialog> s_open;
+
+QString tempPrefix()
+{
+    return QStringLiteral(".panero-rename-%1-").arg(QRandomGenerator::global()->generate(), 8, 16, QLatin1Char('0'));
+}
+
+/// after a batch that stopped: what the files are called
+QString namesNow(const QStringList &stuck)
+{
+    if (stuck.isEmpty())
+        return i18n("The files have the names they had before.");
+    QString text = i18np("One file did not get the name back it had before:", "%1 files did not get the names back they had before:", stuck.size());
+    for (int i = 0; i < stuck.size() && i < 10; ++i)
+        text += QLatin1Char('\n') + stuck.at(i);
+    return stuck.size() > 10 ? text + QStringLiteral("\n…") : text;
+}
+
+/// the last batch was undone: neither the button nor Ctrl+Z offers it again
+void forgetLastBatch()
+{
+    KConfigGroup group(krConfig, GROUP);
+    group.deleteEntry("Undo Folder");
+    group.deleteEntry("Undo Old Names");
+    group.deleteEntry("Undo New Names");
+    group.sync();
+    PaneroUndo::self()->forget(s_undoStep);
+    s_undoStep = 0;
+}
 
 QUrl childUrl(const QUrl &folder, const QString &name)
 {
@@ -91,7 +125,8 @@ PaneroMultiRenameDialog::PaneroMultiRenameDialog(QWidget *parent, const QUrl &fo
     loadPresets();
     updateUndoButton();
     updatePreview();
-    resize(960, 640);
+    resize(PaneroFit::onScreen(this, QSize(qMax(960, PaneroFit::wanted(this).width()), 640)));
+    s_open = this;
 }
 
 PaneroMultiRenameDialog::~PaneroMultiRenameDialog() = default;
@@ -157,26 +192,26 @@ void PaneroMultiRenameDialog::buildUi()
     auto *searchLayout = new QGridLayout(searchBox);
     m_search = new QLineEdit(searchBox);
     m_search->setPlaceholderText(i18n("e.g. IMG_|DSC_"));
-    m_search->setToolTip(i18n("Several terms separated by |; with regular expressions: groups for $1, $2 ..."));
+    m_search->setToolTip(i18n("Several terms separated by |; with regular expressions: groups for $1, $2 …"));
     m_replace = new QLineEdit(searchBox);
     m_replace->setToolTip(i18n("One replacement for all terms, or one per term separated by |"));
     searchLayout->addWidget(new QLabel(i18n("Search for:"), searchBox), 0, 0);
-    searchLayout->addWidget(m_search, 0, 1, 1, 4);
+    searchLayout->addWidget(m_search, 0, 1, 1, 2);
     searchLayout->addWidget(new QLabel(i18n("Replace with:"), searchBox), 1, 0);
-    searchLayout->addWidget(m_replace, 1, 1, 1, 4);
-    m_caseSensitive = new QCheckBox(i18n("Aa"), searchBox);
+    searchLayout->addWidget(m_replace, 1, 1, 1, 2);
+    m_caseSensitive = new QCheckBox(i18n("Case sensitive"), searchBox);
     m_caseSensitive->setToolTip(i18n("Upper and lower case must match"));
-    m_firstOnly = new QCheckBox(i18n("1×"), searchBox);
-    m_firstOnly->setToolTip(i18n("Replace only the first match"));
-    m_inExtension = new QCheckBox(i18n("[E]"), searchBox);
+    m_firstOnly = new QCheckBox(i18n("First match only"), searchBox);
+    m_firstOnly->setToolTip(i18n("Replace only the first match in each name"));
+    m_inExtension = new QCheckBox(i18n("Extension too"), searchBox);
     m_inExtension->setToolTip(i18n("Search in the extension too"));
-    m_regex = new QCheckBox(i18n("RegEx"), searchBox);
-    m_regex->setToolTip(i18n("Regular expressions"));
+    m_regex = new QCheckBox(i18n("Regular expression"), searchBox);
+    m_regex->setToolTip(i18n("Search for: is a regular expression, as in Perl"));
     searchLayout->addWidget(m_caseSensitive, 2, 1);
     searchLayout->addWidget(m_firstOnly, 2, 2);
-    searchLayout->addWidget(m_inExtension, 2, 3);
-    searchLayout->addWidget(m_regex, 2, 4);
-    searchLayout->setRowStretch(3, 1);
+    searchLayout->addWidget(m_inExtension, 3, 1);
+    searchLayout->addWidget(m_regex, 3, 2);
+    searchLayout->setRowStretch(4, 1);
     grid->addWidget(searchBox, 0, 2, 2, 1);
 
     // case and counter
@@ -223,7 +258,7 @@ void PaneroMultiRenameDialog::buildUi()
     grid->setColumnStretch(1, 1);
     grid->setColumnStretch(2, 3);
     grid->setColumnStretch(3, 2);
-    top->addWidget(m_options);
+    top->addWidget(new PaneroFit::ScrollPage(m_options, this));
 
     // presets and help
     auto *presetRow = new QHBoxLayout;
@@ -433,7 +468,7 @@ void PaneroMultiRenameDialog::updatePreview()
     } else {
         m_status->setText(i18np("1 item will be renamed.", "%1 items will be renamed.", changed));
     }
-    m_start->setEnabled(!waiting && searchOk && bad == 0 && changed > 0 && m_steps.isEmpty());
+    m_start->setEnabled(!waiting && searchOk && bad == 0 && changed > 0 && !m_batch);
 }
 
 void PaneroMultiRenameDialog::readDatesTaken()
@@ -497,14 +532,12 @@ void PaneroMultiRenameDialog::start()
         oldNames << m_entries.at(i).name;
         newNames << m_newNames.at(i);
     }
-    const QString temp = QStringLiteral(".panero-rename-%1-").arg(QRandomGenerator::global()->generate(), 8, 16, QLatin1Char('0'));
-    const Steps steps = plan(oldNames, newNames, temp, m_caseInsensitive);
     setBusy(true);
-    runSteps(steps, [this, oldNames, newNames](const QString &error) {
+    run(m_folder, plan(oldNames, newNames, tempPrefix(), m_caseInsensitive), [this, oldNames, newNames](const QString &error, const QStringList &stuck) {
         setBusy(false);
         emit renamed(m_folder);
         if (!error.isEmpty()) {
-            PaneroMessage::error(this, i18n("Renaming stopped: %1\nThe files renamed so far were given their old names back.", error));
+            PaneroMessage::error(this, i18n("Renaming stopped: %1", error) + QLatin1Char('\n') + namesNow(stuck));
             return;
         }
         // remember for Undo (also after the dialog is closed)
@@ -513,6 +546,7 @@ void PaneroMultiRenameDialog::start()
         g.writeEntry("Undo Old Names", oldNames);
         g.writeEntry("Undo New Names", newNames);
         g.sync();
+        recordUndo(m_folder, oldNames, newNames);
         // the files have their new names now: a second Rename works from these
         for (int i = 0; i < m_entries.size(); ++i)
             m_entries[i].name = newNames.at(i);
@@ -530,23 +564,15 @@ void PaneroMultiRenameDialog::undo()
     const QStringList newNames = g.readEntry("Undo New Names", QStringList());
     if (!folder.isValid() || oldNames.size() != newNames.size() || oldNames.isEmpty())
         return;
-    const QString temp = QStringLiteral(".panero-rename-%1-").arg(QRandomGenerator::global()->generate(), 8, 16, QLatin1Char('0'));
-    const QUrl previousFolder = m_folder;
-    m_folder = folder;
     setBusy(true);
-    runSteps(plan(newNames, oldNames, temp, m_caseInsensitive), [this, folder, previousFolder, oldNames, newNames](const QString &error) {
+    run(folder, plan(newNames, oldNames, tempPrefix(), m_caseInsensitive), [this, folder, oldNames, newNames](const QString &error, const QStringList &stuck) {
         setBusy(false);
-        m_folder = previousFolder;
         emit renamed(folder);
         if (!error.isEmpty()) {
-            PaneroMessage::error(this, i18n("Undo stopped: %1", error));
+            PaneroMessage::error(this, i18n("Undo stopped: %1", error) + QLatin1Char('\n') + namesNow(stuck));
             return;
         }
-        KConfigGroup group(krConfig, GROUP);
-        group.deleteEntry("Undo Folder");
-        group.deleteEntry("Undo Old Names");
-        group.deleteEntry("Undo New Names");
-        group.sync();
+        forgetLastBatch();
         if (folder.matches(m_folder, QUrl::StripTrailingSlash)) {
             for (Entry &e : m_entries) {
                 const int i = newNames.indexOf(e.name);
@@ -560,54 +586,43 @@ void PaneroMultiRenameDialog::undo()
     });
 }
 
-void PaneroMultiRenameDialog::runSteps(const Steps &steps, const std::function<void(const QString &)> &done)
+void PaneroMultiRenameDialog::recordUndo(const QUrl &folder, const QStringList &oldNames, const QStringList &newNames)
 {
-    m_steps = steps;
-    m_done.clear();
-    m_next = 0;
-    m_cancel = false;
-    m_rollingBack = false;
-    m_error.clear();
-    m_finished = done;
-    runNext();
+    PaneroUndo::self()->forget(s_undoStep); // only the last batch has its names written down
+    const bool caseInsensitive = m_caseInsensitive;
+    const QString text = i18ncp("@action undo", "Und&o: Multi-Rename", "Und&o: Multi-Rename of %1 Items", newNames.size());
+    s_undoStep = PaneroUndo::self()->recordCommand(text, [folder, oldNames, newNames, caseInsensitive, text]() {
+        if (s_open && !s_open->m_batch) { // its list shows the old names again
+            s_open->undo();
+            return;
+        }
+        auto *batch = new PaneroRenameBatch(folder, plan(newNames, oldNames, tempPrefix(), caseInsensitive), [folder, text](const QString &error, const QStringList &stuck) {
+            FileSystemProvider::instance().refreshFilesystems(folder, false);
+            if (!error.isEmpty()) {
+                PaneroMessage::error(krMainWindow, i18n("Undo stopped: %1", error) + QLatin1Char('\n') + namesNow(stuck));
+                return;
+            }
+            forgetLastBatch();
+            PaneroUndo::self()->noteUndone(text);
+        });
+        batch->start();
+    });
 }
 
-void PaneroMultiRenameDialog::runNext()
+void PaneroMultiRenameDialog::run(const QUrl &folder, const Steps &steps, const PaneroRenameBatch::Done &done)
 {
-    if (!m_rollingBack && (m_cancel || !m_error.isEmpty()) && !m_done.isEmpty()) {
-        // put back what was renamed so far, newest first
-        if (m_error.isEmpty())
-            m_error = i18n("Cancelled.");
-        Steps back;
-        for (int i = m_done.size() - 1; i >= 0; --i)
-            back << qMakePair(m_done.at(i).second, m_done.at(i).first);
-        m_steps = back;
-        m_next = 0;
-        m_rollingBack = true;
-    }
-    if (m_next >= m_steps.size() || (!m_rollingBack && (m_cancel || !m_error.isEmpty()))) {
-        const QString error = m_cancel && m_error.isEmpty() ? i18n("Cancelled.") : m_error;
-        m_steps.clear();
-        auto finished = m_finished;
-        m_finished = nullptr;
-        if (finished)
-            finished(error);
-        return;
-    }
-    const auto step = m_steps.at(m_next++);
-    m_status->setText(m_rollingBack ? i18n("Restoring the old names…")
-                                    : i18n("Renaming %1 of %2…", m_next, m_steps.size()));
-    KIO::SimpleJob *job = KIO::rename(childUrl(m_folder, step.first), childUrl(m_folder, step.second), KIO::HideProgressInfo);
-    m_job = job;
-    connect(job, &KJob::result, this, [this, step](KJob *j) {
-        if (j->error()) {
-            if (!m_rollingBack)
-                m_error = j->errorString();
-        } else if (!m_rollingBack) {
-            m_done << step;
-        }
-        runNext();
+    // (not a child: a window that is closed meanwhile does not stop it halfway)
+    QPointer<PaneroMultiRenameDialog> guard(this);
+    m_batch = new PaneroRenameBatch(folder, steps, [guard, done](const QString &error, const QStringList &stuck) {
+        if (!guard)
+            return;
+        guard->m_batch = nullptr;
+        done(error, stuck);
     });
+    connect(m_batch, &PaneroRenameBatch::progress, this, [this](int next, int count, bool rollingBack) {
+        m_status->setText(rollingBack ? i18n("Restoring the old names…") : i18n("Renaming %1 of %2…", next, count));
+    });
+    m_batch->start();
 }
 
 void PaneroMultiRenameDialog::setBusy(bool busy)
@@ -625,8 +640,8 @@ void PaneroMultiRenameDialog::setBusy(bool busy)
 
 void PaneroMultiRenameDialog::reject()
 {
-    if (!m_steps.isEmpty()) {
-        m_cancel = true; // stops after the running rename and restores the old names
+    if (m_batch) {
+        m_batch->cancel(); // stops after the running rename and restores the old names
         return;
     }
     QDialog::reject();

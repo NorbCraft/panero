@@ -18,7 +18,6 @@
 #include <KCoreAddons/KUrlMimeData>
 #include <KCoreAddons/KStringHandler>
 
-#include "../compat.h"
 
 KrSqueezedTextLabel::KrSqueezedTextLabel(QWidget *parent):
         KSqueezedTextLabel(parent), _index(-1), _length(-1)

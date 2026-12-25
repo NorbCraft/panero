@@ -31,10 +31,12 @@
 #include "panerocloudbutton.h"
 #include "panerojobwindow.h"
 #include "paneroundo.h"
+#include "../Dialogs/paneropopup.h"
 #include "../krglobal.h"
 #include "../icon.h"
 
 #include <QEvent>
+#include <QEventLoop>
 #include <QToolButton>
 
 namespace {
@@ -48,7 +50,7 @@ bool isTransfer(const KrJob *job)
 
 
 
-JobMan::JobMan(QObject *parent) : QObject(parent), m_messageBox(nullptr)
+JobMan::JobMan(QObject *parent) : QObject(parent)
 {
     // job control action
     m_controlAction = new KToolBarPopupAction(Icon("media-playback-pause"),
@@ -119,39 +121,69 @@ QAction *JobMan::cloudAction() const
 
 bool JobMan::waitForJobs(bool waitForUserInput)
 {
-    if (m_jobs.isEmpty() && !waitForUserInput)
+    // the file operations, and what a tool writes: Combine, a clip, Paste Edit (review 3-14)
+    PaneroActivity *activity = PaneroActivity::self();
+    if (m_jobs.isEmpty() && activity->writing().isEmpty() && !waitForUserInput)
         return true;
 
-    // attempt to get all job threads does not work
-    //QList<QThread *> threads = krMainWindow->findChildren<QThread *>();
-
-    m_autoCloseMessageBox = !waitForUserInput;
-
-    m_messageBox = new QMessageBox(krMainWindow);
-    m_messageBox->setWindowTitle(i18n("Warning"));
-    m_messageBox->setIconPixmap(Icon("dialog-warning")
-                             .pixmap(QMessageBox::standardIcon(QMessageBox::Information).size()));
-    m_messageBox->setText(i18n("Are you sure you want to quit?"));
-    m_messageBox->addButton(QMessageBox::Abort);
-    m_messageBox->addButton(QMessageBox::Cancel);
-    m_messageBox->setDefaultButton(QMessageBox::Cancel);
-    for (KrJob *job: qAsConst(m_jobs))
-        connect(job, &KrJob::terminated, this, &JobMan::slotUpdateMessageBox);
-    slotUpdateMessageBox();
-
-    int result = m_messageBox->exec(); // blocking
-    m_messageBox->deleteLater();
-    m_messageBox = nullptr;
-
-    // accepted -> cancel all jobs
-    if (result == QMessageBox::Abort) {
-        for (KrJob *job: qAsConst(m_jobs)) {
-            job->cancel();
-        }
-        return true;
+    // Panero's pop-up (it was a system message box): what still runs, by name
+    QStringList running;
+    for (KrJob *job : qAsConst(m_jobs))
+        running << PaneroJobWindow::summary(job);
+    const QList<PaneroActivityTransfer> tools = activity->writing();
+    for (const PaneroActivityTransfer &tool : tools)
+        running << tool.name;
+    const int count = running.size();
+    PaneroPopup popup(krMainWindow, PaneroPopup::Warning,
+                      count ? i18np("One operation is not finished. Quit Panero?", "%1 operations are not finished. Quit Panero?", count)
+                            : i18n("Quit Panero?"),
+                      count ? i18np("Quitting stops it. What is done so far stays.", "Quitting stops them. What is done so far stays.", count)
+                            : QString());
+    popup.setObjectName(QStringLiteral("paneroQuitQuestion"));
+    popup.setItems(running);
+    popup.addButton(i18n("Cancel"), QIcon(), 1, PaneroPopup::Cancel);
+    popup.addButton(count ? i18n("Stop and &Quit") : i18n("&Quit"), Icon("application-exit"), 2, PaneroPopup::Primary);
+    if (count)
+        popup.setDefaultResult(1);
+    if (!waitForUserInput) { // nothing left to ask about: Panero quits
+        const auto look = [this, activity, &popup]() {
+            if (m_jobs.isEmpty() && activity->writing().isEmpty())
+                popup.done(2);
+        };
+        connect(this, &JobMan::allJobsEnded, &popup, look);
+        connect(activity, &PaneroActivity::changed, &popup, look);
     }
-    // else:
-    return false;
+    if (popup.run() != 2)
+        return false;
+
+    // Every operation, over a copy of the list: each one that ends takes itself off it, and
+    // that skipped every second one. The next one in the queue does not start (review 1-15).
+    m_stoppingAll = true;
+    const QList<KrJob *> jobs = m_jobs;
+    for (KrJob *job : jobs) {
+        if (m_jobs.contains(job))
+            job->cancel();
+    }
+    m_stoppingAll = false;
+
+    // a tool ends its step and takes its unfinished file away; what cannot be stopped (a
+    // photo or a document being written) is waited for
+    const QList<PaneroActivityTransfer> rest = activity->writing();
+    for (const PaneroActivityTransfer &tool : rest) {
+        if (tool.cancel)
+            tool.cancel();
+    }
+    if (!rest.isEmpty()) {
+        QEventLoop loop;
+        connect(activity, &PaneroActivity::changed, &loop, [activity, &loop]() {
+            if (activity->writing().isEmpty())
+                loop.quit();
+        });
+        QTimer::singleShot(30000, &loop, &QEventLoop::quit);
+        if (!activity->writing().isEmpty())
+            loop.exec(QEventLoop::ExcludeUserInputEvents);
+    }
+    return true;
 }
 
 void JobMan::manageJob(KrJob *job, StartMode startMode)
@@ -239,7 +271,7 @@ void JobMan::slotTerminated(KrJob *krJob)
 
     // NOTE: ignoring queue mode here. We assume that if queue mode is turned off, the user created
     // jobs which were not already started with a "queue" option and still wants queue behaviour.
-    if (!m_jobs.isEmpty() && !jobsAreRunning()) {
+    if (!m_stoppingAll && !m_jobs.isEmpty() && !jobsAreRunning()) {
         foreach (KrJob *job, m_jobs) {
             if (!job->isPaused()) {
                 // start next job
@@ -251,6 +283,8 @@ void JobMan::slotTerminated(KrJob *krJob)
 
     updateUI();
     slotUpdateControlAction();
+    if (m_jobs.isEmpty())
+        emit allJobsEnded();
 }
 
 void JobMan::slotUpdateControlAction()
@@ -263,27 +297,6 @@ void JobMan::slotUndoTextChange(const QString &text)
 {
     m_undoAction->setText(text);
     m_undoAction->setToolTip(KLocalizedString::removeAcceleratorMarker(text));
-}
-
-void JobMan::slotUpdateMessageBox()
-{
-    if (!m_messageBox)
-        return;
-
-    if (m_jobs.isEmpty() && m_autoCloseMessageBox) {
-        m_messageBox->done(QMessageBox::Abort);
-        return;
-    }
-
-    if (m_jobs.isEmpty()) {
-        m_messageBox->setInformativeText("");
-        m_messageBox->setButtonText(QMessageBox::Abort, "Quit");
-        return;
-    }
-
-    m_messageBox->setInformativeText(i18np("There is one job operation left.",
-                                          "There are %1 job operations left.", m_jobs.length()));
-    m_messageBox->setButtonText(QMessageBox::Abort, "Abort Jobs and Quit");
 }
 
 // #### private

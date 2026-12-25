@@ -10,11 +10,14 @@
 #include "../Dialogs/paneromessage.h"
 #include "../FileSystem/paneroslowpaths.h"
 #include "../panerosendmail.h"
+#ifndef Q_OS_WIN
 #include "../panerosharelink.h"
+#endif
 #include "../paneroduplicatesview.h"
 #include "../panerospaceview.h"
 #include "../panerowording.h"
 #include <QClipboard>
+#include <QFileInfo>
 #include <QApplication>
 
 // QtGui
@@ -83,43 +86,52 @@ PanelContextMenu* PanelContextMenu::run(const QPoint &pos, KrPanel *panel, bool 
     if (runShellMenu(pos, panel, background))
         return nullptr;
 #endif
+    // the menu is about the files it was opened for: a change of the folder is shown when it
+    // is closed (the entries act on the marks and the cursor, which would move to another
+    // file), and it closes when another folder comes
+    FileSystem *files = panel->func->files();
+    const FileSystem::Hold hold(files);
     auto menu = new PanelContextMenu(panel, background);
+    connect(files, &DirListerInterface::cleared, menu, &QMenu::close);
+    connect(files, &QObject::destroyed, menu, &QMenu::close);
     QAction * res = menu->exec(pos);
     int result = res && res->data().canConvert<int>() ?
                      res->data().toInt() :
                      -1;
+    if (result != -1 && hold.changed() && menu->saysWhatIsGone())
+        return menu;
     menu->performAction(result);
     return menu;
 }
 
-#if KIO_VERSION < QT_VERSION_CHECK(5, 79, 0)
-/**
- * Copied from dolphin/src/dolphincontextmenu.cpp and modified to add only compress and extract submenus.
- * Only needed before KIO 5.79: since then KFileItemActions::addActionsTo() adds these plugin actions
- * together with all other file item actions.
- */
-void PanelContextMenu::addCompressAndExtractPluginActions()
+bool PanelContextMenu::saysWhatIsGone() const
 {
-    KFileItemListProperties props(_items);
-
-    QVector<KPluginMetaData> jsonPlugins = KPluginLoader::findPlugins("kf5/kfileitemaction",
-                                                                      [=](const KPluginMetaData& metaData) {
-        return metaData.pluginId() == "compressfileitemaction" || metaData.pluginId() == "extractfileitemaction";
-    });
-
-    foreach (const KPluginMetaData &jsonMetadata, jsonPlugins) {
-        auto* abstractPlugin = KPluginLoader(jsonMetadata.fileName())
-                                                            .factory()->create<KAbstractFileItemActionPlugin>();
-        if (abstractPlugin) {
-            abstractPlugin->setParent(this);
-            addActions(abstractPlugin->actions(props, this));
-        }
+    QStringList gone;
+    for (const KFileItem &item : _items) {
+        const QFileInfo file(item.url().toLocalFile());
+        if (item.url().isLocalFile() && !PaneroSlowPaths::isSlowPath(file.filePath()) && !file.exists() && !file.isSymLink())
+            gone << item.url().fileName();
     }
+    if (gone.isEmpty())
+        return false;
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        fprintf(stderr, "ui: menu target gone %d\n", int(gone.size()));
+    PaneroMessage::information(krMainWindow, i18np("“%2” is no longer in this folder.\nNothing was done.",
+                                                   "%1 of these items are no longer in this folder.\nNothing was done.", gone.size(), gone.first()));
+    return true;
 }
-#endif
+
 
 namespace
 {
+/// The key that does the same, at the right as in the menu bar. (Only shown: a second action
+/// with the key would make it ambiguous.)
+QString withKey(const QString &text, const QAction *action)
+{
+    const QString key = action ? action->shortcut().toString(QKeySequence::NativeText) : QString();
+    return key.isEmpty() ? text : text + QLatin1Char('\t') + key;
+}
+
 /// Panero (D-024): "Run" only for programs - files on Windows drives and cloud
 /// mounts often carry the executable bit without being programs
 bool isProgram(FileItem *file)
@@ -163,7 +175,7 @@ QStringList menuEntries(const QMenu *menu)
                 entries << QStringLiteral("---");
             continue;
         }
-        QString text = a->text();
+        QString text = a->text().section(QLatin1Char('\t'), 0, 0); // (without the key beside it)
         // "&&" is a literal "&"; a single one marks the mnemonic
         text.replace(QLatin1String("&&"), QStringLiteral("\x01"));
         text.remove(QLatin1Char('&'));
@@ -291,19 +303,9 @@ void PanelContextMenu::buildMenu(bool background)
         uniqueMimeTypes.insert(file->getMime());
     const QStringList mimeTypes = uniqueMimeTypes.values();
 
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 83, 0)
     offers = mimeTypes.count() == 1 ?
                  KApplicationTrader::queryByMimeType(mimeTypes.first()) :
                  KFileItemActions::associatedApplications(mimeTypes);
-#elif KSERVICE_VERSION >= QT_VERSION_CHECK(5, 68, 0)
-    offers = mimeTypes.count() == 1 ?
-                 KApplicationTrader::queryByMimeType(mimeTypes.first()) :
-                 KFileItemActions::associatedApplications(mimeTypes, QString());
-#else
-    offers = mimeTypes.count() == 1 ?
-                 KMimeTypeTrader::self()->query(mimeTypes.first()) :
-                 KFileItemActions::associatedApplications(mimeTypes, QString());
-#endif
 
     if (!offers.isEmpty()) {
         auto *openWithMenu = new QMenu(this);
@@ -354,7 +356,10 @@ void PanelContextMenu::buildMenu(bool background)
             addSection(PaneroTypeActions::sectionTitle(type));
             for (const auto &typeAction : typeActions) {
                 mailInSection = mailInSection || typeAction.id == QLatin1String("send-mail");
-                QAction *action = addAction(Icon(typeAction.icon), typeAction.text);
+                const QAction *key = typeAction.id == QLatin1String("open-text") ? panelActions->actEditFileF4
+                    : typeAction.id.startsWith(QLatin1String("open-"))           ? panelActions->actViewFileF3
+                                                                                 : nullptr;
+                QAction *action = addAction(Icon(typeAction.icon), withKey(typeAction.text, key));
                 action->setData(QVariant(-1));
                 const QString id = typeAction.id;
                 KrPanel *target = panel;
@@ -382,13 +387,15 @@ void PanelContextMenu::buildMenu(bool background)
     // Panero: full path(s) as text
     addAction(Icon("edit-copy-path"), multipleSelections ? i18n("Copy Paths") : i18n("Copy Path"))
         ->setData(QVariant(COPY_PATH_ID));
+#ifndef Q_OS_WIN // (the service's own menu has it in Explorer)
     // Panero (FM-9): a link the service makes, for one item on OneDrive, Google Drive or Dropbox
     if (!multipleSelections && !inTrash && files.size() == 1 && files.first()->getUrl().isLocalFile()) {
         const auto share = PaneroShareLink::kind(files.first()->getUrl().toLocalFile());
         if (share != PaneroShareLink::Kind::None)
-            addAction(Icon("insert-link"), share == PaneroShareLink::Kind::WithExpiry ? i18n("Copy Share Link…") : i18n("Copy Share Link"))
+            addAction(Icon("insert-link"), i18n("Copy Share Link…"))
                 ->setData(QVariant(SHARE_LINK_ID));
     }
+#endif
     addSeparator();
 
     // --------- Panero's pack/unpack (D-024): next to the files, as in the file managers
@@ -416,7 +423,7 @@ void PanelContextMenu::buildMenu(bool background)
     if (KConfigGroup(krConfig, "General").readEntry("Move To Trash", _MoveToTrash)
         && panel->func->files()->canMoveToTrash(fileNames)) {
         addAction(Icon("user-trash"),
-                  PANERO_TEXT(i18n("Move to Trash"), i18n("Move to Recycle Bin")))->setData(QVariant(TRASH_ID));
+                  withKey(PANERO_TEXT(i18n("Move to Trash"), i18n("Move to Recycle Bin")), panelActions->actDeleteF8))->setData(QVariant(TRASH_ID));
     }
     // --------- empty trash
     if (trashOnly) {
@@ -436,8 +443,8 @@ void PanelContextMenu::buildMenu(bool background)
                 ++(mirror ? inMirror : inDrive);
         }
         if (inDrive > 0 && inDrive == files.size()) {
-            addAction(Icon("folder-download"), i18n("Make Available Offline"))->setData(QVariant(CLOUD_AVAILABLE_ID));
-            addAction(Icon("edit-clear"), i18n("Free Up Space"))->setData(QVariant(CLOUD_FREE_ID));
+            addAction(Icon("cloud-download"), i18n("Make Available Offline"))->setData(QVariant(CLOUD_AVAILABLE_ID));
+            addAction(Icon("panero-free-up"), i18n("Free Up Space"))->setData(QVariant(CLOUD_FREE_ID));
         }
         if (!multipleSelections && (inDrive + inMirror) == 1) {
             QString remote, rel;
@@ -445,10 +452,10 @@ void PanelContextMenu::buildMenu(bool background)
             offline->cloudPath(file->getUrl().toLocalFile(), &remote, &rel, &mirror);
             const QString pin = offline->pinFor(remote, rel);
             if (file->isDir() && pin.isNull() && !mirror) {
-                addAction(Icon("folder-sync"), i18n("Always Keep on This Device (Synced Copy)"))->setData(QVariant(CLOUD_KEEP_ID));
+                addAction(Icon("panero-sync"), i18n("Always Keep on This Device (Synced Copy)"))->setData(QVariant(CLOUD_KEEP_ID));
             } else if (file->isDir() && pin == rel) {
                 addAction(Icon("view-refresh"), i18n("Synchronize Now"))->setData(QVariant(CLOUD_SYNC_ID));
-                addAction(Icon("edit-clear"), i18n("Stop Keeping on This Device"))->setData(QVariant(CLOUD_UNPIN_ID));
+                addAction(Icon("panero-free-up"), i18n("Stop Keeping on This Device"))->setData(QVariant(CLOUD_UNPIN_ID));
             }
             if (!file->isDir() && PaneroCloud::instance()->mayBeGoogleDocument(file->getUrl().toLocalFile(), qint64(file->getSize()))) {
                 addAction(Icon("internet-web-browser"), i18n("Open in Google Docs"))->setData(QVariant(CLOUD_GDOC_OPEN_ID));
@@ -474,11 +481,11 @@ void PanelContextMenu::buildMenu(bool background)
             }
         }
         if (inCloud > 0 && inCloud == files.size()) {
-            QAction *keep = addAction(Icon("folder-download"), i18n("Always Keep on This Device"));
+            QAction *keep = addAction(Icon("cloud-download"), i18n("Always Keep on This Device"));
             keep->setData(QVariant(CLOUD_KEEP_ID));
             keep->setCheckable(true);
             keep->setChecked(pinned == inCloud);
-            addAction(Icon("edit-clear"), i18n("Free Up Space"))->setData(QVariant(CLOUD_FREE_ID));
+            addAction(Icon("panero-free-up"), i18n("Free Up Space"))->setData(QVariant(CLOUD_FREE_ID));
             addSeparator();
         }
     }
@@ -522,7 +529,7 @@ void PanelContextMenu::buildMenu(bool background)
 #ifdef SYNCHRONIZER_ENABLED
     // --------- synchronize
     if (panel->view->numSelected()) {
-        addAction(i18n("Synchronize Selected Files…"))->setData(QVariant(SYNC_SELECTED_ID));
+        addAction(i18n("Synchronize Marked Files…"))->setData(QVariant(SYNC_SELECTED_ID));
     }
 #endif
     addSeparator();
@@ -543,10 +550,6 @@ void PanelContextMenu::buildMenu(bool background)
     // drive (a frozen window while rclone is busy, D-018)
     const bool onSlowDrive = file->getUrl().isLocalFile() && PaneroSlowPaths::isSlowPath(file->getUrl().toLocalFile());
     if (_items.length() < 1000 && !onSlowDrive) {
-#if KIO_VERSION < QT_VERSION_CHECK(5, 79, 0)
-        // add compress and extract plugins (if available); newer KIO adds them in addActionsTo()
-        addCompressAndExtractPluginActions();
-#endif
         // NOTE: design and usability problem here. Services disabled in kservicemenurc settings won't
         // be added to the menu. But Krusader does not provide a way do change these settings (only
         // Dolphin does).
@@ -554,15 +557,11 @@ void PanelContextMenu::buildMenu(bool background)
         fileItemActions->setItemListProperties(KFileItemListProperties(_items));
         fileItemActions->setParentWidget(MAIN_VIEW);
         const int before = actions().count();
-#if KIO_VERSION >= QT_VERSION_CHECK(5, 79, 0)
         // Panero (D-024): KDE's Activities exist only in a Plasma session
         QStringList exclude;
         if (!isPlasmaSession())
             exclude << QStringLiteral("kactivitymanagerd_fileitem_linking_plugin") << QStringLiteral("forgetfileitemaction");
         fileItemActions->addActionsTo(this, KFileItemActions::MenuActionSource::All, {}, exclude);
-#else
-        fileItemActions->addServiceActionsTo(this);
-#endif
         // Panero: Panero has its own Copy Path; installed service menus doing
         // the same would show it twice (D-019)
         hideCopyPathDuplicates(actions().mid(before));
@@ -612,10 +611,12 @@ bool PanelContextMenu::hideCopyPathDuplicates(const QList<QAction *> &added)
 void PanelContextMenu::addEmptyMenuEntries()
 {
     ListPanelActions *panelActions = panel->gui->actions();
-    addAction(panelActions->actNewFolderF7);
-    addAction(panelActions->actNewFileShiftF4);
-    addSeparator();
-    addAction(panelActions->actPaste);
+    if (panel->virtualPath().scheme() != QLatin1String("trash")) { // nothing is made in the Trash
+        addAction(panelActions->actNewFolderF7);
+        addAction(panelActions->actNewFileShiftF4);
+        addSeparator();
+        addAction(panelActions->actPaste);
+    }
     // Panero: the folder's own path
     addAction(Icon("edit-copy-path"), i18n("Copy Path"))->setData(QVariant(COPY_PATH_ID));
     addSeparator();
@@ -681,8 +682,10 @@ void PanelContextMenu::performAction(int id)
         panel->func->unpack();
         break;
     case SHARE_LINK_ID :
+#ifndef Q_OS_WIN
         if (singleURL.isLocalFile())
             PaneroShareLink::copy(krMainWindow, singleURL.toLocalFile());
+#endif
         break;
     case FIND_DUPLICATES_ID : {
         // the folders of the menu, or the panel's own folder (empty space)
@@ -815,7 +818,7 @@ void PanelContextMenu::performAction(int id)
             const auto answer = PaneroMessage::questionTwoActions(
                 krMainWindow, i18n("<p>Stop keeping <b>%1</b> on this device?</p><p>Changes are uploaded first, then the synced copy is "
                                    "deleted. The folder stays in the cloud.</p>", rel.toHtmlEscaped()),
-                i18n("Stop Keeping on This Device"), KGuiItem(i18n("Stop Keeping"), QStringLiteral("edit-clear")), KStandardGuiItem::cancel());
+                i18n("Stop Keeping on This Device"), KGuiItem(i18n("Stop Keeping"), QStringLiteral("panero-free-up")), KStandardGuiItem::cancel());
             if (answer == KMessageBox::PrimaryAction)
                 offline->unpin(krMainWindow, remote, rel);
         }
@@ -952,7 +955,7 @@ bool PanelContextMenu::runShellMenu(const QPoint &pos, KrPanel *panel, bool back
         PaneroWinShell::MenuExtra keep = extra(ExtraCloudKeep, i18n("Always Keep on This Device"), QIcon());
         keep.checkable = true;
         keep.checked = pinned == inCloud;
-        extras << keep << extra(ExtraCloudFree, i18n("Free Up Space"), Icon("edit-clear"));
+        extras << keep << extra(ExtraCloudFree, i18n("Free Up Space"), Icon("panero-free-up"));
     }
     extras << extra(ExtraPaneroMenu, i18n("Panero Menu"), Icon(Krusader::appIconName()));
     menu.addExtras(extras);

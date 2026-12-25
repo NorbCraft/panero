@@ -54,18 +54,13 @@ KgStartup::KgStartup(bool first, QWidget* parent) :
     panelsGrid->addWidget(createLine(panelsGrp), 1, 0, 1, 2);
 
     KONFIGURATOR_CHECKBOX_PARAM settings[] = { //   cfg_class  cfg_name                default             text                              restart tooltip
-        {"Look&Feel", "Show splashscreen",  _ShowSplashScreen, i18n("Show splashscreen"), false,  i18n("Display a splashscreen when starting Panero.") },
-        {"Look&Feel", "Single Instance Mode", _SingleInstanceMode, i18n("Single instance mode"), false,  i18n("Only one Panero instance is allowed to run.") }
+        {"Look&Feel", "Show splashscreen",  _ShowSplashScreen, i18n("Show splashscreen"), false,  i18n("Display a splashscreen when starting Panero.") }
     };
 
-    KonfiguratorCheckBoxGroup* cbs = createCheckBoxGroup(2, 0, settings, 2 /* settings count */, panelsGrp);
+    KonfiguratorCheckBoxGroup* cbs = createCheckBoxGroup(2, 0, settings, 1 /* settings count */, panelsGrp);
     panelsGrid->addWidget(cbs, 2, 0, 1, 2);
     // Panero ships no splash screen
     cbs->find("Show splashscreen")->hide();
-#ifdef Q_OS_WIN
-    // single instance mode works through D-Bus (Linux only)
-    cbs->find("Single Instance Mode")->hide();
-#endif
 
     auto *iconThemeLayout = new QHBoxLayout();
     QLabel *iconThemeLabel = new QLabel(i18n("Fallback Icon Theme:"));

@@ -72,9 +72,13 @@ public:
     {
         return _find;
     }
+    /// True in the Find state while its field has the keyboard.
+    bool isTypingWords() const;
     /// The panel's folder changed: the bar closes, unless the panel now shows
     /// this bar's results.
     void folderChanged(const QUrl &url);
+    /// The panel read its folder again: how many results are left is counted anew.
+    void resultsRead();
 
 signals:
     /// The panel should open @p url (the results, or the folder to go back to).

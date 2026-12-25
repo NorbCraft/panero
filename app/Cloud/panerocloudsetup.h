@@ -67,6 +67,7 @@ bool createWebDavRemote(const QString &remote, const QString &url, const QString
                         QString *error);
 
 /// Full WebDAV address for the vendor ("https://" added, Nextcloud/ownCloud paths).
+/// A user name and password in it are left out (they have their own fields).
 QString webDavAddress(const QString &address, const QString &vendor, const QString &user);
 
 /// After a pCloud sign-in: the stored API host must be a pCloud host.
@@ -97,9 +98,10 @@ QList<PaneroCloudUtils::Remote> listUserRemotes(QString *error);
  * folder in $XDG_RUNTIME_DIR (memory), encrypted there by rclone and then moved
  * into place, so no plain copy is written to disk and no secret is passed in
  * an argument. Clouds must be disconnected first. Names that already exist get
- * a number. Optionally deletes the imported remotes from the old file.
+ * a number. Optionally deletes the imported remotes from the old file; the ones in
+ * @p skipped (a pCloud sign-in for a foreign server) stay there.
  */
-bool importRemotes(const QStringList &names, bool deleteFromSource, QStringList *imported, QString *error);
+bool importRemotes(const QStringList &names, bool deleteFromSource, QStringList *imported, QStringList *skipped, QString *error);
 
 /// The command that opens rclone's interactive setup on Panero's encrypted
 /// configuration, for services without a guided setup.

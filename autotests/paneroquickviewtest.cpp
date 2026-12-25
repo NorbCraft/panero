@@ -13,8 +13,16 @@
 #include <QFile>
 #include <QImage>
 #include <QImageWriter>
+#include <QProcess>
+#include <QStandardPaths>
 #include <QTemporaryDir>
+#include <QtEndian>
 #include <QTest>
+
+#ifndef Q_OS_WIN
+#include <csignal>
+#include <sys/resource.h>
+#endif
 #include <QTextCodec>
 
 #include <KArchive/KTar>
@@ -191,6 +199,34 @@ private Q_SLOTS:
         QCOMPARE(exifDate(QByteArray("\xFF\xD8\xFF\xDA\x00\x02", 6)), QString());
     }
 
+    /// 7-1: offsets near 4 GB wrapped round and passed the check (a crash as soon as the
+    /// cursor was on the photo)
+    void damagedExif()
+    {
+        const auto jpeg = [](const QByteArray &tiff) {
+            const QByteArray body = QByteArray("Exif\0\0", 6) + tiff;
+            const int size = body.size() + 2;
+            return QByteArray("\xFF\xD8\xFF\xE1", 4) + char(size >> 8) + char(size & 0xFF) + body + QByteArray("\xFF\xD9", 2);
+        };
+        const auto number = [](quint32 value) {
+            char bytes[4];
+            qToLittleEndian(value, bytes);
+            return QByteArray(bytes, 4);
+        };
+        const QByteArray head("II*\0", 4);
+        const QByteArray one = head + number(8) + QByteArray("\x01\0", 2) + QByteArray("\x32\x01\x02\0", 4); // one entry: DateTime, text
+        const QVector<QByteArray> damaged {
+            head + number(0xFFFFFFFF) + QByteArray(32, '\0'),
+            head + number(0xFFFFFFFE) + QByteArray(32, '\0'),
+            head + QByteArray(200, '\xFF'), // an erased flash block
+            one + number(0x40) + number(0xFFFFFFF0) + QByteArray(64, '\0'),
+            one + number(0xFFFFFFFF) + number(2) + QByteArray(64, '\0'),
+            one + number(0x80000000) + number(0x80000000) + QByteArray(64, '\0'),
+        };
+        for (const QByteArray &tiff : damaged)
+            QCOMPARE(exifDate(jpeg(tiff)), QString());
+    }
+
     void images()
     {
         QImage img(640, 480, QImage::Format_ARGB32);
@@ -304,10 +340,111 @@ private Q_SLOTS:
         QCOMPARE(r.entries.size(), 10);
         QVERIFY(r.truncated);
 
+        // the files, in the archive's order, and the size of what is listed
+        QCOMPARE(r.entries.at(0).path, QStringLiteral("f0.txt"));
+        QCOMPARE(r.totalSize, qint64(10));
+
         write(QStringLiteral("bad.zip"), "PK\x03\x04 broken");
         r = listArchive(path(QStringLiteral("bad.zip")), QStringLiteral("application/zip"));
         QVERIFY(r.entries.isEmpty());
         QVERIFY(!r.error.isEmpty());
+    }
+
+#ifndef Q_OS_WIN
+    /// review 7-2: a compressed tar archive is read as a stream; nothing is unpacked anywhere
+    void compressedTarNeedsNoRoom_data()
+    {
+        QTest::addColumn<QString>("name");
+        QTest::addColumn<QString>("type");
+        QTest::newRow("gz") << "big.tar.gz" << "application/x-compressed-tar";
+        QTest::newRow("bz2") << "big.tar.bz2" << "application/x-bzip-compressed-tar";
+        QTest::newRow("xz") << "big.tar.xz" << "application/x-xz-compressed-tar";
+        QTest::newRow("zst") << "big.tar.zst" << "application/x-zstd-compressed-tar";
+        QTest::newRow("plain") << "big.tar" << "application/x-tar";
+    }
+    void compressedTarNeedsNoRoom()
+    {
+        QFETCH(QString, name);
+        QFETCH(QString, type);
+        const QString folder = path(QStringLiteral("backup-") + name);
+        const QString deep = QStringLiteral("deep/").repeated(30) + QString(120, QLatin1Char('n')) + QStringLiteral(".txt"); // GNU's or pax' long name
+        QVERIFY(QDir().mkpath(folder + QStringLiteral("/data/") + QFileInfo(deep).path()));
+        {
+            QFile zeros(folder + QStringLiteral("/data/zeros.bin"));
+            QVERIFY(zeros.open(QIODevice::WriteOnly) && zeros.resize(40 * 1024 * 1024));
+            QFile last(folder + QStringLiteral("/data/") + deep);
+            QVERIFY(last.open(QIODevice::WriteOnly) && last.write("end") == 3);
+        }
+        for (const char *format : {"gnu", "pax", "ustar"}) {
+            const bool shortNames = !qstrcmp(format, "ustar");
+            QStringList what{QStringLiteral("./data/zeros.bin")};
+            if (!shortNames)
+                what << QStringLiteral("./data/") + deep;
+            if (QProcess::execute(QStringLiteral("tar"), QStringList{QStringLiteral("--format"), QString::fromLatin1(format), QStringLiteral("-caf"), path(name), QStringLiteral("-C"), folder} + what) != 0)
+                QSKIP("tar cannot make this archive here");
+            // no file may grow beyond 1 MB, as on a full disk
+            rlimit before;
+            QCOMPARE(getrlimit(RLIMIT_FSIZE, &before), 0);
+            const auto handler = ::signal(SIGXFSZ, SIG_IGN);
+            const rlimit small{1024 * 1024, before.rlim_max};
+            QCOMPARE(setrlimit(RLIMIT_FSIZE, &small), 0);
+            const ArchiveResult r = listArchive(path(name), type);
+            setrlimit(RLIMIT_FSIZE, &before);
+            ::signal(SIGXFSZ, handler);
+            QVERIFY2(r.error.isEmpty(), qPrintable(r.error));
+            QCOMPARE(r.files, shortNames ? 1 : 2);
+            QCOMPARE(r.folders, shortNames ? 1 : 31);
+            QCOMPARE(r.entries.first().path, QStringLiteral("data"));
+            QCOMPARE(r.entries.at(1).size, qint64(40 * 1024 * 1024));
+            QCOMPARE(r.entries.last().path, shortNames ? QStringLiteral("data/zeros.bin") : QStringLiteral("data/") + deep);
+            QVERIFY(!r.truncated);
+            // the cursor went on: nothing is read any more
+            const std::atomic<bool> cancel{true};
+            QVERIFY(listArchive(path(name), type, ArchiveLimit, &cancel).entries.isEmpty());
+        }
+    }
+#endif
+
+    /// review 7-3: a very long line comes in pieces, and nothing of it is lost
+    void longLines()
+    {
+        QVector<int> breaks;
+        QCOMPARE(breakLongLines(QStringLiteral("one\ntwo\n"), &breaks), QStringLiteral("one\ntwo\n"));
+        QVERIFY(breaks.isEmpty());
+        QString text = QStringLiteral("first\n") + QStringLiteral("QUJD").repeated(LineLimit) + QStringLiteral("\nlast");
+        QString shown = breakLongLines(text, &breaks);
+        QCOMPARE(breaks, QVector<int>({2, 3, 4})); // the fourth line shown is still the file's second
+        for (const QString &line : shown.split(QLatin1Char('\n')))
+            QVERIFY(line.size() <= LineLimit);
+        QCOMPARE(shown.remove(QLatin1Char('\n')), text.remove(QLatin1Char('\n')));
+        // after a comma where there is one, and never inside a character
+        text = QString(LineLimit - 50, QLatin1Char('x')) + QLatin1Char(',') + QString(500, QLatin1Char('y'));
+        QCOMPARE(breakLongLines(text, &breaks).indexOf(QLatin1Char('\n')), LineLimit - 49);
+        text = QLatin1Char('x') + QStringLiteral("😀").repeated(LineLimit);
+        for (const QString &line : breakLongLines(text, &breaks).split(QLatin1Char('\n')))
+            QVERIFY(!line.at(0).isLowSurrogate() && !line.at(line.size() - 1).isHighSurrogate());
+    }
+
+    /// review 7-17: an encrypted .7z is "protected with a password", not "Wrong header type"
+    void sevenZipWithAPassword()
+    {
+        const QString tool = QStandardPaths::findExecutable(QStringLiteral("7z"));
+        if (tool.isEmpty())
+            QSKIP("needs 7z");
+        write(QStringLiteral("secret.txt"), "secret\n");
+        const QString type = QStringLiteral("application/x-7z-compressed");
+        for (const bool names : {true, false}) {
+            const QString archive = path(names ? QStringLiteral("names.7z") : QStringLiteral("content.7z"));
+            QStringList args{QStringLiteral("a"), QStringLiteral("-ptest"), archive, path(QStringLiteral("secret.txt"))};
+            if (names)
+                args.insert(1, QStringLiteral("-mhe=on"));
+            QCOMPARE(QProcess::execute(tool, args), 0);
+            const ArchiveResult r = listArchive(archive, type);
+            QCOMPARE(r.error, names ? QStringLiteral("locked") : QString());
+            QCOMPARE(r.entries.size(), names ? 0 : 1);
+        }
+        write(QStringLiteral("broken.7z"), "no archive");
+        QVERIFY(listArchive(path(QStringLiteral("broken.7z")), type).error != QLatin1String("locked"));
     }
 
     void sevenZipOutput()

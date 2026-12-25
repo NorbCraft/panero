@@ -14,6 +14,11 @@ target_link_libraries(PaneroPortalCore PUBLIC Qt5::Core Qt5::DBus)
 # The chooser's window inside the panero program (panero --portal-chooser)
 add_library(PaneroPortalChooser STATIC paneroportalchooser.cpp)
 target_link_libraries(PaneroPortalChooser PUBLIC Qt5::Widgets PRIVATE ToolKit PaneroPopups KF5::ConfigCore KF5::I18n)
+if(KF5Wayland_FOUND)
+    target_sources(PaneroPortalChooser PRIVATE panerowaylandparent.cpp)
+    target_compile_definitions(PaneroPortalChooser PRIVATE PANERO_HAVE_KWAYLAND)
+    target_link_libraries(PaneroPortalChooser PRIVATE KF5::WaylandClient)
+endif()
 
 # The backend: a small process on the session bus, started by D-Bus when the portal needs it.
 # It finds the panero program from its own place (…/libexec/panero → …/bin), also in a test stage.

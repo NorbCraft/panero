@@ -8,30 +8,71 @@
 #include "synchronizerdirlist.h"
 #include "../Dialogs/paneromessage.h"
 
-#ifdef HAVE_POSIX_ACL
-#include <sys/acl.h>
-#ifdef HAVE_NON_POSIX_ACL_EXTENSIONS
-#include <acl/libacl.h>
-#endif
-#endif
-
 #include <qplatformdefs.h>
 // QtCore
 #include <QDir>
-// QtWidgets
-#include <QApplication>
 
 #include <KI18n/KLocalizedString>
-#include <KIOCore/KFileItem>
 #include <KIO/JobUiDelegate>
-#include <KWidgetsAddons/KMessageBox>
+#include <KIO/ListJob>
 
 #include "../FileSystem/filesystem.h"
-#include "../FileSystem/krpermhandler.h"
+#include "../FileSystem/filesystemprovider.h"
+#include "../ToolKit/panerowork.h"
 #include "../krservices.h"
 
+namespace
+{
+/// A local folder as a worker read it: the drive may be a cloud drive or a server (review 1-25).
+struct Listing {
+    struct Entry {
+        FileSystem::LocalStat file;
+        QString acl, defaultAcl;
+    };
+    bool opened = false;
+    int code = 0; ///< errno, when it could not be opened
+    QVector<Entry> entries;
+};
+
+Listing readFolder(const QString &dir, bool ignoreHidden)
+{
+    Listing listing;
+    const auto add = [&listing, &dir, ignoreHidden](const QString &name) {
+        if (ignoreHidden && name.startsWith(QLatin1Char('.')))
+            return;
+        Listing::Entry entry;
+        entry.file = FileSystem::statLocalFile(name, dir);
+        if (entry.file.ok)
+            FileSystemProvider::readACL(dir + name, entry.file.isDir, entry.acl, entry.defaultAcl);
+        listing.entries << entry;
+    };
+#ifdef Q_OS_WIN
+    const QDir folder(dir);
+    listing.opened = folder.exists() && folder.isReadable();
+    if (listing.opened) {
+        for (const QString &name : folder.entryList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System, QDir::NoSort))
+            add(name);
+    }
+#else
+    QT_DIR *folder = QT_OPENDIR(dir.toLocal8Bit().constData());
+    listing.opened = folder != nullptr;
+    if (!folder) {
+        listing.code = errno;
+        return listing;
+    }
+    while (const QT_DIRENT *entry = QT_READDIR(folder)) {
+        const QString name = QString::fromLocal8Bit(entry->d_name);
+        if (name != QLatin1String(".") && name != QLatin1String(".."))
+            add(name);
+    }
+    QT_CLOSEDIR(folder);
+#endif
+    return listing;
+}
+}
+
 SynchronizerDirList::SynchronizerDirList(QWidget *w, bool hidden) : fileIterator(nullptr),
-        parentWidget(w), busy(false), result(false), ignoreHidden(hidden), currentUrl()
+        parentWidget(w), ignoreHidden(hidden), currentUrl()
 {
 }
 
@@ -87,81 +128,37 @@ FileItem *SynchronizerDirList::next()
     return nullptr;
 }
 
-bool SynchronizerDirList::load(const QString &urlIn, bool wait)
+void SynchronizerDirList::load(const QString &urlIn)
 {
-    if (busy)
-        return false;
-
     currentUrl = urlIn;
-    const QUrl url = QUrl::fromUserInput(urlIn, QString(), QUrl::AssumeLocalFile);
-
-    QHashIterator< QString, FileItem *> lit(*this);
-    while (lit.hasNext())
-        delete lit.next().value();
-    clear();
-    if (fileIterator) {
-        delete fileIterator;
-        fileIterator = nullptr;
-    }
+    // (fromUserInput() asks the drive whether the folder is there)
+    const QUrl url = QDir::isAbsolutePath(urlIn) ? QUrl::fromLocalFile(urlIn) : QUrl::fromUserInput(urlIn, QString(), QUrl::AssumeLocalFile);
 
     if (url.isLocalFile()) {
 #ifdef Q_OS_WIN
         const QString dir = FileSystem::ensureTrailingSlash(url).toLocalFile();
-        const QDir qdir(dir);
-        if (!qdir.exists() || !qdir.isReadable()) {
-            PaneroMessage::error(parentWidget, i18n("Cannot open the folder %1.", dir), i18n("Error"));
-            emit finished(result = false);
-            return false;
-        }
-        QDir::Filters filters = QDir::AllEntries | QDir::NoDotAndDotDot;
-        if (!ignoreHidden)
-            filters |= QDir::Hidden | QDir::System;
-        for (const QString &name : qdir.entryList(filters, QDir::NoSort)) {
-            if (ignoreHidden && name.startsWith('.')) continue;
-            insert(name, FileSystem::createLocalFileItem(name, dir));
-        }
-        emit finished(result = true);
-        return true;
 #else
         const QString dir = FileSystem::ensureTrailingSlash(url).path();
-
-        QT_DIR* qdir = QT_OPENDIR(dir.toLocal8Bit());
-        if (!qdir)  {
-            PaneroMessage::error(parentWidget, i18n("Cannot open the folder %1.", dir), i18n("Error"));
-            emit finished(result = false);
-            return false;
-        }
-
-        QT_DIRENT* dirEnt;
-
-        while ((dirEnt = QT_READDIR(qdir)) != nullptr) {
-            const QString name = QString::fromLocal8Bit(dirEnt->d_name);
-
-            if (name == "." || name == "..") continue;
-            if (ignoreHidden && name.startsWith('.')) continue;
-
-            FileItem *item = FileSystem::createLocalFileItem(name, dir);
-
-            insert(name, item);
-        }
-
-        QT_CLOSEDIR(qdir);
-        emit finished(result = true);
-        return true;
 #endif
-    } else {
-        KIO::ListJob *job = KIO::listDir(KrServices::escapeFileUrl(url), KIO::HideProgressInfo, true);
-        connect(job, &KIO::ListJob::entries, this, &SynchronizerDirList::slotEntries);
-        connect(job, &KIO::ListJob::result, this, &SynchronizerDirList::slotListResult);
-        busy = true;
-
-        if (!wait)
-            return true;
-
-        while (busy)
-            qApp->processEvents();
-        return result;
+        const bool leaveOutHidden = ignoreHidden;
+        PaneroWork::run(this, [dir, leaveOutHidden]() { return readFolder(dir, leaveOutHidden); }, [this, dir](const Listing &listing) {
+            if (!listing.opened) {
+                PaneroMessage::error(parentWidget, FileSystem::cannotOpen(dir, listing.code), i18n("Error"));
+                emit finished(false);
+                return;
+            }
+            for (const Listing::Entry &entry : listing.entries) {
+                FileItem *item = FileSystem::createFileItemFromStat(entry.file, dir);
+                item->setACL(entry.acl, entry.defaultAcl);
+                insert(entry.file.name, item);
+            }
+            emit finished(true);
+        });
+        return;
     }
+    KIO::ListJob *job = KIO::listDir(KrServices::escapeFileUrl(url), KIO::HideProgressInfo, true);
+    connect(job, &KIO::ListJob::entries, this, &SynchronizerDirList::slotEntries);
+    connect(job, &KIO::ListJob::result, this, &SynchronizerDirList::slotListResult);
 }
 
 void SynchronizerDirList::slotEntries(KIO::Job *job, const KIO::UDSEntryList& entries)
@@ -177,12 +174,11 @@ void SynchronizerDirList::slotEntries(KIO::Job *job, const KIO::UDSEntryList& en
 
 void SynchronizerDirList::slotListResult(KJob *job)
 {
-    busy = false;
     if (job && job->error()) {
         job->uiDelegate()->showErrorMessage();
-        emit finished(result = false);
+        emit finished(false);
         return;
     }
-    emit finished(result = true);
+    emit finished(true);
 }
 

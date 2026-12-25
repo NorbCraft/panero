@@ -24,7 +24,7 @@
 #include <KI18n/KLocalizedString>
 #include <KIO/PreviewJob>
 
-#include "../KViewer/krviewer.h"
+#include "../panerofileopener.h"
 
 class KrPreviewPopup::ProxyStyle : public QProxyStyle
 {
@@ -107,8 +107,6 @@ void KrPreviewPopup::showEvent(QShowEvent *event)
     if (!jobStarted) {
         QStringList allPlugins = KIO::PreviewJob::availablePlugins();
         KIO::PreviewJob *pjob = new KIO::PreviewJob(files, QSize(MAX_SIZE, MAX_SIZE), &allPlugins);
-            pjob->setOverlayIconSize(0);
-            pjob->setOverlayIconAlpha(1);
             pjob->setScaleType(KIO::PreviewJob::ScaledAndCached);
         connect(pjob, &KIO::PreviewJob::gotPreview, this, &KrPreviewPopup::addPreview);
         jobStarted = true;
@@ -143,6 +141,6 @@ void KrPreviewPopup::addPreview(const KFileItem& file, const QPixmap& preview)
 void KrPreviewPopup::view(QAction *clicked)
 {
     if (clicked && clicked->data().canConvert<QUrl>())
-        KrViewer::view(clicked->data().value<QUrl>());
+        PaneroFileOpener::view(clicked->data().value<QUrl>());
 }
 

@@ -7,28 +7,15 @@
 #include "paneroportaldrag.h"
 
 #include <QCoreApplication>
-#include <QDebug>
 #include <QMutex>
 #include <QTimer>
 #include <QWaitCondition>
 
 #ifndef Q_OS_WIN
-#include <QDBusConnection>
-#include <QDBusConnectionInterface>
-#include <QDBusMessage>
-#include <QDBusMetaType>
-#include <QDBusReply>
-#include <QDBusUnixFileDescriptor>
-#include <QFile>
+#include "../panerodocumentportal.h"
+
 #include <QThreadPool>
-#include <QVariantMap>
 #include <QtConcurrent/QtConcurrentRun>
-
-#include <cerrno>
-#include <cstring>
-
-#include <fcntl.h>
-#include <unistd.h>
 #endif
 
 struct PaneroPortalMimeData::State {
@@ -41,25 +28,7 @@ struct PaneroPortalMimeData::State {
 #ifndef Q_OS_WIN
 namespace
 {
-const QString Service = QStringLiteral("org.freedesktop.portal.Documents");
-const QString Path = QStringLiteral("/org/freedesktop/portal/documents");
-const QString Interface = QStringLiteral("org.freedesktop.portal.FileTransfer");
 constexpr int KeepTransferMs = 60000; // a receiver may still read the files after the drop
-
-/// The document portal runs or can be started (asked once).
-bool portalAvailable()
-{
-    static const bool available = []() {
-        QDBusConnection bus = QDBusConnection::sessionBus();
-        if (!bus.isConnected() || !bus.interface())
-            return false;
-        if (bus.interface()->isServiceRegistered(Service))
-            return true;
-        const QDBusReply<QStringList> names = bus.interface()->call(QStringLiteral("ListActivatableNames"));
-        return names.isValid() && names.value().contains(Service);
-    }();
-    return available;
-}
 
 /// Its own threads: the global pool may be busy with thumbnails, and a drop
 /// must not wait behind them.
@@ -71,44 +40,6 @@ QThreadPool *registrationPool()
         return p;
     }();
     return pool;
-}
-
-QString registerFiles(const QStringList &paths)
-{
-    QDBusConnection bus = QDBusConnection::sessionBus();
-    // read-only; kept for several reads (see the class comment)
-    QDBusMessage start = QDBusMessage::createMethodCall(Service, Path, Interface, QStringLiteral("StartTransfer"));
-    start << QVariantMap{{QStringLiteral("writable"), false}, {QStringLiteral("autostop"), false}};
-    const QDBusReply<QString> key = bus.call(start, QDBus::Block, 5000);
-    if (!key.isValid() || key.value().isEmpty()) {
-        qWarning() << "Panero drag: FileTransfer portal unavailable:" << key.error().message();
-        return QString();
-    }
-    // O_PATH: a handle to the file without opening its contents (no download
-    // from a cloud drive; the receiver reads it only if it uses the file)
-    qDBusRegisterMetaType<QList<QDBusUnixFileDescriptor>>();
-    QList<QDBusUnixFileDescriptor> fds;
-    for (const QString &path : paths) {
-        const int fd = ::open(QFile::encodeName(path).constData(), O_PATH | O_CLOEXEC);
-        if (fd < 0) {
-            qWarning() << "Panero drag: cannot open" << path << "for the portal:" << strerror(errno);
-            continue;
-        }
-        fds << QDBusUnixFileDescriptor(fd); // dup()s the descriptor
-        ::close(fd);
-    }
-    QDBusMessage add = QDBusMessage::createMethodCall(Service, Path, Interface, QStringLiteral("AddFiles"));
-    add << key.value() << QVariant::fromValue(fds) << QVariantMap();
-    // a cloud drive may take a while to answer the portal's lookups
-    const QDBusMessage added = fds.isEmpty() ? QDBusMessage() : bus.call(add, QDBus::Block, 120000);
-    if (fds.isEmpty() || added.type() == QDBusMessage::ErrorMessage) {
-        qWarning() << "Panero drag: the portal did not accept the files:" << added.errorMessage();
-        QDBusMessage stop = QDBusMessage::createMethodCall(Service, Path, Interface, QStringLiteral("StopTransfer"));
-        stop << key.value();
-        bus.call(stop, QDBus::NoBlock);
-        return QString();
-    }
-    return key.value();
 }
 } // namespace
 #endif
@@ -122,12 +53,12 @@ PaneroPortalMimeData::PaneroPortalMimeData(const QList<QUrl> &urls)
         if (url.isLocalFile())
             paths << url.toLocalFile();
     }
-    if (paths.isEmpty() || !portalAvailable())
+    if (paths.isEmpty() || paths.size() > PaneroDocumentPortal::MostFiles || !PaneroDocumentPortal::isAvailable())
         return;
     m_state = std::make_shared<State>();
     std::shared_ptr<State> state = m_state;
     QtConcurrent::run(registrationPool(), [state, paths]() {
-        const QString key = registerFiles(paths);
+        const QString key = PaneroDocumentPortal::startTransfer(paths);
         QMutexLocker lock(&state->mutex);
         state->key = key;
         state->done = true;
@@ -145,11 +76,8 @@ PaneroPortalMimeData::~PaneroPortalMimeData()
     std::shared_ptr<State> state = m_state;
     QTimer::singleShot(KeepTransferMs, QCoreApplication::instance(), [state]() {
         QMutexLocker lock(&state->mutex);
-        if (state->key.isEmpty())
-            return;
-        QDBusMessage stop = QDBusMessage::createMethodCall(Service, Path, Interface, QStringLiteral("StopTransfer"));
-        stop << state->key;
-        QDBusConnection::sessionBus().call(stop, QDBus::NoBlock);
+        if (!state->key.isEmpty())
+            PaneroDocumentPortal::stopTransfer(state->key);
     });
 #endif
 }

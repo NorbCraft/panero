@@ -77,6 +77,38 @@ private Q_SLOTS:
 #endif
     }
 
+    /// 1-17: the Trash is one item; its files cannot be moved to the Trash
+    void theTrashIsOneItem()
+    {
+        QTemporaryDir home;
+        const auto put = [&home](const QString &name, int bytes) {
+            QDir().mkpath(QFileInfo(home.filePath(name)).path());
+            QFile f(home.filePath(name));
+            return f.open(QIODevice::WriteOnly) && f.write(QByteArray(bytes, 'x')) == bytes;
+        };
+        QVERIFY(put(QStringLiteral("data/Trash/files/old.bin"), 700));
+        QVERIFY(put(QStringLiteral("data/Trash/files/folder/older.bin"), 50));
+        QVERIFY(put(QStringLiteral("data/Trash/info/old.bin.trashinfo"), 8));
+        QVERIFY(put(QStringLiteral("drive/.Trash-1000/files/x.bin"), 30));
+        QVERIFY(put(QStringLiteral("drive/Trash/mine.bin"), 9)); // only a name
+        const QByteArray before = qgetenv("XDG_DATA_HOME");
+        qputenv("XDG_DATA_HOME", QFile::encodeName(home.filePath(QStringLiteral("data"))));
+        const PaneroSpace::Result result = PaneroSpace::count(home.path(), PaneroSpace::Options(), nullptr, nullptr);
+        before.isNull() ? qunsetenv("XDG_DATA_HOME") : qputenv("XDG_DATA_HOME", before);
+        QVERIFY(result.root);
+        QCOMPARE(result.root->size(), FileSize(797));
+        QCOMPARE(result.files, qint64(5));
+        const Directory *trash = folder(folder(result.root, QStringLiteral("data")), QStringLiteral("Trash"));
+        QVERIFY(trash);
+        QCOMPARE(trash->size(), FileSize(758));
+        QVERIFY(trash->isEmpty());
+        QCOMPARE(result.skipped.value(trash), PaneroSpace::Skip::Trash);
+        const Directory *drive = folder(result.root, QStringLiteral("drive"));
+        QCOMPARE(result.skipped.value(folder(drive, QStringLiteral(".Trash-1000"))), PaneroSpace::Skip::Trash);
+        QVERIFY(!result.skipped.contains(folder(drive, QStringLiteral("Trash"))));
+        delete result.root;
+    }
+
     void countsSizes()
     {
         const PaneroSpace::Result result = PaneroSpace::count(m_dir.path(), cloudSkipped(), nullptr, {});

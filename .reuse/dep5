@@ -7,6 +7,13 @@ Files: doc/*
 Copyright: Krusader Krew <https://krusader.org>
 License: GFDL-1.1-or-later
 
+Files: doc/krusader/*
+Copyright: 2000-2003 Shie Erlich and Rafi Yanai
+ 2004-2022 Krusader Krew <https://krusader.org>
+License: GPL-2.0-or-later
+Comment: Krusader's own project documents, kept for its history. Covered by
+ Krusader's project license.
+
 Files: po/*/docs/*
 Copyright: 2000-2003 Shie Erlich and Rafi Yanai
  2004-2010 Frank Schoolmeesters
@@ -46,8 +53,7 @@ Files: app/*.rc app/*.color app/*.keymap app/*.keymap.info app/layout.xml
  app/ActionMan/actionproperty.ui app/io.github.norbcraft.panero.desktop
  plugins/iso/iso.json plugins/krarc/krarc.json plugins/iso/panero_kio_isorc
  tools/Messages.sh CMakeLists.txt */CMakeLists.txt
- AUTHORS CREDITS ChangeLog NEWS README TODO INSTALL Mainpage.dox .krazy
- krusader.kdev4 .gitignore
+ AUTHORS CREDITS .krazy .gitignore
 Copyright: 2000-2003 Shie Erlich and Rafi Yanai
  2004-2022 Krusader Krew <https://krusader.org>
  2026 Panero contributors
@@ -77,6 +83,7 @@ Comment: Windows icon file built from app/icons/panero/*.png
 
 Files: AGENTS.md CLAUDE.md CONTRIBUTING.md README.md SECURITY.md USER-GUIDE.md LICENSING.md dev/*.md
  dev/*.txt dev/scripts/* dev/release-notes/* dev/pages/* debian/* .github/*
+ dev/rclone/README.md dev/rclone/rclone.sha256
 Copyright: 2026 Panero contributors
 License: GPL-2.0-or-later
 
@@ -87,6 +94,12 @@ Comment: Requirements and visual references supplied by the project owner for
  development. references/icon-a-reference.png is an AI-generated concept image.
 
 Files: app/ImageViewer/io.github.norbcraft.panero.imageviewer.desktop
+ app/Tools/io.github.norbcraft.panero.pdf.desktop
+ app/Tools/io.github.norbcraft.panero.player.desktop
+ app/Tools/io.github.norbcraft.panero.text.desktop
+ app/Cloud/io.github.norbcraft.panero.Cloud.service.in
+ app/Portal/org.freedesktop.impl.portal.desktop.panero.service.in
+ app/Portal/panero.portal app/icons/panero-chevron-down.svg app/icons/panero-chevron-up.svg
  app/panero-whatsnew.md app/panero.notifyrc dev/screenshots/*
 Copyright: 2026 Panero contributors
 License: GPL-2.0-or-later

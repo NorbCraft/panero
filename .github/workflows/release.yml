@@ -14,7 +14,8 @@
 #   ctest via dh_auto_test, lintian), tests the package in fresh containers
 #   with dev/scripts/test-deb.sh, and assembles the source archive (git
 #   archive of the exact tagged commit), the licenses archive, the release
-#   notes and SHA256SUMS.
+#   notes and SHA256SUMS. A lintian error or a failed test stops it. The
+#   AppImage is built only when asked for (D-070: not in the next release).
 # - With the manual Windows option, the windows job runs .github/workflows/windows.yml (MSYS2
 #   build, ctest, portable ZIP and installer, launch check, GUI test and
 #   installer test on a fresh runner); the build job adds the ZIP
@@ -45,6 +46,10 @@ on:
         description: Build and include the Windows ZIP and installer
         default: false
         type: boolean
+      appimage:
+        description: Build and include the AppImage (not in the releases for now, D-070)
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -68,7 +73,7 @@ jobs:
       ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
 
   build:
-    name: Build and test the .deb and the AppImage
+    name: Build and test the .deb
     needs: windows
     if: ${{ !cancelled() && (needs.windows.result == 'success' || needs.windows.result == 'skipped') }}
     runs-on: ubuntu-24.04
@@ -181,11 +186,13 @@ jobs:
           dev/scripts/test-deb.sh "${args[@]}"
 
       - name: Build the AppImage from the .deb (linuxdeploy, ubuntu:24.04)
+        if: inputs.appimage
         env:
           DEBVERSION: ${{ steps.meta.outputs.debversion }}
         run: dev/scripts/build-appimage.sh "dist/panero_${DEBVERSION}_amd64.deb" --out dist
 
       - name: Test the AppImage in a clean ubuntu:24.04 container
+        if: inputs.appimage
         run: dev/scripts/test-appimage.sh dist/Panero-*-x86_64.AppImage --tests ""
 
       - name: Download the Windows ZIP (windows job)
@@ -210,10 +217,18 @@ jobs:
           DEBASSET: ${{ steps.meta.outputs.debasset }}
           COMMIT: ${{ steps.meta.outputs.commit }}
           WITH_WINDOWS: ${{ needs.windows.result == 'success' }}
+          WITH_APPIMAGE: ${{ inputs.appimage }}
         run: |
           set -euo pipefail
           mkdir -p release extra
           cp "dist/panero_${DEBVERSION}_amd64.deb" "release/$DEBASSET"
+          # The debug symbols: with them a crash report has names in place of numbers.
+          symbols=(dist/panero-dbgsym_*_amd64.ddeb)
+          if [ "${#symbols[@]}" -ne 1 ] || [ ! -f "${symbols[0]}" ]; then
+            echo "::error::expected one package of debug symbols, found: ${symbols[*]}"; exit 1
+          fi
+          symbols_asset="panero-dbgsym${DEBASSET#panero}"
+          cp "${symbols[0]}" "release/${symbols_asset%.deb}.ddeb"
           if [ "$WITH_WINDOWS" = true ]; then
             zips=(windows-zip/panero-*-windows-x64.zip)
             if [ "${#zips[@]}" -ne 1 ] || [ ! -f "${zips[0]}" ]; then
@@ -226,15 +241,18 @@ jobs:
             fi
             cp "${setups[0]}" "release/panero-$VERSION-windows-x64-setup.exe"
           fi
-          appimages=(dist/Panero-*-x86_64.AppImage)
-          if [ "${#appimages[@]}" -ne 1 ] || [ ! -f "${appimages[0]}" ]; then
-            echo "::error::expected one AppImage, found: ${appimages[*]}"; exit 1
+          if [ "$WITH_APPIMAGE" = true ]; then
+            appimages=(dist/Panero-*-x86_64.AppImage)
+            if [ "${#appimages[@]}" -ne 1 ] || [ ! -f "${appimages[0]}" ]; then
+              echo "::error::expected one AppImage, found: ${appimages[*]}"; exit 1
+            fi
+            appimage="Panero-$VERSION-x86_64.AppImage"
+            cp "${appimages[0]}" "release/$appimage"
+            cp "${appimages[0]}.zsync" "release/$appimage.zsync"
+            cp build/appimage-test/squashfs-root/usr/share/doc/panero/third-party/SOURCES.txt \
+              "release/panero-$VERSION-appimage-sources.txt"
           fi
-          appimage="Panero-$VERSION-x86_64.AppImage"
-          cp "${appimages[0]}" "release/$appimage"
-          cp "${appimages[0]}.zsync" "release/$appimage.zsync"
-          cp build/appimage-test/squashfs-root/usr/share/doc/panero/third-party/SOURCES.txt \
-            "release/panero-$VERSION-appimage-sources.txt"
+
           image=$(sed -n 's/^image: //p' dist/BUILD-INFO.txt)
 
           # SOURCE-INFO.txt: exact commit plus a dated record of Panero's
@@ -307,11 +325,14 @@ jobs:
             echo "  coexistence with the Ubuntu \`krusader\` package, upgrade (when a previous"
             echo "  release exists), remove and purge"
             echo "- Install: \`sudo apt install ./$DEBASSET\`"
-            echo "- AppImage (any distribution with glibc 2.39 or later): \`$appimage\`; make it"
-            echo "  executable and start it. The Ubuntu packages inside, with their versions and"
-            echo "  sources: \`panero-$VERSION-appimage-sources.txt\`."
             if [[ "$DEBVERSION" == *'~'* ]]; then
               echo "  (The GitHub asset name uses \`.\` where the Debian version uses \`~\`.)"
+            fi
+            echo "- Debug symbols, only for reading crash reports: \`${symbols_asset%.deb}.ddeb\`"
+            if [ "$WITH_APPIMAGE" = true ]; then
+              echo "- AppImage (any distribution with glibc 2.39 or later): \`$appimage\`; make it"
+              echo "  executable and start it. The Ubuntu packages inside, with their versions and"
+              echo "  sources: \`panero-$VERSION-appimage-sources.txt\`."
             fi
             if [ "$WITH_WINDOWS" = true ]; then
               echo "- Windows x64: \`panero-$VERSION-windows-x64.zip\` (portable) and"

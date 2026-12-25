@@ -41,8 +41,9 @@ toolbar_end() { # picture name
 # 1. no cloud drive: no button
 tw_start --left="$L" --right="$L"
 W=$(tw_main_window 20)
+tw_check "no cloud drive: Panero's window" test -n "$W"
 sleep 3
-tw_check "no cloud drive: no Cloud button" bash -c "! grep -q 'ui: cloud button visible=1' '$TW_LOG'"
+tw_check "… no Cloud button" bash -c "! grep -q 'ui: cloud button visible=1' '$TW_LOG'"
 stop_panero
 
 # 2. two drives
@@ -55,7 +56,7 @@ for THEME in light dark; do
   [ "$THEME" = dark ] && printf '\n[Panero Appearance]\nTheme=2\n' >> "$XDG_CONFIG_HOME/panerorc"
   tw_start --left="$L" --right="$L"
   W=$(tw_main_window 20)
-  [ -n "$W" ] || { echo "FAIL  no main window ($THEME)"; continue; }
+  tw_check "$THEME: Panero's window" test -n "$W" || continue
   sleep 3
   eval "$(xdotool getwindowgeometry --shell "$W")"
   xdotool mousemove $((X + 500)) $((Y + 400)); sleep 0.3
@@ -115,15 +116,13 @@ for THEME in light dark; do
   # the Activity button: the file operations only (no cloud results)
   AB=$(grep -o 'ui: cloud button drives=2 state=[a-z]* running=[0-9]* at [0-9]*,[0-9]*' "$TW_LOG" | tail -1 | sed -E 's/.* at ([0-9]+),([0-9]+)/\1 \2/')
   read -r CX CY <<<"$AB"
-  xdotool mousemove $((CX + 38)) "$CY" click 1; sleep 1
+  xdotool mousemove $((CX - 38)) "$CY" click 1; sleep 1
   tw_check "$THEME: the Activity flyout: no cloud results" \
     grep -Eq 'ui: activity design=flyout scope=files source=files running=0 files=0 cloud=0' "$TW_LOG"
   xdotool key Escape; sleep 0.3
   stop_panero
 done
 rm -f "$TW_SHOTS/full.png"
-# the test keyring outlives the session bus (this test's home only)
-source "$TW_ROOT/dev/scripts/lib/stop-home.sh"; stop_home_helpers "$TW_HOME"
 for P in offline uptodate; do
   convert "$TW_SHOTS/light-$P.png" "$TW_SHOTS/dark-$P.png" -append "$TW_SHOTS/both-$P.png" 2>/dev/null
 done

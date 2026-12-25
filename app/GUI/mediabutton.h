@@ -67,16 +67,11 @@ private:
 
     QList<Solid::Device> storageDevices;
 
-private slots:
-    void slotSetupDone(Solid::ErrorType error, const QVariant& errorData, const QString &udi);
-
 private:
     static QString remotePrefix;
 
     QMenu  *popupMenu;
     QMenu  *rightMenu;
-    QString udiToOpen;
-    bool    openInNewTab;
     QMap<QString, QString> udiNameMap;
     QTimer      mountCheckerTimer;
     QString currentMountPoint; // for performance optimization

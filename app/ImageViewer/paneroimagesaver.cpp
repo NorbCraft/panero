@@ -50,6 +50,23 @@ QString copyName(const QString &desired, int sequence)
 
 }
 
+static bool moreThanEightBits(QImage::Format format)
+{
+    switch (format) {
+    case QImage::Format_RGBX64:
+    case QImage::Format_RGBA64:
+    case QImage::Format_RGBA64_Premultiplied:
+    case QImage::Format_BGR30:
+    case QImage::Format_A2BGR30_Premultiplied:
+    case QImage::Format_RGB30:
+    case QImage::Format_A2RGB30_Premultiplied:
+    case QImage::Format_Grayscale16:
+        return true;
+    default:
+        return false;
+    }
+}
+
 PaneroImageSave::Source PaneroImageSave::inspect(const QString &path, bool allowSlowRead)
 {
     Source source;
@@ -66,9 +83,13 @@ PaneroImageSave::Source PaneroImageSave::inspect(const QString &path, bool allow
     const auto suffix = file.suffix().toLower().toLatin1();
     source.raw = isRaw(source.path);
     source.heic = suffix == "heic" || suffix == "heif";
-    if (source.raw)
+    if (source.raw) {
         source.hasSidecar = PaneroImageMetadata::readRecipe(path + QStringLiteral(".xmp"), source.sidecar);
+        source.sidecarText = PaneroImageMetadata::recipeText(path + QStringLiteral(".xmp"));
+    }
     const QByteArray format = QImageReader::imageFormat(source.path);
+    source.several = ((format == "tiff" || format == "tif") && QImageReader(source.path).imageCount() > 1)
+        || (format == "png" && PaneroImageRotate::animatedPng(source.path));
     if (format == "jpeg" || format == "png" || format == "tiff" || format == "tif")
         source.replaceFormat = format;
 #ifndef Q_OS_WIN
@@ -76,7 +97,7 @@ PaneroImageSave::Source PaneroImageSave::inspect(const QString &path, bool allow
     const QStorageInfo home(QDir::homePath());
     const auto dataRoot = QFileInfo(dataHome).exists() ? QStorageInfo(dataHome) : home;
     const QStorageInfo volume(source.path);
-    source.canReplace = !source.raw && !source.heic && !source.replaceFormat.isEmpty() &&
+    source.canReplace = !source.raw && !source.heic && !source.replaceFormat.isEmpty() && !source.several && file.isWritable() &&
         !slowPath(path) && !slowPath(source.path) && volume.isValid() && dataRoot.isValid() &&
         !volume.isReadOnly() && volume.device() == dataRoot.device() && QFileInfo(file.path()).isWritable();
     if (source.raw)
@@ -85,10 +106,14 @@ PaneroImageSave::Source PaneroImageSave::inspect(const QString &path, bool allow
         source.replaceReason = i18n("HEIC photos cannot be replaced without losing their metadata.");
     else if (source.replaceFormat.isEmpty())
         source.replaceReason = i18n("%1 photos can only be saved as a copy.", file.suffix().toUpper());
+    else if (source.several)
+        source.replaceReason = i18n("Only the first page or picture of this file could be kept.");
     else if (slowPath(path) || slowPath(source.path))
         source.replaceReason = i18n("Photos in network and cloud folders can only be saved as a copy.");
     else if (!volume.isValid() || volume.isReadOnly() || !QFileInfo(file.path()).isWritable())
         source.replaceReason = i18n("The photo's folder is read-only.");
+    else if (!file.isWritable())
+        source.replaceReason = i18n("The photo is read-only.");
     else if (!source.canReplace)
         source.replaceReason = i18n("The Trash is on another drive, so the original could not be kept there.");
 #else
@@ -129,6 +154,12 @@ PaneroImageSave::Result PaneroImageSave::save(const Source &source, const Option
     if (!verifySource())
         return result;
     if (options.sidecar) {
+        // an edit saved meanwhile (another window), or one this edit was never shown with, stays
+        if (!recipeSize.isValid() && PaneroImageMetadata::recipeText(result.path) != source.sidecarText) {
+            result.error = i18n("The saved edit of this photo was changed in another window or program, so it was not overwritten. "
+                                "Leave Edit and open the photo again to see it.");
+            return result;
+        }
         auto fitted = recipe;
         if (recipeSize.isValid()) {
             // the RAW's size, from a small decode
@@ -140,7 +171,8 @@ PaneroImageSave::Result PaneroImageSave::save(const Source &source, const Option
             fitted = PaneroImageOps::adapt(recipe, recipeSize, probe.originalSize);
         }
         result.error = PaneroImageMetadata::writeRecipe(result.path, fitted)
-            ? QString() : i18n("Could not save the RAW edit sidecar.");
+            ? QString() : i18n("The edit could not be saved in %1.", QFileInfo(result.path).fileName());
+        result.sidecarText = PaneroImageMetadata::recipeText(result.path);
         return result;
     }
 
@@ -160,6 +192,10 @@ PaneroImageSave::Result PaneroImageSave::save(const Source &source, const Option
     const auto profile = frame.image.colorSpace();
     if (profile.isValid())
         frame.image.convertToColorSpace(QColorSpace::SRgb);
+    // 16 bits only when the photo has them: else a PNG or TIFF gets many times larger (review 5-6)
+    const bool deep = moreThanEightBits(frame.image.format());
+    const bool grey = !deep && !profile.isValid() && (frame.image.format() == QImage::Format_Grayscale8 || frame.image.format() == QImage::Format_Indexed8)
+        && frame.image.isGrayscale();
     // Photos above 64 megapixels are rendered in bands (D-042).
     auto edited = PaneroImageOps::render(frame.image, exportRecipe);
     frame.image = QImage();
@@ -178,7 +214,14 @@ PaneroImageSave::Result PaneroImageSave::save(const Source &source, const Option
         return result;
     }
     QImageWriter writer(staged.data(), options.format);
-    writer.setQuality(options.quality);
+    if (options.format == "png" || options.format == "tiff" || options.format == "tif") {
+        // (for Qt's PNG writer "quality 100" means "do not compress")
+        if (!deep)
+            edited = edited.convertToFormat(edited.hasAlphaChannel() ? QImage::Format_ARGB32 : grey && edited.isGrayscale() ? QImage::Format_Grayscale8
+                                                                                                                            : QImage::Format_RGB32);
+    } else {
+        writer.setQuality(options.quality);
+    }
     if (options.format == "jpeg")
         edited = edited.convertToFormat(QImage::Format_RGB32);
     if (!writer.write(edited) || !staged->flush()) {
@@ -228,23 +271,24 @@ PaneroImageSave::Result PaneroImageSave::save(const Source &source, const Option
         result.staged = staged;
         return result;
     }
-
-    if (!syncFile(staged->fileName())) {
-        result.error = i18n("The photo could not be written to the disk.");
+    if (options.stageOnly) {
+        result.staged = staged;
         return result;
     }
+
     for (int sequence = 1; sequence <= 1000; ++sequence) {
         const QString candidate = copyName(result.path, sequence);
         if (QFileInfo(candidate).exists() || QFileInfo(candidate).isSymLink())
             continue;
-        if (staged->rename(candidate)) {
-            staged->setAutoRemove(false);
-            PaneroSafeWriter::syncFolder(folder);
+        const PaneroSafeWriter::Commit done = PaneroSafeWriter::create(*staged, candidate);
+        if (done.outcome == PaneroSafeWriter::Outcome::Done) {
             result.path = candidate;
             return result;
         }
-        if (!QFileInfo(candidate).exists() && !QFileInfo(candidate).isSymLink())
-            break;
+        if (done.outcome != PaneroSafeWriter::Outcome::Exists) {
+            result.error = i18n("Could not save the copy in %1.", folder) + QLatin1Char('\n') + done.detail;
+            return result;
+        }
     }
     result.error = i18n("Could not save the copy in %1.", folder);
     return result;
@@ -279,12 +323,15 @@ QString PaneroImageSave::commit(QTemporaryFile &staged, const Source &source, bo
     switch (done.outcome) {
     case PaneroSafeWriter::Outcome::Done:
         return QString();
+    case PaneroSafeWriter::Outcome::Exists:
     case PaneroSafeWriter::Outcome::NotWritten:
         return i18n("The new file could not be written to the disk.");
     case PaneroSafeWriter::Outcome::Changed:
         if (sourceChanged)
             *sourceChanged = true;
         return i18n("The photo was changed by another program.");
+    case PaneroSafeWriter::Outcome::ReadOnly:
+        return i18n("The photo is read-only.");
     case PaneroSafeWriter::Outcome::NotReplaced:
         break;
     }

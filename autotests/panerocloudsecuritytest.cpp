@@ -215,6 +215,8 @@ void PaneroCloudSecurityTest::initTestCase()
 void PaneroCloudSecurityTest::cleanupTestCase()
 {
     PaneroCloud::instance()->unmountAll();
+    // Panero leaves it read-only: the temporary folder could not be removed
+    QFile::setPermissions(PaneroCloudUtils::mountBaseDir(), QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
     m_scanner.stop();
     if (m_server.state() != QProcess::NotRunning) {
         m_server.terminate();
@@ -505,8 +507,9 @@ void PaneroCloudSecurityTest::oauthSetupFinishesOrStops()
     opener.close();
     opener.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
 
+    const QHash<QString, QString> none;
     const auto runSetup = [&](const QStringList &args, PaneroCloudSetup::SetupOutputWatcher &watcher, int timeoutMs,
-                              const QHash<QString, QString> &extra = {}) {
+                              const QHash<QString, QString> &extra) {
         QProcess p;
         PaneroRclone::prepare(p, args);
         QProcessEnvironment env = p.processEnvironment();
@@ -535,7 +538,7 @@ void PaneroCloudSecurityTest::oauthSetupFinishesOrStops()
     const int rc = runSetup({QStringLiteral("config"), QStringLiteral("create"), QStringLiteral("gfake"), QStringLiteral("drive"),
                              QStringLiteral("auth_url=") + base + QStringLiteral("/auth"), QStringLiteral("token_url=") + base + QStringLiteral("/token"),
                              QStringLiteral("scope=drive")},
-                            drive, 60000);
+                            drive, 60000, none);
     QCOMPARE(rc, 0);
     QVERIFY(!drive.stuck());
     QVERIFY(PaneroCloud::instance()->refreshNow());
@@ -574,7 +577,7 @@ void PaneroCloudSecurityTest::oauthSetupFinishesOrStops()
     QVERIFY(QDir(runtimeDir() + QStringLiteral("/panero-cloud/.control")).entryList({QStringLiteral("setup-*")}, QDir::System | QDir::Files).isEmpty());
     // 3. the sign-in uses them from the encrypted configuration
     PaneroCloudSetup::SetupOutputWatcher own;
-    QCOMPARE(runSetup({QStringLiteral("config"), QStringLiteral("update"), QStringLiteral("gown"), QStringLiteral("client_id=") + clientId}, own, 60000), 0);
+    QCOMPARE(runSetup({QStringLiteral("config"), QStringLiteral("update"), QStringLiteral("gown"), QStringLiteral("client_id=") + clientId}, own, 60000, none), 0);
     {
         QFile log(tokenLog);
         QVERIFY(log.open(QIODevice::ReadOnly));
@@ -593,7 +596,7 @@ void PaneroCloudSecurityTest::oauthSetupFinishesOrStops()
                                                         nullptr));
     QVERIFY(dumpValue(QStringLiteral("gown"), QStringLiteral("token")).contains(fakeToken)); // kept until the new sign-in
     PaneroCloudSetup::SetupOutputWatcher update;
-    QCOMPARE(runSetup({QStringLiteral("config"), QStringLiteral("update"), QStringLiteral("gown"), QStringLiteral("client_id=") + otherId}, update, 60000), 0);
+    QCOMPARE(runSetup({QStringLiteral("config"), QStringLiteral("update"), QStringLiteral("gown"), QStringLiteral("client_id=") + otherId}, update, 60000, none), 0);
     QVERIFY(QFileInfo::exists(tokenLog)); // signed in again
     QCOMPARE(dumpValue(QStringLiteral("gown"), QStringLiteral("client_id")), otherId.toLatin1());
     QCOMPARE(dumpValue(QStringLiteral("gown"), QStringLiteral("client_secret")), clientSecret);
@@ -605,7 +608,7 @@ void PaneroCloudSecurityTest::oauthSetupFinishesOrStops()
               QStringLiteral("auth_url=") + base + QStringLiteral("/auth"), QStringLiteral("token_url=") + base + QStringLiteral("/token"),
               QStringLiteral("access_scopes=") + PaneroCloudUtils::oneDriveScopes(false, false), QStringLiteral("--contimeout"), QStringLiteral("3s"),
               QStringLiteral("--timeout"), QStringLiteral("5s"), QStringLiteral("--low-level-retries"), QStringLiteral("1")},
-             onedrive, 90000);
+             onedrive, 90000, none);
     QVERIFY2(onedrive.stuck(), "rclone's endless retry was not detected");
     QVERIFY(onedrive.error().startsWith(QLatin1String("Failed to query available drives")));
     QVERIFY(!onedrive.error().contains(QString::fromLatin1(fakeToken)));
@@ -838,7 +841,9 @@ void PaneroCloudSecurityTest::mountAndOfflineFiles()
     QCOMPARE(edit.readAll(), QByteArray("local edit that must survive\n"));
     edit.close();
     QString blockingError;
-    QVERIFY(!offline->syncAllBlocking(QStringLiteral("lc"), &blockingError)); // sign-out/unpin see the problem
+    QCOMPARE(int(offline->uploadChanges(nullptr, QStringLiteral("test"), QStringLiteral("lc"), {QStringLiteral("docs")}, &blockingError)),
+             int(PaneroOffline::Upload::Failed)); // sign-out/unpin see the problem
+    QVERIFY(!blockingError.isEmpty());
     // a repair keeps the newer local edit and uploads it
     offline->repair(QStringLiteral("lc"), QStringLiteral("docs"));
     QTRY_VERIFY_WITH_TIMEOUT(!offline->isBusy(QStringLiteral("lc")), 60000);
@@ -879,7 +884,7 @@ void PaneroCloudSecurityTest::mountAndOfflineFiles()
 
     // review finding 3: a folder left from an earlier sign-in is never used
     // for a new remote of the same name
-    offline->forgetRemote(QStringLiteral("lc"), false);
+    offline->forgetRemote(nullptr, QStringLiteral("lc"), false);
     QDir().mkpath(PaneroOffline::mirrorRoot(QStringLiteral("lc")) + QStringLiteral("/photos"));
     QFile old(PaneroOffline::mirrorRoot(QStringLiteral("lc")) + QStringLiteral("/photos/old-account.txt"));
     QVERIFY(old.open(QIODevice::WriteOnly));
@@ -941,8 +946,8 @@ void PaneroCloudSecurityTest::importFromPlainConfig()
     QString error;
     const auto remotes = PaneroCloudSetup::listUserRemotes(&error);
     QCOMPARE(remotes.size(), 3);
-    QStringList imported;
-    QVERIFY2(PaneroCloudSetup::importRemotes({QStringLiteral("imp"), QStringLiteral("lc"), QStringLiteral("evilpc")}, true, &imported, &error),
+    QStringList imported, skipped;
+    QVERIFY2(PaneroCloudSetup::importRemotes({QStringLiteral("imp"), QStringLiteral("lc"), QStringLiteral("evilpc")}, true, &imported, &skipped, &error),
              qPrintable(error));
     QVERIFY(!PaneroCloud::instance()->remoteNames().contains(QStringLiteral("evilpc"))); // review finding 7
     QCOMPARE(imported, QStringList{QStringLiteral("imp")}); // "lc" is not in the user's file
@@ -957,6 +962,8 @@ void PaneroCloudSecurityTest::importFromPlainConfig()
     const QByteArray left = again.readAll();
     QVERIFY(!left.contains("[imp]"));
     QVERIFY(left.contains("[keep]"));
+    QCOMPARE(skipped, QStringList{QStringLiteral("evilpc")});
+    QVERIFY(left.contains("[evilpc]")); // not taken over, so not deleted (review 2-13)
     QCOMPARE(filesContaining(IMPORT_TOKEN), QStringList());
     QVERIFY(QDir(runtimeDir()).entryList({QStringLiteral("panero-cloud-import-*")}, QDir::AllEntries).isEmpty());
 }

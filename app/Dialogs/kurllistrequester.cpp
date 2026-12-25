@@ -9,7 +9,6 @@
 #include "paneromessage.h"
 #include "../FileSystem/filesystem.h"
 #include "../icon.h"
-#include "../compat.h"
 
 // QtGui
 #include <QPixmap>
@@ -61,7 +60,7 @@ KURLListRequester::KURLListRequester(Mode requestMode, QWidget *parent)
 
     connect(urlAddBtn, &QToolButton::clicked, this, &KURLListRequester::slotAdd);
     connect(urlBrowseBtn, &QToolButton::clicked, this, &KURLListRequester::slotBrowse);
-    connect(urlLineEdit, &KLineEdit::KLINEEDIT_RETURNKEYPRESSED, this, &KURLListRequester::slotAdd);
+    connect(urlLineEdit, &KLineEdit::returnKeyPressed, this, &KURLListRequester::slotAdd);
     connect(urlListBox, &KrListWidget::itemRightClicked, this, &KURLListRequester::slotRightClicked);
     connect(urlLineEdit, &KLineEdit::textChanged, this, &KURLListRequester::changed);
 }

@@ -91,9 +91,17 @@ QString skipWord(PaneroSpace::Skip skip)
         return QStringLiteral("drive");
     case PaneroSpace::Skip::System:
         return QStringLiteral("system");
+    case PaneroSpace::Skip::Trash:
+        return QStringLiteral("trash");
     default:
         return QString();
     }
+}
+
+QString trashHint()
+{
+    return PANERO_TEXT(i18n("What you moved to the Trash. Empty the Trash in the sidebar to free this space."),
+                       i18n("What you moved to the Recycle Bin. Empty it in the sidebar to free this space."));
 }
 
 QList<File *> largestFirst(const Directory *dir)
@@ -622,7 +630,7 @@ void PaneroSpaceView::finished(const PaneroSpace::Result &result)
     }
     int skipped = 0;
     for (auto it = m_skipped.constBegin(); it != m_skipped.constEnd(); ++it)
-        skipped += it.value() != PaneroSpace::Skip::System ? 1 : 0;
+        skipped += it.value() != PaneroSpace::Skip::System && it.value() != PaneroSpace::Skip::Trash ? 1 : 0;
     trace(QStringLiteral("done files=%1 folders=%2 bytes=%3 skipped=%4 unreadable=%5 stopped=%6")
               .arg(result.files)
               .arg(result.folders)
@@ -645,7 +653,7 @@ void PaneroSpaceView::updateSummary()
     parts << i18nc("12.4 GB in 3,210 files", "%1 in %2", formatSize(m_root->size()), i18np("1 file", "%1 files", m_files));
     int notCounted = 0;
     for (auto it = m_skipped.constBegin(); it != m_skipped.constEnd(); ++it)
-        notCounted += it.value() != PaneroSpace::Skip::System ? 1 : 0;
+        notCounted += it.value() != PaneroSpace::Skip::System && it.value() != PaneroSpace::Skip::Trash ? 1 : 0;
     if (notCounted > 0)
         parts << i18np("1 folder not counted", "%1 folders not counted", notCounted);
     if (!m_unreadable.isEmpty())
@@ -664,6 +672,10 @@ void PaneroSpaceView::enter(Directory *dir, const File *select)
 {
     if (!dir || !m_root)
         return;
+    if (skipOf(dir) == PaneroSpace::Skip::Trash) { // (from the map)
+        showHint(trashHint());
+        return;
+    }
     m_current = dir;
     trace(QStringLiteral("enter %1").arg(relative(dir)));
     fill(select);
@@ -712,7 +724,7 @@ void PaneroSpaceView::fill(const File *select)
         item->setData(0, FileRole, QVariant::fromValue(quintptr(file)));
         item->setTextAlignment(1, Qt::AlignRight | Qt::AlignVCenter);
         const PaneroSpace::Skip skip = skipOf(file);
-        if (skip != PaneroSpace::Skip::None) {
+        if (skip != PaneroSpace::Skip::None && skip != PaneroSpace::Skip::Trash) {
             QString note;
             QString tip;
             QIcon icon;
@@ -741,7 +753,12 @@ void PaneroSpaceView::fill(const File *select)
                 item->setToolTip(c, tip);
             item->setForeground(0, palette().brush(QPalette::PlaceholderText));
         } else {
-            if (file->isDir()) {
+            if (skip == PaneroSpace::Skip::Trash) {
+                item->setText(0, PANERO_TEXT(i18n("Trash"), i18n("Recycle Bin")));
+                item->setIcon(0, Icon(QStringLiteral("user-trash")));
+                for (int c = 0; c < 3; ++c)
+                    item->setToolTip(c, trashHint());
+            } else if (file->isDir()) {
                 item->setIcon(0, Icon(QStringLiteral("folder")));
             } else {
                 const QMimeType mime = mimes.mimeTypeForFile(file->name(), QMimeDatabase::MatchExtension);
@@ -841,6 +858,10 @@ void PaneroSpaceView::activate(QTreeWidgetItem *item)
         showHint(i18n("The system's own folders are not counted."));
         return;
     }
+    if (skip == PaneroSpace::Skip::Trash) {
+        showHint(trashHint());
+        return;
+    }
     if (skip != PaneroSpace::Skip::None) {
         countLater(static_cast<Directory *>(file));
         return;
@@ -870,15 +891,38 @@ void PaneroSpaceView::showContextMenu(QTreeWidgetItem *item, const QPoint &globa
     QMenu menu(this);
     const PaneroSpace::Skip skip = skipOf(file);
     QStringList entries;
+    // (paths, not the entries of the tree: a count that ends or a file that reaches the Trash
+    // while the menu is open takes them away)
+    const QString path = file->fullPath();
+    const auto still = [this, path]() -> Directory * {
+        File *now = find(path);
+        if (!now || !now->isDir()) {
+            showHint(i18n("“%1” is no longer here.", QFileInfo(path).fileName()));
+            return nullptr;
+        }
+        return static_cast<Directory *>(now);
+    };
+    const QStringList selected = selectedPaths();
     if (skip == PaneroSpace::Skip::Cloud || skip == PaneroSpace::Skip::OtherDrive) {
-        menu.addAction(Icon(QStringLiteral("view-refresh")), i18n("Count It"), this, [this, file]() { countLater(static_cast<Directory *>(file)); });
+        menu.addAction(Icon(QStringLiteral("view-refresh")), i18n("Count It"), this, [this, still]() {
+            if (Directory *dir = still())
+                countLater(dir);
+        });
     } else if (skip == PaneroSpace::Skip::None && file->isDir()) {
-        menu.addAction(Icon(QStringLiteral("go-next")), i18n("Open"), this, [this, file]() { enter(static_cast<Directory *>(file)); });
+        menu.addAction(Icon(QStringLiteral("go-next")), i18n("Open"), this, [this, still]() {
+            if (Directory *dir = still())
+                enter(dir);
+        });
     }
     menu.addAction(m_show->icon(), m_show->text(), m_show, &QPushButton::click)->setEnabled(m_list->selectedItems().size() <= 1);
     if (skip == PaneroSpace::Skip::None) {
         menu.addSeparator();
-        menu.addAction(m_trash->icon(), m_trash->text(), this, &PaneroSpaceView::trashRequested)->setEnabled(m_trash->isEnabled());
+        menu.addAction(m_trash->icon(), m_trash->text(), this, [this, selected]() {
+            if (selectedPaths() == selected)
+                emit trashRequested();
+            else
+                showHint(i18n("The list has changed; nothing was done."));
+        })->setEnabled(m_trash->isEnabled());
     }
     for (QAction *action : menu.actions())
         if (!action->isSeparator())
@@ -942,7 +986,9 @@ void PaneroSpaceView::traceRows() const
         }
         const PaneroSpace::Skip skip = skipOf(file);
         rows << QStringLiteral("%1%2=%3").arg(file->name(), file->isDir() ? QStringLiteral("/") : QString(),
-                                              skip != PaneroSpace::Skip::None ? skipWord(skip) : QString::number(file->size()));
+                                              skip == PaneroSpace::Skip::None      ? QString::number(file->size())
+                                                  : skip == PaneroSpace::Skip::Trash ? skipWord(skip) + QString::number(file->size())
+                                                                                     : skipWord(skip));
     }
     trace(QStringLiteral("rows folder=%1 size=%2 count=%3: %4")
               .arg(relative(m_current))
@@ -1155,11 +1201,17 @@ bool PaneroSpaceView::eventFilter(QObject *watched, QEvent *event)
     // the row's menu (the panel's Shift+F10 would open the files' menu)
     const bool menuKey = onList && plain && (key == Qt::Key_Menu || (key == Qt::Key_F10 && (ke->modifiers() & Qt::ShiftModifier)));
     ours = ours || menuKey;
-    if (!ours)
+    // the panel's file keys would work on the panel beside the list
+    const QAction *fileAction = ours ? nullptr : PaneroToolList::fileAction(ke);
+    if (!ours && !fileAction)
         return QWidget::eventFilter(watched, event);
     if (type == QEvent::ShortcutOverride) {
         // these keys are the panel's shortcuts elsewhere (Tab switches panels, Delete deletes): the view takes them
         ke->accept();
+        return true;
+    }
+    if (fileAction) {
+        perform(fileAction);
         return true;
     }
     if (menuKey) {
@@ -1192,12 +1244,24 @@ bool PaneroSpaceView::eventFilter(QObject *watched, QEvent *event)
         activate(m_list->currentItem());
         return true;
     case Qt::Key_Delete:
-        if (m_trash->isEnabled())
-            emit trashRequested();
+        trashFromKey();
         return true;
     default:
         return QWidget::eventFilter(watched, event);
     }
+}
+
+void PaneroSpaceView::trashFromKey()
+{
+    trace(QStringLiteral("trash key enabled=%1").arg(m_trash->isEnabled() ? 1 : 0));
+    if (m_trash->isEnabled())
+        emit trashRequested();
+}
+
+void PaneroSpaceView::fileKeyRefused()
+{
+    trace(QStringLiteral("file key refused"));
+    showHint(i18n("This key works in the panels. Tab goes to the files."));
 }
 
 void PaneroSpaceView::keyPressEvent(QKeyEvent *event)

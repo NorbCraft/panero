@@ -13,7 +13,6 @@
 #include "PanelView/krviewfactory.h"
 #include "../krmainwindow.h"
 #include "../Dialogs/krdialogs.h"
-#include "../KViewer/krviewer.h"
 #include "../icon.h"
 
 // QtWidgets
@@ -26,8 +25,8 @@
 
 
 /**
- * Panero (D-024): on layouts where "=" is unshifted (US), the key press Ctrl+Shift+=
- * is also Ctrl++ (Select Group). Qt then calls the shortcut ambiguous and sends it,
+ * On layouts where "=" is unshifted (US), the key press Ctrl++ (Mark by Pattern) is also
+ * Ctrl+Shift+= (Show This Folder in the Other Panel). Qt then calls the shortcut ambiguous and sends it,
  * flagged as such, to one of the two actions, which triggers nothing (KDE shows a
  * note). This application-wide filter lets @p winner trigger instead.
  */
@@ -58,6 +57,12 @@ private:
     QAction *m_winner;
     QKeySequence m_own, m_partner;
 };
+
+void ListPanelActions::markByPatternWins(QAction *markByPattern)
+{
+    qApp->installEventFilter(new PaneroShortcutWinner(markByPattern, QKeySequence(Qt::CTRL + Qt::Key_Plus),
+                                                      QKeySequence(Qt::CTRL + Qt::SHIFT + Qt::Key_Equal)));
+}
 
 ListPanelActions::ListPanelActions(QObject *parent, KrMainWindow *mainWindow) :
         ActionsBase(parent, mainWindow)
@@ -98,8 +103,8 @@ ListPanelActions::ListPanelActions(QObject *parent, KrMainWindow *mainWindow) :
 
     // Fn keys
     actRenameF2 = action(i18n("Rename"), "edit-rename", Qt::Key_F2, _func, SLOT(rename()) , "F2_Rename");
-    actViewFileF3 = action(i18n("View File"), nullptr, Qt::Key_F3, _func, SLOT(view()), "F3_View");
-    actEditFileF4 = action(i18n("Edit File"), nullptr, Qt::Key_F4, _func, SLOT(editFile()), "F4_Edit");
+    actViewFileF3 = action(i18n("View File"), "document-preview", Qt::Key_F3, _func, SLOT(view()), "F3_View");
+    actEditFileF4 = action(i18n("Edit File"), "document-edit", Qt::Key_F4, _func, SLOT(editFile()), "F4_Edit");
     actNewFileShiftF4 = action(i18n("&New Text File…"), "document-new", Qt::SHIFT + Qt::Key_F4, _func, SLOT(askEditFile()), "edit_new_file");
     actCopyF5 = action(i18n("Copy to Other Panel"), "edit-copy", Qt::Key_F5, _func, SLOT(copyFiles()) , "F5_Copy");
     actMoveF6 = action(i18n("Move to Other Panel"), "edit-move", Qt::Key_F6, _func, SLOT(moveFiles()) , "F6_Move");
@@ -108,7 +113,7 @@ ListPanelActions::ListPanelActions(QObject *parent, KrMainWindow *mainWindow) :
     actNewFolderF7 = action(i18n("New Folder…"), "folder-new", Qt::Key_F7, _func, SLOT(mkdir()) , "F7_Mkdir");
     actDeleteF8 = action(i18n("Move to Trash"), "user-trash", Qt::Key_F8, _func, SLOT(defaultDeleteFiles()) , "F8_Delete");
     actTerminalF9 = action(i18n("Open Terminal Here"), "utilities-terminal", Qt::Key_F9, _func, SLOT(terminal()) , "F9_Terminal");
-    action(i18n("F3 View Dialog"), nullptr, Qt::SHIFT + Qt::Key_F3, _func, SLOT(viewDlg()), "F3_ViewDlg");
+    action(i18n("View Another File…"), nullptr, Qt::SHIFT + Qt::Key_F3, _func, SLOT(viewDlg()), "F3_ViewDlg");
 
     // file operations
     // Panero: Shift+F10 is the conventional context-menu key and also opens it
@@ -140,15 +145,12 @@ ListPanelActions::ListPanelActions(QObject *parent, KrMainWindow *mainWindow) :
         {QKeySequence(Qt::CTRL + Qt::Key_Delete), QKeySequence(Qt::SHIFT + Qt::Key_Delete), QKeySequence(Qt::SHIFT + Qt::Key_F8)});
 
     // navigation
-    actRoot = action(i18n("File System Root (/)"), "folder-red", Qt::CTRL + Qt::Key_Backspace, _func, SLOT(root()), "root");
+    actRoot = action(i18n("File System Root (/)"), "drive-harddisk-root", Qt::CTRL + Qt::Key_Backspace, _func, SLOT(root()), "root");
     actCdToOther = action(i18n("Go to Other Panel's Folder"), nullptr, Qt::CTRL + Qt::Key_Equal, _func, SLOT(cdToOtherPanel()), "cd to other panel");
-    // Panero (D-024): the counterpart of Ctrl+= (as "Sync Panels", Alt+Shift+O)
+    // Panero (D-024): the counterpart of Ctrl+=; "Sync Panels" (Alt+Shift+O) does the same
+    // and is the key for it where Ctrl+Shift+= is Ctrl++, see markByPatternWins()
     actSendToOther = action(i18n("Show This Folder in the Other Panel"), nullptr, Qt::CTRL + Qt::SHIFT + Qt::Key_Equal, _func,
                             SLOT(syncOtherPanel()), "panero send folder to other panel");
-    // on layouts where "=" is unshifted (US), Ctrl+Shift+= is also Ctrl++ (Select Group):
-    // there this action wins instead of neither (Qt's "ambiguous shortcut")
-    qApp->installEventFilter(new PaneroShortcutWinner(actSendToOther, QKeySequence(Qt::CTRL + Qt::SHIFT + Qt::Key_Equal),
-                                                      QKeySequence(Qt::CTRL + Qt::Key_Plus)));
     action(i18n("&Reload"), "view-refresh", Qt::CTRL + Qt::Key_R, _func, SLOT(reloadByUser()), "std_redisplay");
     actCancelRefresh = action(i18n("Cancel Refresh of View"), "dialog-cancel", 0, _gui, SLOT(cancelProgress()), "cancel refresh");
     actFTPNewConnect = action(i18n("&Connect to Server…"), "network-connect", Qt::CTRL + Qt::Key_N, _func, SLOT(newFTPconnection()), "ftp new connection");
@@ -156,7 +158,7 @@ ListPanelActions::ListPanelActions(QObject *parent, KrMainWindow *mainWindow) :
     action(i18n("Sync Panels"), nullptr, Qt::ALT + Qt::SHIFT + Qt::Key_O, _func, SLOT(syncOtherPanel()), "sync panels");
     actJumpBack = action(i18n("Jump Back"), "go-jump", Qt::CTRL + Qt::Key_J, _gui, SLOT(jumpBack()), "jump_back");
     actSetJumpBack = action(i18n("Set Jump Back Point"), "go-jump-definition", Qt::CTRL + Qt::SHIFT + Qt::Key_J, _gui, SLOT(setJumpBack()), "set_jump_back");
-    actSyncBrowse = action(i18n("S&ynchron Folder Changes"), "kr_syncbrowse_off", Qt::ALT + Qt::SHIFT + Qt::Key_Y, _gui, SLOT(toggleSyncBrowse()), "sync browse");
+    actSyncBrowse = action(i18n("Change Folders in Both &Panels"), "kr_syncbrowse_off", Qt::ALT + Qt::SHIFT + Qt::Key_Y, _gui, SLOT(toggleSyncBrowse()), "sync browse");
     actLocationBar = action(i18n("Go to Location Bar"), nullptr, Qt::CTRL + Qt::Key_L, _gui, SLOT(editLocation()), "location_bar");
     // Panero: no "Toggle Sidebar" (Alt+Down): the per-panel sidebar is removed
     // Panero: the bookmark keys open the Pinned list (D-022)

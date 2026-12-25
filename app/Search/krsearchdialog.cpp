@@ -8,6 +8,7 @@
 
 #include "krsearchdialog.h"
 #include "../Dialogs/paneromessage.h"
+#include "../ToolKit/paneromaximized.h"
 
 // QtCore
 #include <QRegExp>
@@ -41,7 +42,7 @@
 #include "../FileSystem/virtualfilesystem.h"
 #include "../Filter/filtertabs.h"
 #include "../Filter/generalfilter.h"
-#include "../KViewer/krviewer.h"
+#include "../panerofileopener.h"
 #include "../Panel/PanelView/krview.h"
 #include "../Panel/PanelView/krviewfactory.h"
 #include "../Panel/PanelView/krviewitem.h"
@@ -55,6 +56,7 @@
 #include "../krservices.h"
 #include "../krslots.h"
 #include "../krusaderview.h"
+#include "../Dialogs/panerofit.h"
 #include "../panelmanager.h"
 
 #define RESULTVIEW_TYPE 0
@@ -188,12 +190,12 @@ KrSearchDialog::KrSearchDialog(const QString& profile, QWidget* parent)
     resultLayout->setContentsMargins(6, 6, 6, 6);
 
     // actions
-    viewAction = new QAction(Icon("document-edit-preview"), i18n("View File"), this);
+    viewAction = new QAction(Icon("document-preview"), i18n("View File"), this);
     viewAction->setShortcut(Qt::Key_F3);
     connect(viewAction, &QAction::triggered, this, &KrSearchDialog::viewCurrent);
     addAction(viewAction);
 
-    editAction = new QAction(Icon("document-edit-sign"), i18n("Edit File"), this);
+    editAction = new QAction(Icon("document-edit"), i18n("Edit File"), this);
     editAction->setShortcut(Qt::Key_F4);
     connect(editAction, &QAction::triggered, this, &KrSearchDialog::editCurrent);
     addAction(editAction);
@@ -296,10 +298,12 @@ KrSearchDialog::KrSearchDialog(const QString& profile, QWidget* parent)
     sizeY = group.readEntry("Window Height",  -1);
 
     if (sizeX != -1 && sizeY != -1)
-        resize(sizeX, sizeY);
+        resize(PaneroFit::onScreen(this, QSize(sizeX, sizeY)));
+    else
+        resize(PaneroFit::onScreen(this, PaneroFit::wanted(this)));
 
     if (group.readEntry("Window Maximized",  false))
-        showMaximized();
+        PaneroMaximized::show(this);
     else
         show();
 
@@ -352,7 +356,7 @@ void KrSearchDialog::closeDialog(bool isAccept)
 
     group.writeEntry("Window Width", sizeX);
     group.writeEntry("Window Height", sizeY);
-    group.writeEntry("Window Maximized", isMaximized());
+    group.writeEntry("Window Maximized", PaneroMaximized::is(this));
 
     resultView->saveSettings(KConfigGroup(&group, "ResultView"));
 
@@ -466,6 +470,10 @@ void KrSearchDialog::startSearch()
     if (result->numFileItems())
         mainFeedToListBoxBtn->setEnabled(true);
     searchingLabel->setText(i18n("Finished searching."));
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE")) { // for the window tests
+        fprintf(stderr, "ui: advanced search found=%d\n", int(result->numFileItems()));
+        fflush(stderr);
+    }
 
     // go to the first result. Note: `getFirst()` doesn't cause problems 
     // if the results list is empty
@@ -553,7 +561,7 @@ void KrSearchDialog::editCurrent()
     tryPlaceSearchQueryToClipboard();
     KrViewItem *current = resultView->getCurrentKrViewItem();
     if (current)
-        KrViewer::edit(current->getFileItem()->getUrl(), this);
+        PaneroFileOpener::edit(current->getFileItem()->getUrl());
 }
 
 void KrSearchDialog::viewCurrent()
@@ -561,7 +569,7 @@ void KrSearchDialog::viewCurrent()
     tryPlaceSearchQueryToClipboard();
     KrViewItem *current = resultView->getCurrentKrViewItem();
     if (current)
-        KrViewer::view(current->getFileItem()->getUrl(), this);
+        PaneroFileOpener::view(current->getFileItem()->getUrl());
 }
 
 void KrSearchDialog::compareByContent()

@@ -59,9 +59,12 @@ PaneroRecent::PaneroRecent()
         if (item.url.isValid() && item.when.isValid())
             m_own << item;
     }
-    const QStringList hidden = g.readEntry("Hidden", QStringList());
-    m_hidden = QSet<QString>(hidden.begin(), hidden.end());
+    for (const QString &hidden : g.readEntry("Hidden", QStringList()))
+        m_hidden << (hidden.contains(QLatin1Char(':')) ? PaneroRecentList::mark(hidden) : hidden); // up to 0.12.0~dev.2: the address
     m_clearedAt = QDateTime::fromString(g.readEntry("Cleared At", QString()), Qt::ISODateWithMs).toUTC();
+
+    if (!shown() && !m_own.isEmpty())
+        forget(); // hidden before it stopped recording then
 
     m_soon.setSingleShot(true);
     m_soon.setInterval(250);
@@ -110,6 +113,8 @@ void PaneroRecent::note(const QUrl &url, bool folder)
 {
     if (!url.isValid() || !url.isLocalFile())
         return; // archives, the Trash, search results and servers are not places to come back to
+    if (!shown())
+        return; // hidden: nothing is written down
     const QString key = keyOf(url);
     for (int i = 0; i < m_own.size(); ++i) {
         if (keyOf(m_own.at(i).url) == key) {
@@ -124,7 +129,7 @@ void PaneroRecent::note(const QUrl &url, bool folder)
     m_own.prepend(item);
     while (m_own.size() > OwnCount)
         m_own.removeLast();
-    m_hidden.remove(key); // shown again once used again
+    m_hidden.remove(PaneroRecentList::mark(key)); // shown again once used again
     save();
     refresh();
 }
@@ -158,7 +163,7 @@ void PaneroRecent::refresh()
 void PaneroRecent::remove(const QUrl &url)
 {
     const QString key = keyOf(url);
-    m_hidden << key;
+    m_hidden << PaneroRecentList::mark(key);
     for (int i = m_own.size() - 1; i >= 0; --i) {
         if (keyOf(m_own.at(i).url) == key)
             m_own.removeAt(i);
@@ -174,6 +179,12 @@ void PaneroRecent::clear()
     m_clearedAt = QDateTime::currentDateTimeUtc();
     save();
     start();
+}
+
+void PaneroRecent::forget()
+{
+    m_own.clear();
+    save();
 }
 
 void PaneroRecent::save() const
@@ -243,4 +254,6 @@ bool PaneroRecent::shown()
 void PaneroRecent::setShown(bool on)
 {
     PaneroSettings::setShowRecent(on);
+    if (!on)
+        self()->forget();
 }

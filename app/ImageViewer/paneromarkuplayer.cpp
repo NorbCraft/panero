@@ -227,7 +227,8 @@ void PaneroMarkupLayer::paintEvent(QPaintEvent *)
     // the text being typed shows in its field
     if (m_text && m_text->isVisible() && m_textIndex >= 0 && m_textIndex < items.size())
         items.remove(m_textIndex);
-    PaneroMarkupOps::paint(painter, frame, items, m_canvas->image(), photo);
+    const double photoPixel = m_canvas->image().width() / qMax(1.0, double(m_canvas->logicalSize().width()));
+    PaneroMarkupOps::paint(painter, frame, items, m_canvas->image(), photo, photoPixel);
     if (m_selected < 0 || m_selected >= m_items.size() || (m_text && m_text->isVisible()))
         return;
     // the selection: a dashed box in the accent colour on a white one

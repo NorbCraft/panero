@@ -8,6 +8,7 @@
 
 #include "krusader.h"
 #include "Dialogs/paneromessage.h"
+#include "panerosessionend.h"
 #include "panerowording.h"
 #include "paneronavigation.h"
 #include "paneroviewmodeaction.h"
@@ -33,6 +34,10 @@
 // QtCore
 #include <QDir>
 #include <QDateTime>
+#include <QElapsedTimer>
+#include <QEventLoop>
+#include <QPointer>
+#include <QTimer>
 #include <QStringList>
 #include <QStandardPaths>
 // QtGui
@@ -43,7 +48,6 @@
 #include <QMenuBar>
 #include <QDesktopWidget>
 // QtDBus
-#include <QDBusInterface>
 
 #include <KConfigCore/KSharedConfig>
 #include <KConfigGui/KWindowConfig>
@@ -72,6 +76,10 @@
 #include "panelmanager.h"
 #include "tabactions.h"
 
+#ifndef Q_OS_WIN
+#include <unistd.h>
+#endif
+
 #include "BookMan/krbookmarkhandler.h"
 #include "Dialogs/checksumdlg.h"
 #include "Dialogs/krpleasewait.h"
@@ -82,10 +90,10 @@
 #include "GUI/kfnkeys.h"
 #include "GUI/krremoteencodingmenu.h"
 #include "GUI/krusaderstatus.h"
+#include "GUI/panerodrivefilter.h"
 #include "GUI/terminaldock.h"
 #include "JobMan/jobman.h"
 #include "JobMan/panerojobwindow.h"
-#include "KViewer/krviewer.h"
 #include "Konfigurator/kgprotocols.h"
 #include "MountMan/kmountman.h"
 #include "Panel/PanelView/krview.h"
@@ -94,6 +102,12 @@
 #include "Panel/krpanel.h"
 #include "Panel/listpanelactions.h"
 #include "Panel/viewactions.h"
+#ifndef Q_OS_WIN
+#include "Cloud/panerocloud.h"
+#include "Cloud/panerouploads.h"
+#include "paneroinstance.h"
+#endif
+#include "ToolKit/paneroclosing.h"
 #include "UserAction/expander.h"
 // This makes gcc-4.1 happy. Warning about possible problem with KrAction's dtor not called
 #include "UserAction/kraction.h"
@@ -101,7 +115,6 @@
 
 // define the static members
 Krusader *Krusader::App = nullptr;
-QString   Krusader::AppName;
 
 // construct the views, statusbar and menu bars and prepare Krusader to start
 // (Windows: plain Qt::Window. Explicit title/help hints make Qt draw a dialog
@@ -213,15 +226,21 @@ Krusader::Krusader(const QCommandLineParser &parser) : KParts::MainWindow(nullpt
     setTray(startToTray);
 
     setCentralWidget(MAIN_VIEW);
+    // no letters given out by KDE: they made access keys of folder names in the path bars and
+    // the tabs (Alt+D opened a menu), another letter in every folder
+    KAcceleratorManager::setNoAccel(MAIN_VIEW);
 
     // Panero: single navigation sidebar (pins + folder tree) following the active panel
     _navigationDock = new PaneroNavigationDock(this);
+    KAcceleratorManager::setNoAccel(_navigationDock); // (see MAIN_VIEW above)
     addDockWidget(Qt::LeftDockWidgetArea, _navigationDock);
     connect(MAIN_VIEW, &KrusaderView::activeLocationChanged, _navigationDock, &PaneroNavigationDock::activeLocationChanged);
     // window title "<folder> — Panero" (KMainWindow appends the application name)
     setCaption(QString());
     connect(MAIN_VIEW, &KrusaderView::activeLocationChanged, this, [this](const QUrl &url) {
         QString folder = url.adjusted(QUrl::StripTrailingSlash).fileName();
+        if (url.scheme() == QLatin1String("trash") && folder.isEmpty())
+            folder = i18n("Trash");
         if (folder.isEmpty())
             folder = url.toDisplayString(QUrl::PreferLocalFile);
         setCaption(folder);
@@ -405,22 +424,29 @@ Krusader::Krusader(const QCommandLineParser &parser) : KParts::MainWindow(nullpt
     // (first run: the first-start assistant ran before the window was created,
     // main.cpp; no Konfigurator, D-022)
 
-    KConfigGroup viewerModuleGrp(krConfig, "ViewerModule");
-    if (viewerModuleGrp.readEntry("FirstRun", true)) {
-        KrViewer::configureDeps();
-        viewerModuleGrp.writeEntry("FirstRun", false);
-    }
-
     // Panero: also on the first run (upstream skipped it, so the window opened at Qt's
     // default size, about 840x600, where the Name column collapses; FS-1, D-045)
     {
         KConfigGroup cfg(krConfig, "Private");
         move(cfg.readEntry("Start Position", _StartPosition));
         resize(cfg.readEntry("Start Size", _StartSize));
+#ifndef Q_OS_WIN
+        // a second window does not cover the first one
+        const QRect beside = PaneroInstance::besideOther();
+        if (beside.isValid()) {
+            move(beside.topLeft());
+            resize(beside.size());
+            m_besideSize = beside.size();
+        }
+#endif
     }
 
     // view initialized; show window or only tray
-    if (!startToTray) {
+    if (parser.isSet(QStringLiteral("background"))) {
+        // started by a dialog of another program that wants a cloud drive
+        m_background = true;
+        showMinimized();
+    } else if (!startToTray) {
         show();
     }
 
@@ -434,9 +460,6 @@ Krusader::Krusader(const QCommandLineParser &parser) : KParts::MainWindow(nullpt
     // for some reason sometimes the active view cannot be focused immediately at this point,
     // so queue it for the main loop
     QTimer::singleShot(0, ACTIVE_PANEL->view->widget(), QOverload<>::of(&QWidget::setFocus));
-
-    _openUrlTimer.setSingleShot(true);
-    connect(&_openUrlTimer, &QTimer::timeout, this, &Krusader::doOpenUrl);
 
     auto *startupInfo = new KStartupInfo(0, this);
     connect(startupInfo, &KStartupInfo::gotNewStartup,
@@ -504,6 +527,14 @@ bool Krusader::event(QEvent *e) {
     if(e->type() == QEvent::ApplicationPaletteChange) {
         KrColorCache::getColorCache().refreshColors();
     }
+#ifndef Q_OS_WIN
+    if (e->type() == QEvent::Resize || e->type() == QEvent::Move || e->type() == QEvent::Show)
+        PaneroInstance::setWindowRect(QRect(pos(), size()));
+    if (e->type() == QEvent::WindowActivate)
+        m_background = false;
+    if (e->type() == QEvent::Show || e->type() == QEvent::Hide || e->type() == QEvent::WindowActivate)
+        PaneroInstance::setSeen(isVisible() && !m_background);
+#endif
     return KParts::MainWindow::event(e);
 }
 
@@ -517,6 +548,7 @@ void Krusader::setupActions() {
     _krActions = new KrActions(this);
     _viewActions = new ViewActions(this, this);
     _listPanelActions = new ListPanelActions(this, this);
+    ListPanelActions::markByPatternWins(_viewActions->actSelect);
     _tabActions = new TabActions(this, this);
 }
 
@@ -526,8 +558,11 @@ void Krusader::setupActions() {
 
 void Krusader::savePosition() {
     KConfigGroup cfg(krConfig, "Private");
-    cfg.writeEntry("Start Position", pos());
-    cfg.writeEntry("Start Size", size());
+    // (a second window as it opened is smaller than what the user is used to)
+    if (size() != m_besideSize) {
+        cfg.writeEntry("Start Position", pos());
+        cfg.writeEntry("Start Size", size());
+    }
 
     cfg = krConfig->group("Startup");
     MAIN_VIEW->saveSettings(cfg);
@@ -622,8 +657,11 @@ bool Krusader::queryClose() {
     if (isStarting)
         return false;
 
-    if (qApp->isSavingSession()) { // KDE is logging out, accept the close
-        acceptClose();
+    if (qApp->isSavingSession()) {
+        if (PaneroSessionEnd::stopped())
+            return false; // unsaved work: the user stays
+        // another program may still stop the log-out: Panero goes on until it is ended
+        saveSettings();
         return true;
     }
 
@@ -634,6 +672,14 @@ bool Krusader::queryClose() {
     // that anyway
     if (!krJobMan->waitForJobs(confirmExit))
         return false;
+
+#ifndef Q_OS_WIN
+    // files on their way to a cloud drive: the copy is done, the upload is not
+    const PaneroUploads::Answer uploads = PaneroUploads::letFinish(this, PaneroUploads::Before::Quit);
+    if (uploads == PaneroUploads::Answer::Cancelled)
+        return false;
+    PaneroCloud::instance()->setUploadWait(uploads == PaneroUploads::Answer::Anyway ? 0 : 10000);
+#endif
 
     /* First try to close the child windows, because it's the safer
        way to avoid crashes, then close the main window.
@@ -665,7 +711,23 @@ bool Krusader::queryClose() {
 
         if (!w) break;
 
-        if (!w->close()) {
+        const QPointer<QWidget> window(w);
+        const bool closed = w->close();
+        if (!closed && PaneroClosing::isLater(w)) { // it finishes the file it writes first
+            QEventLoop loop;
+            QTimer look;
+            QElapsedTimer waited;
+            waited.start();
+            connect(&look, &QTimer::timeout, &loop, [&loop, &waited, window]() {
+                if (!window || window->isHidden() || !PaneroClosing::isLater(window) || waited.elapsed() > 60000)
+                    loop.quit();
+            });
+            look.start(50);
+            loop.exec();
+            if (!window || window->isHidden() || !PaneroClosing::isLater(window))
+                continue;
+        }
+        if (!closed) {
             if (w->inherits("QDialog")) {
                 fprintf(stderr, "Failed to close: %s\n", w->metaObject()->className());
             }
@@ -682,12 +744,9 @@ void Krusader::acceptClose() {
 
     emit shutdown();
 
-    // Removes the DBUS registration of the application. Single instance mode requires unique appid.
-    // As Krusader is exiting, we release that unique appid, so new Krusader instances
-    // can be started.
-
-    QDBusConnection dbus = QDBusConnection::sessionBus();
-    dbus.unregisterObject("/Instances/" + Krusader::AppName);
+#ifndef Q_OS_WIN
+    PaneroInstance::leave(); // a start from now on opens a window of its own
+#endif
 }
 
 // the please wait dialog functions
@@ -724,10 +783,10 @@ const char* Krusader::appIconName() {
         return PANERO_APP_ID;
 }
 
-void Krusader::quit()
+bool Krusader::quit()
 {
     _quit = true; // remember that we want to quit and not close to tray
-    close(); // continues with closeEvent()...
+    return close(); // continues with closeEvent()...
 }
 
 void Krusader::moveToTop() {
@@ -737,26 +796,13 @@ void Krusader::moveToTop() {
     KWindowSystem::forceActiveWindow(winId());
 }
 
-bool Krusader::isRunning() {
-    moveToTop(); //FIXME - doesn't belong here
-    return true;
-}
-
-bool Krusader::isLeftActive()  {
-    return MAIN_VIEW->isLeftActive();
-}
-
-bool Krusader::openUrl(QString url)
+void Krusader::openUrl(const QString &text)
 {
-    _urlToOpen = std::move(url);
-    _openUrlTimer.start(0);
-    return true;
-}
-
-void Krusader::doOpenUrl()
-{
-    QUrl url = QUrl::fromUserInput(_urlToOpen, QDir::currentPath(), QUrl::AssumeLocalFile);
-    _urlToOpen.clear();
+#ifdef Q_OS_WIN
+    const QUrl url = QUrl::fromUserInput(text, QDir::currentPath(), QUrl::AssumeLocalFile);
+#else
+    const QUrl url = PaneroDriveFilter::urlFromDesktop(text, QDir::currentPath(), QStringLiteral("/run/user/%1/gvfs").arg(getuid()));
+#endif
     int tab = ACTIVE_MNG->findTab(url);
     if(tab >= 0)
         ACTIVE_MNG->setActiveTab(tab);
@@ -843,18 +889,19 @@ void Krusader::restart()
 {
     if (!App)
         return;
-    // the new process waits until this one is gone (single instance mode would
-    // otherwise hand the start over to this closing window); settings and tabs are
-    // saved on quit and restored by the new process
+    // the new process waits until this one is gone; settings and tabs are saved on quit
+    // and restored by the new process. --new-window: also when another window is open
     const QString exe = QCoreApplication::applicationFilePath();
     const QString pid = QString::number(QCoreApplication::applicationPid());
-    connect(qApp, &QCoreApplication::aboutToQuit, qApp, [exe, pid]() {
+    const QMetaObject::Connection next = connect(qApp, &QCoreApplication::aboutToQuit, qApp, [exe, pid]() {
         QProcess::startDetached(QStringLiteral("/bin/sh"),
                                 {QStringLiteral("-c"),
-                                 QStringLiteral("while kill -0 \"$1\" 2>/dev/null; do sleep 0.2; done; exec \"$2\""),
+                                 QStringLiteral("while kill -0 \"$1\" 2>/dev/null; do sleep 0.2; done; exec \"$2\" --new-window"),
                                  QStringLiteral("panero-restart"), pid, exe});
     });
-    App->quit();
+    // cancelled (a copy that runs, a text that is not saved): the next quit is only a quit
+    if (!App->quit())
+        disconnect(next);
 }
 
 void Krusader::emergencySaveSettings()

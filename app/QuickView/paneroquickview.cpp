@@ -16,6 +16,7 @@
 #include "../Tools/panerotools.h"
 
 #include "../Archive/krarchandler.h"
+#include "../FileSystem/paneropaths.h"
 #include "../FileSystem/paneroslowpaths.h"
 #ifdef Q_OS_WIN
 #include "../FileSystem/panerocloudfiles.h"
@@ -137,19 +138,19 @@ QThreadPool *workerPool()
     return pool;
 }
 
+QString shortSize(qint64 size)
+{
+    return size < 0 ? QString() : KFormat().formatByteSize(double(size), 1);
+}
+
 QString formatSize(qint64 size)
 {
     if (size < 0)
         return QString();
     if (size < 1024)
-        return i18np("1 byte", "%1 bytes", size);
+        return shortSize(size);
     return i18nc("size (bytes)", "%1 (%2 bytes)", KFormat().formatByteSize(double(size), 1),
                  QLocale().toString(size));
-}
-
-QString shortSize(qint64 size)
-{
-    return size < 0 ? QString() : KFormat().formatByteSize(double(size), 1);
 }
 
 QString formatDate(const QDateTime &dt)
@@ -218,17 +219,7 @@ PaneroQuickView::PaneroQuickView(QWidget *parent)
     hl->setSpacing(8);
     m_icon = new QLabel(header);
     m_icon->setFixedSize(22, 22);
-    m_name = new QLabel(header);
-    QFont bold = m_name->font();
-    bold.setBold(true);
-    m_name->setFont(bold);
-    m_name->setTextFormat(Qt::PlainText);
-    m_name->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-    m_details = new QLabel(header);
-    m_details->setTextFormat(Qt::PlainText);
-    m_details->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Preferred); // the name gives way
-    m_details->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-    m_details->setForegroundRole(QPalette::PlaceholderText);
+    m_title = new QuickHeaderText(header);
     m_close = new QToolButton(header);
     m_close->setAutoRaise(true);
     m_close->setIcon(Icon(QStringLiteral("window-close")));
@@ -236,8 +227,7 @@ PaneroQuickView::PaneroQuickView(QWidget *parent)
     m_close->setFocusPolicy(Qt::NoFocus);
     connect(m_close, &QToolButton::clicked, this, &PaneroQuickView::closeRequested);
     hl->addWidget(m_icon);
-    hl->addWidget(m_name, 1);
-    hl->addWidget(m_details);
+    hl->addWidget(m_title, 1);
     hl->addWidget(m_close);
     layout->addWidget(header);
 
@@ -590,7 +580,7 @@ QWidget *PaneroQuickView::buildInfoPage()
     m_openButton->setToolTip(i18n("Open with the default application"));
     connect(m_openButton, &QPushButton::clicked, this, [this]() { emit openRequested(m_item.url); });
     m_hexButton = new QPushButton(Icon(QStringLiteral("format-number-percent"), Icon(QStringLiteral("document-preview"))),
-                                  i18n("Show as Hex"), page);
+                                  i18n("Show as Bytes"), page);
     m_hexButton->setToolTip(i18n("Show the first %1 as hexadecimal bytes", KFormat().formatByteSize(double(HexLimit))));
     connect(m_hexButton, &QPushButton::clicked, this, &PaneroQuickView::requestHex);
     bl->addWidget(m_openButton);
@@ -653,8 +643,7 @@ void PaneroQuickView::setPage(QWidget *page)
 
 void PaneroQuickView::setDetails(const QString &text)
 {
-    m_details->setText(text);
-    m_details->setToolTip(text);
+    m_title->setDetails(text);
 }
 
 QString PaneroQuickView::localPath() const
@@ -798,7 +787,7 @@ void PaneroQuickView::clear()
     m_loaded.reset();
     m_waiting = false;
     m_icon->clear();
-    m_name->clear();
+    m_title->setName(QString(), QString());
     setDetails(QString());
     setPage(m_emptyPage);
 }
@@ -820,8 +809,7 @@ void PaneroQuickView::showItem(const Item &item)
 
     const QString iconName = item.iconName.isEmpty() ? (item.isDir ? QStringLiteral("folder") : QStringLiteral("unknown")) : item.iconName;
     m_icon->setPixmap(Icon(iconName).pixmap(22, 22));
-    m_name->setText(item.name);
-    m_name->setToolTip(item.url.toDisplayString(QUrl::PreferLocalFile));
+    m_title->setName(item.name, PaneroPaths::display(item.url));
     setDetails(QString());
 
     if (item.isParent || !item.url.isValid()) {
@@ -848,8 +836,17 @@ void PaneroQuickView::showItem(const Item &item)
     startLoad(false);
 }
 
+void PaneroQuickView::setOnlyShows()
+{
+    m_onlyShows = true;
+    m_footer->hide();
+    m_mediaBar->setOpenInPlayerVisible(false);
+}
+
 void PaneroQuickView::updateFooter(const QString &path)
 {
+    if (m_onlyShows)
+        return;
     // the type comes from the name (no file is read here)
     auto type = m_item.isDir || path.isEmpty() ? PaneroTypeActions::Type::None
                                                : PaneroTypeActions::typeOfName(path, PaneroImageViewer::supportsPath(path));
@@ -931,7 +928,7 @@ int PaneroQuickView::textLine() const
         const double share = double(bar->value()) / bar->maximum();
         return 1 + int(share * (m_text->document()->blockCount() - 1));
     }
-    return m_text->cursorForPosition(QPoint(0, 0)).blockNumber() + 1;
+    return m_text->fileLine(m_text->cursorForPosition(QPoint(0, 0)).blockNumber());
 }
 
 void PaneroQuickView::showWaiting()
@@ -1033,7 +1030,7 @@ void PaneroQuickView::startLoad(bool force)
                     r->kind = Kind::Other;
                 break;
             case Kind::Archive:
-                r->archive = listArchive(path, r->mime);
+                r->archive = listArchive(path, r->mime, ArchiveLimit, cancel.get());
                 if (r->archive.entries.isEmpty() && !r->archive.error.isEmpty())
                     r->kind = Kind::Other;
                 break;
@@ -1110,7 +1107,6 @@ void PaneroQuickView::showLoaded(const std::shared_ptr<Loaded> &r)
         delete m_highlighter;
         m_highlighter = nullptr;
 #endif
-        m_text->setPlainText(t.text);
         bool code = false;
 #ifdef PANERO_HAVE_SYNTAX
         const bool dark = palette().color(QPalette::Base).lightness() < 128;
@@ -1120,7 +1116,14 @@ void PaneroQuickView::showLoaded(const std::shared_ptr<Loaded> &r)
         if (!def.isValid())
             def = syntaxRepository()->definitionForMimeType(r->mime);
         code = def.isValid() && def.name() != QLatin1String("None");
-        if (code && t.text.size() <= HighlightLimit) {
+#endif
+        const bool prose = !code && (r->mime == QLatin1String("text/plain") || r->mime == QLatin1String("text/markdown"));
+        m_text->clear();
+        m_text->setLineWrapMode(prose ? QPlainTextEdit::WidgetWidth : QPlainTextEdit::NoWrap);
+        m_text->setText(t.shown, t.breaks);
+#ifdef PANERO_HAVE_SYNTAX
+        // (one line of 380 KB is minified: its colours tell nothing and take a second)
+        if (code && t.breaks.isEmpty() && t.text.size() <= HighlightLimit) {
             m_highlighter = new KSyntaxHighlighting::SyntaxHighlighter(m_text->document());
             m_highlighter->setTheme(theme);
             m_highlighter->setDefinition(def);
@@ -1130,8 +1133,6 @@ void PaneroQuickView::showLoaded(const std::shared_ptr<Loaded> &r)
             m_text->setThemeColors(QColor(), QColor());
         }
 #endif
-        const bool prose = !code && (r->mime == QLatin1String("text/plain") || r->mime == QLatin1String("text/markdown"));
-        m_text->setLineWrapMode(prose ? QPlainTextEdit::WidgetWidth : QPlainTextEdit::NoWrap);
         m_text->moveCursor(QTextCursor::Start);
         m_isMarkdown = isMarkdown(r->mime, m_item.name) && t.text.size() <= MarkdownFormatLimit;
         if (m_isMarkdown) {
@@ -1201,6 +1202,8 @@ void PaneroQuickView::showLoaded(const std::shared_ptr<Loaded> &r)
     else if (!r->archive.error.isEmpty())
         note = r->archive.error == QLatin1String("no-tool")
             ? i18n("This archive type needs 7-Zip or unrar to list its contents.")
+            : r->archive.error == QLatin1String("locked")
+            ? i18n("This archive is protected with a password, and so are the names of its files.")
             : i18n("The archive could not be read: %1", r->archive.error);
     else if (!r->image.error.isEmpty())
         note = i18n("The image could not be read: %1", r->image.error);
@@ -1226,7 +1229,8 @@ void PaneroQuickView::updateHeader()
             parts << i18np("1 frame", "%1 frames", img.frameCount);
         parts << shortSize(r.size);
         if (!img.exifDate.isEmpty())
-            parts << i18nc("photo taken at date", "taken %1", img.exifDate);
+            parts << i18nc("photo taken at date", "taken %1",
+                           formatDate(QDateTime::fromString(img.exifDate, QStringLiteral("yyyy-MM-dd HH:mm:ss"))));
         parts << QStringLiteral("%1%").arg(qRound(m_image->effectiveZoom() * 100));
         break;
     }
@@ -1288,11 +1292,11 @@ void PaneroQuickView::showInfo(const QString &note)
         addRow(i18n("Owner:"), r->owner);
         addRow(i18n("Link to:"), r->linkTarget);
     }
-    addRow(i18n("Location:"), m_item.url.adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash).toDisplayString(QUrl::PreferLocalFile));
+    addRow(i18n("Location:"), PaneroPaths::display(m_item.url.adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash)));
     m_infoNote->setText(note);
     m_infoNote->setVisible(!note.isEmpty());
     m_hexButton->setVisible(!m_item.isDir && !localPath().isEmpty() && r && !r->mime.startsWith(QLatin1String("inode/")));
-    m_openButton->setVisible(!m_item.isDir);
+    m_openButton->setVisible(!m_item.isDir && !m_onlyShows);
     setPage(m_infoPage);
     if (r) {
         QStringList parts{r->mimeComment, shortSize(r->size)};
@@ -1382,7 +1386,7 @@ void PaneroQuickView::showFolderStats(const FolderStats &s)
     }
     if (s.finished) {
         trace(QStringLiteral("folder done item=%1 files=%2 folders=%3 size=%4").arg(m_item.name).arg(s.files).arg(s.folders).arg(s.totalSize));
-        m_folderStop->setText(i18n("Calculate Again"));
+        m_folderStop->setText(i18n("Count Again"));
         setDetails(shortSize(s.totalSize));
     } else {
         setDetails(i18n("%1 so far", shortSize(s.totalSize)));
@@ -1489,7 +1493,7 @@ void PaneroQuickView::focusContent()
     else if (page == m_mediaPage)
         target = m_mediaBar->playButton();
     else if (page == m_infoPage)
-        target = m_hex->isVisible() ? static_cast<QWidget *>(m_hex) : m_openButton;
+        target = m_hex->isVisible() ? static_cast<QWidget *>(m_hex) : m_onlyShows ? m_hexButton : m_openButton;
     trace(QStringLiteral("focus=view"));
     if (target) {
         if (target->focusPolicy() == Qt::NoFocus)
@@ -1530,6 +1534,21 @@ bool PaneroQuickView::eventFilter(QObject *watched, QEvent *event)
                    && static_cast<QMouseEvent *>(event)->button() == Qt::LeftButton) {
             m_mediaView->setPaused(!m_mediaView->state().paused);
             m_mediaBar->playButton()->setFocus(Qt::MouseFocusReason);
+            return true;
+        }
+    }
+    if ((watched == m_text || watched == m_markdown) && (event->type() == QEvent::ShortcutOverride || event->type() == QEvent::KeyPress)
+        && static_cast<QKeyEvent *>(event)->matches(QKeySequence::Copy)) {
+        // the text that is marked here; without any, Ctrl+C copies the file as in the panel
+        const bool marked = watched == m_text ? m_text->textCursor().hasSelection() : m_markdown->textCursor().hasSelection();
+        if (marked) {
+            event->accept();
+            if (event->type() == QEvent::KeyPress) {
+                if (watched == m_text)
+                    m_text->copy();
+                else
+                    m_markdown->copy();
+            }
             return true;
         }
     }

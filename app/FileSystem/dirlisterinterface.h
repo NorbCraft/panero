@@ -34,6 +34,11 @@ public:
      */
     virtual unsigned long numFileItems() const = 0;
     /**
+     * Return how many hidden files and directories were left out of the list (0 where it is
+     * not known).
+     */
+    virtual int numLeftOut() const { return 0; }
+    /**
      * Return true if the directory does not have a parent, else false.
      */
     virtual bool isRoot() const = 0;

@@ -34,7 +34,6 @@ class TabActions;
 class PanelManager: public QWidget, public AbstractPanelManager
 {
     Q_OBJECT
-    Q_CLASSINFO("D-Bus Interface", PANERO_APP_ID ".PanelManager")
 
 public:
     /**
@@ -107,10 +106,10 @@ public slots:
      * action, from the context-menu.
      */
 
-    Q_SCRIPTABLE void newTab(const QString& url) {
+    void newTab(const QString& url) {
         slotNewTab(QUrl::fromUserInput(url, QString(), QUrl::AssumeLocalFile));
     }
-    Q_SCRIPTABLE void newTabs(const QStringList& urls);
+    void newTabs(const QStringList& urls);
 
     void slotNewTab(const QUrl &url, bool setCurrent = true, int insertIndex = -1);
     void slotNewTabButton();

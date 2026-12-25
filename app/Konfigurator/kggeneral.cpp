@@ -63,83 +63,28 @@ QWidget* KgGeneral::createTab(const QString& name)
 
 void KgGeneral::createViewerTab()
 {
-    QWidget *tab = createTab(i18n("Viewer/Editor"));
+    QWidget *tab = createTab(i18n("Editor"));
     auto *tabLayout = new QGridLayout(tab);
     tabLayout->setSpacing(6);
     tabLayout->setContentsMargins(11, 11, 11, 11);
-
-    tabLayout->addWidget(createCheckBox("General", "View In Separate Window", _ViewInSeparateWindow,
-                                   i18n("Internal editor and viewer opens each file in a separate window"), tab, false,
-                                   i18n("If checked, each file will open in a separate window, otherwise, the viewer will work in a single, tabbed mode"), PAGE_VIEWER));
-
-    tabLayout->addWidget(createCheckBox("General", "Viewer Hide Single Tab", _ViewerHideSingleTab,
-                                   i18n("Hide the tab bar when only one tab is opened"), tab, false,
-                                   i18n("If checked, the Viewer tab bar will hide if only one tab is open"), PAGE_VIEWER));
-
-    // ------------------------- viewer ----------------------------------
-
-    QGroupBox *viewerGrp = createFrame(i18n("Viewer"), tab);
-    tabLayout->addWidget(viewerGrp, 2, 0);
-
-    QGridLayout *viewerGrid = createGridLayout(viewerGrp);
-
-    QWidget * hboxWidget2 = new QWidget(viewerGrp);
-    auto * hbox2 = new QHBoxLayout(hboxWidget2);
-
-    QWidget * vboxWidget = new QWidget(hboxWidget2);
-    auto * vbox = new QVBoxLayout(vboxWidget);
-
-    vbox->addWidget(new QLabel(i18n("Default viewer mode:"), vboxWidget));
-
-    KONFIGURATOR_NAME_VALUE_TIP viewMode[] =
-        //            name            value    tooltip
-    {{ i18n("Generic mode"),  "generic", i18n("Use the system's default viewer") },
-        { i18n("Text mode"), "text",  i18n("View the file in text-only mode") },
-        { i18n("Hex mode"), "hex",  i18n("View the file in hex-mode (better for binary files)") },
-        { i18n("Lister mode"), "lister",  i18n("View the file with lister (for huge text files)") }
-    };
-
-    vbox->addWidget(createRadioButtonGroup("General", "Default Viewer Mode",
-                                           "generic", 0, 4, viewMode, 4, vboxWidget, false, PAGE_VIEWER));
-
-
-    vbox->addWidget(
-        createCheckBox("General", "UseOktetaViewer", _UseOktetaViewer, i18n("Use Okteta as Hex viewer"), vboxWidget, false,
-                       i18n("If available, use Okteta as Hex viewer instead of the internal viewer"), PAGE_VIEWER)
-                   );
-
-    QWidget * hboxWidget4 = new QWidget(vboxWidget);
-    auto * hbox4 = new QHBoxLayout(hboxWidget4);
-
-    const QString listerLimitTip = i18n("If a text file is bigger than this size then lister will be used.");
-    QLabel *label5 = new QLabel(i18n("Use lister if the text file is bigger than:"), hboxWidget4);
-    hbox4->addWidget(label5);
-    KonfiguratorSpinBox *spinBox = createSpinBox("General", "Lister Limit", _ListerLimit,
-                                   0, 0x7FFFFFFF, label5, hboxWidget4, false, listerLimitTip, PAGE_VIEWER);
-    hbox4->addWidget(spinBox);
-    QLabel *label6 = new QLabel(i18n("MB"), hboxWidget4);
-    hbox4->addWidget(label6);
-
-    vbox->addWidget(hboxWidget4);
-
-    hbox2->addWidget(vboxWidget);
-
-    viewerGrid->addWidget(hboxWidget2, 0, 0);
-
+    tabLayout->setRowStretch(1, 1);
 
     // ------------------------- editor ----------------------------------
 
     QGroupBox *editorGrp = createFrame(i18n("Editor"), tab);
-    tabLayout->addWidget(editorGrp, 3, 0);
+    tabLayout->addWidget(editorGrp, 0, 0);
     QGridLayout *editorGrid = createGridLayout(editorGrp);
 
-    QLabel *label1 = new QLabel(i18n("Editor:"), editorGrp);
+    QLabel *label1 = new QLabel(i18n("Edit (F4) opens files with:"), editorGrp);
     editorGrid->addWidget(label1, 0, 0);
     KonfiguratorURLRequester *urlReq = createURLRequester("General", "Editor", _Editor,
                                        label1, editorGrp, false, QString(), PAGE_VIEWER, false);
     editorGrid->addWidget(urlReq, 0, 1);
 
-    QLabel *label2 = new QLabel(i18n("Hint: use 'internal editor' if you want to use Panero's fast built-in editor"), editorGrp);
+    QLabel *label2 = new QLabel(i18n("“internal editor” is Panero's own: Panero Text for text, Photos for pictures. "
+                                     "The path of another program here opens every file with it. View (F3) always uses Panero's own."),
+                                editorGrp);
+    label2->setWordWrap(true);
     editorGrid->addWidget(label2, 1, 0, 1, 2);
 }
 
@@ -273,8 +218,8 @@ void KgGeneral::createGeneralTab()
     terminalGrid->addWidget(terminalLabel, 1, 1);
 
     KONFIGURATOR_CHECKBOX_PARAM terminal_settings[] = { //   cfg_class  cfg_name     default        text            restart tooltip
-        {"General", "Send CDs", _SendCDs, i18n("Embedded Terminal sends Chdir on panel change"), false, i18n("When checked, whenever the panel is changed (for example, by pressing Tab), Panero changes the current folder in the embedded terminal.") },
-        {"General", "Follow Terminal CD", _FollowTerminalCD, i18n("Active panel follows Embedded Terminal working directory"), false, i18n("When checked, whenever terminal working directory is changed (for example, by executing 'cd' or 'popd' command), Panero changes the current folder of active panel.") },
+        {"General", "Send CDs", _SendCDs, i18n("Embedded terminal follows the active panel"), false, i18n("When checked, whenever the panel is changed (for example, by pressing Tab), Panero changes the current folder in the embedded terminal.") },
+        {"General", "Follow Terminal CD", _FollowTerminalCD, i18n("Active panel follows the embedded terminal"), false, i18n("When checked, the active panel goes where the embedded terminal goes (for example with the command cd).") },
     };
     cbs = createCheckBoxGroup(1, 0, terminal_settings, 2 /*count*/, terminalGrp, PAGE_GENERAL);
     terminalGrid->addWidget(cbs, 2, 0, 1, 2);
@@ -296,7 +241,7 @@ void KgGeneral::slotFindTools()
     QPointer<KrResultTableDialog> dlg = new KrResultTableDialog(this,
             KrResultTableDialog::Tool,
             i18n("Search results"),
-            i18n("Searching for tools..."),
+            i18n("Searching for tools…"),
             "tools-wizard",
             i18n("Make sure to install new tools in your <code>$PATH</code> (e.g. /usr/bin)"));
     dlg->exec();

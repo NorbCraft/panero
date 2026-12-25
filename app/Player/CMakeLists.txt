@@ -5,7 +5,7 @@
 add_library(PlayerData STATIC paneromediaprobe.cpp paneromediaplaylist.cpp paneroresumestore.cpp)
 set_target_properties(PlayerData PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(PlayerData PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(PlayerData PUBLIC Qt5::Gui PRIVATE PkgConfig::AVMEDIA)
+target_link_libraries(PlayerData PUBLIC Qt5::Gui PRIVATE PaneroSlowPaths PkgConfig::AVMEDIA)
 
 # Trim (MED-3, D-057 M2): the cut copies packets with libavformat, in the helper
 # panero-trim, so a damaged video cannot take Panero down
@@ -29,6 +29,7 @@ target_compile_definitions(panero_player PRIVATE PANERO_LIBEXEC_DIR="${KDE_INSTA
                                                  PANERO_LIBEXEC_FROM_BIN="../${KDE_INSTALL_LIBEXECDIR}/panero")
 target_link_libraries(panero_player
     PlayerData
+    PaneroSlowPaths
     TrimCut
     ToolKit
     PaneroToolIdentity

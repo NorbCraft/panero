@@ -10,10 +10,15 @@
 #include "krinterview.h"
 
 #include <QDebug>
+#include <QScrollBar>
+#include <QTimer>
+
+#include <functional>
 
 #include "krmousehandler.h"
 #include "listmodel.h"
 #include "krviewitem.h"
+#include "krviewitemdelegate.h"
 #include "../krpreviews.h"
 #include "../krcolorcache.h"
 #include "../FileSystem/dirlisterinterface.h"
@@ -29,6 +34,13 @@ KrInterView::KrInterView(KrViewInstance &instance, KConfig *cfg,
     // fix the context menu problem
     int j = QFontMetrics(_itemView->font()).height() * 2;
     _mouseHandler = new KrMouseHandler(this, j);
+    // a very large folder gets the previews of what is shown (previewItems())
+    auto *settled = new QTimer(_itemView);
+    settled->setSingleShot(true);
+    settled->setInterval(120);
+    QObject::connect(_itemView->verticalScrollBar(), &QScrollBar::valueChanged, settled, QOverload<>::of(&QTimer::start));
+    QObject::connect(_itemView->horizontalScrollBar(), &QScrollBar::valueChanged, settled, QOverload<>::of(&QTimer::start));
+    QObject::connect(settled, &QTimer::timeout, _itemView, [this]() { updatePreviews(); });
 #ifdef Q_OS_WIN
     // OneDrive & co.: folder badges arrive from a background scan of their content
     QObject::connect(PaneroCloudFiles::notifier(), &PaneroCloudFiles::Notifier::folderStatesChanged, _itemView->viewport(),
@@ -51,6 +63,39 @@ KrInterView::~KrInterView()
     while (it.hasNext())
         delete it.next().value();
     _itemHash.clear();
+}
+
+QList<KrViewItem *> KrInterView::previewItems()
+{
+    QList<KrViewItem *> items;
+    if (!_model->ready())
+        return items;
+    int first = 0, last = _model->rowCount() - 1;
+    if (isVeryLarge()) {
+        // in every view the rows go on downwards or, in columns, to the right
+        const QRect shown = _itemView->viewport()->rect();
+        const auto firstRow = [&](const std::function<bool(const QRect &)> &reached) {
+            int low = 0, high = _model->rowCount();
+            while (low < high) {
+                const int middle = (low + high) / 2;
+                if (reached(_itemView->visualRect(_model->index(middle, 0, QModelIndex()))))
+                    high = middle;
+                else
+                    low = middle + 1;
+            }
+            return low;
+        };
+        const int top = firstRow([&](const QRect &r) { return r.bottom() >= shown.top() && r.right() >= shown.left(); });
+        const int below = firstRow([&](const QRect &r) { return r.top() > shown.bottom() || r.left() > shown.right(); });
+        const int page = qBound(1, below - top, 500);
+        first = qMax(first, top - page);
+        last = qMin(last, top + 2 * page);
+    }
+    for (int row = first; row <= last; ++row) {
+        if (KrViewItem *item = getKrViewItem(_model->index(row, 0, QModelIndex())))
+            items << item;
+    }
+    return items;
 }
 
 void KrInterView::selectRegion(KrViewItem *i1, KrViewItem *i2, bool select)
@@ -278,10 +323,15 @@ void KrInterView::sort()
 
 void KrInterView::clear()
 {
+    // another folder comes while a name is typed: without the current item Qt would take the
+    // half-typed name for the new one
+    if (auto *delegate = dynamic_cast<KrViewItemDelegate *>(_itemView->itemDelegate()))
+        delegate->dropEditor();
     _selection.clear();
     _itemView->clearSelection();
     _itemView->setCurrentIndex(QModelIndex());
     _model->clear();
+    _mouseHandler->itemGone(nullptr);
     QHashIterator< FileItem *, KrViewItem *> it(_itemHash);
     while (it.hasNext())
         delete it.next().value();
@@ -303,6 +353,8 @@ KrViewItem* KrInterView::preAddItem(FileItem *fileitem)
 
 void KrInterView::preDeleteItem(KrViewItem *item)
 {
+    _mouseHandler->itemGone(item);
+
     // update selection
     setSelected(item->getFileItem(), false);
 

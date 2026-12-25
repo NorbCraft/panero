@@ -16,7 +16,6 @@
 #include <QTextStream>
 
 #include <unistd.h>
-#include "compat.h"
 
 //! A class to manage some aspects of the writing of messages into the Krusader debug log file
 class KrDebugLogger
@@ -46,7 +45,7 @@ public:
         QTextStream stream;     \
         KrDebugLogger::prepareWriting(file, stream);       \
         stream << __FUNCTION__ << "(" <<__LINE__<< "): "; \
-        stream << __VA_ARGS__ << QT_ENDL; /* Like on https://gcc.gnu.org/onlinedocs/cpp/Variadic-Macros.html */ \
+        stream << __VA_ARGS__ << Qt::endl; /* Like on https://gcc.gnu.org/onlinedocs/cpp/Variadic-Macros.html */ \
     } while(0);
 #else
 #define KRFUNC

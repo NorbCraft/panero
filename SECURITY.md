@@ -2,8 +2,7 @@
 
 ## Supported versions
 
-Security fixes go into the newest Panero release (currently the 0.4 public
-beta). Older releases do not get fixes; please update.
+Security fixes go into the newest Panero release (a public beta). Older releases do not get fixes; please update.
 
 ## Reporting a vulnerability
 

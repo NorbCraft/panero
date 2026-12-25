@@ -1,0 +1,206 @@
+{
+ "id": "p31-dev2",
+ "title": "Panero 0.12.0~dev.2: your dev.1 notes",
+ "summaryTitle": "Panero test 0.12.0~dev.2 (the 0.12.0~dev.1 notes: one viewer and editor, the Open and Save dialog like Panero)",
+ "eyebrow": "Panero · fix round · test build 0.12.0~dev.2 · 2026-12-22",
+ "heading": "One editor, and a dialog that looks like Panero",
+ "lead": "Thank you for testing 0.12.0~dev.1. This build has your notes: <b>Panero Text is the only viewer and editor</b> (Krusader's are gone), the <b>Open and Save dialog looks like Panero</b> with the folder tree, your cloud drives and the path bar, a photo opened from another program shows in a <b>new tab on the left</b>, a second text file <b>comes to the front</b>, and the <b>Name column</b> has its normal width again and can be dragged. <b>Each picture is what Panero showed in its window tests</b> (test folders and files; none of yours). Mark each <b>Accept</b> or <b>Reject</b>, try the things at the end with the installed build, and answer the two questions. Then press <b>Submit</b>.",
+ "facts": [
+  [
+   "auto",
+   "pictures and things to try"
+  ],
+  [
+   "1,682",
+   "window-test checks passed"
+  ],
+  [
+   "4,700",
+   "lines of the old viewer and editor removed"
+  ]
+ ],
+ "setup": {
+  "title": "Install (for the things to try)",
+  "items": [
+   {
+    "heading": "The installed Panero (.deb)",
+    "cmd": "sudo apt install ~/Projects/panero/dist/panero_0.12.0~dev.2-1_amd64.deb",
+    "hint": "Close Panero first and start it again afterwards: the dialogs of other programs connect cloud drives through the running Panero, and an older one cannot do that yet. Your settings, tabs and shortcuts stay. To go back: <code>sudo apt install ~/Projects/panero/dist/panero_0.12.0~dev.1-1_amd64.deb</code>."
+   },
+   {
+    "heading": "Two text files to try (a folder in Downloads; nothing of yours is changed)",
+    "cmd": "mkdir -p ~/Downloads/panero-text-try && cd ~/Downloads/panero-text-try && printf '# Shopping\\n\\n- **bread**\\n- milk\\n' > notes.md && seq 1 500 | sed 's/^/line /' > long.txt && head -c 5000 /dev/urandom > data.bin && echo ready",
+    "hint": "Delete the folder afterwards (Shift+F8 in Panero, or <code>rm -r ~/Downloads/panero-text-try</code>)."
+   }
+  ]
+ },
+ "checks": [
+  {
+   "sub": "The Open and Save dialog of other programs"
+  },
+  {
+   "id": "D1",
+   "what": "Open: the sidebar, the path bar and the columns of Panero",
+   "how": "Pinned, Recent, Cloud, Devices and the folder tree on the left as in the main window; the path bar on top (click a folder in it, or Ctrl+L to type); New Folder and hidden files at the top right.",
+   "img": {
+    "src": "build/dialog-page-light-shots/open.png",
+    "alt": "Panero's Open dialog with Pinned, Cloud, Devices and Folders on the left"
+   }
+  },
+  {
+   "id": "D2",
+   "what": "Save",
+   "how": "The name, the kinds of file the program offers, and its extra choices (here Encoding) at the bottom.",
+   "img": {
+    "src": "build/dialog-page-light-shots/save.png",
+    "alt": "Panero's Save dialog with the name and the choices at the bottom"
+   }
+  },
+  {
+   "id": "D3",
+   "what": "The same in dark",
+   "how": "The dialog follows Panero's own look (light, dark or as the desktop).",
+   "img": {
+    "src": "build/dialog-page-dark-shots/save.png",
+    "alt": "The Save dialog in dark"
+   }
+  },
+  {
+   "id": "D4",
+   "what": "A cloud drive in the dialog",
+   "how": "A click connects the drive when it is not connected. The path starts with the drive's name.",
+   "img": {
+    "src": "build/chooser-c-shots/c2-connected.png",
+    "alt": "The dialog showing the folders of a cloud drive"
+   }
+  },
+  {
+   "id": "D5",
+   "what": "Above the program's window",
+   "how": "On Zorin's Wayland desktop the dialog belongs to the program that asked: it stays above its window, has the keyboard, and closes with it.",
+   "img": {
+    "src": "build/wayland-portal-shots/a2-gtk4-save.png",
+    "resize": "1200x",
+    "alt": "The dialog above another program's window on the desktop"
+   }
+  },
+  {
+   "sub": "Panero Text, the only viewer and editor"
+  },
+  {
+   "id": "V1",
+   "what": "A file that is not text shows its bytes",
+   "how": "In place of Krusader's viewer: F3 on any other file. Nothing is changed.",
+   "img": {
+    "src": "build/text-shots/14-not-text.png",
+    "alt": "Panero Text showing the bytes of a file"
+   }
+  },
+  {
+   "id": "V2",
+   "what": "Files on servers and phones",
+   "how": "Panero Text works on a copy and sends it back when you save; when the file there was changed meanwhile, it asks.",
+   "img": {
+    "src": "build/view-edit-shots/04-changed-there.png",
+    "alt": "Panero Text asking about a file that was changed on the server meanwhile",
+    "crop": "1100x800+0+0"
+   }
+  },
+  {
+   "sub": "Your other notes"
+  },
+  {
+   "id": "F1",
+   "what": "The Name column",
+   "how": "Your note on F1: the normal width again at the start; you can drag it wider, as far as the longest name needs and no further.",
+   "img": {
+    "src": "build/search-shots/06b-name-wide.png",
+    "alt": "Find's results with the Name column dragged wider",
+    "crop": "1280x800+159+99"
+   }
+  },
+  {
+   "id": "F2",
+   "what": "A photo from another program: a new tab on the left",
+   "how": "Double-click in Photos goes to its folder in a new tab of the left panel; the tabs you had stay. (A second Panero would have its own tabs, Undo and settings, so a tab is the better way.)",
+   "img": {
+    "src": "build/tree-look-shots/tree-running.png",
+    "crop": "1280x800+159+99",
+    "alt": "Panero with the photo's folder in a new tab of the left panel"
+   }
+  },
+  {
+   "sub": "To try with the installed build"
+  },
+  {
+   "id": "X1",
+   "what": "The dialog in Firefox",
+   "how": "Your X2 problem: the command on the last page could not work, that was my mistake. Now with the real program: Settings › Desktop Integration has the dialog switched on already. In Firefox press <b>Ctrl+O</b>, then <b>Ctrl+S</b> on a page. Does Panero's dialog open, above Firefox, and does the file arrive where you saved it?"
+  },
+  {
+   "id": "X2",
+   "what": "A cloud drive in the dialog",
+   "how": "In the same dialog click one of your cloud drives on the left and open a small file from it."
+  },
+  {
+   "id": "X3",
+   "what": "Panero Text: the second file",
+   "how": "Your X4 problem: when Panero Text was open already, the next file opened behind the other windows. In <code>~/Downloads/panero-text-try</code> press F4 on long.txt, go back to Panero, press F3 on notes.md: Panero Text comes to the front with both as tabs. F3 on data.bin shows its bytes. If something is still wrong with your own files, write which file in the note."
+  },
+  {
+   "id": "X4",
+   "what": "A photo from Files",
+   "how": "Open a photo from GNOME's Files, double-click it in Photos: Panero shows its folder in a new tab on the left."
+  },
+  {
+   "id": "X5",
+   "what": "Anything still wrong?",
+   "how": "Anything that looks or works oddly: write it in the note."
+  }
+ ],
+ "questions": [
+  {
+   "group": "The dialog",
+   "id": "Q1",
+   "title": "A preview of the chosen picture in the dialog?",
+   "ctx": "When you choose photos to upload, names alone can be hard to tell apart.",
+   "options": [
+    {
+     "v": "a",
+     "label": "Yes, a small preview at the side for pictures, later",
+     "det": "Goes on the list for after the review; it can be hidden.",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "Thumbnails in the list instead",
+     "det": "A thumbnail view as in the panels, with a button to switch."
+    },
+    {
+     "v": "c",
+     "label": "No, as it is",
+     "det": "Names, sizes and dates only."
+    }
+   ]
+  },
+  {
+   "group": "Next",
+   "id": "N1",
+   "title": "This round done?",
+   "ctx": "After it, a different agent reviews everything since the public beta (the prompt is ready).",
+   "options": [
+    {
+     "v": "a",
+     "label": "Yes: merge into main and start the full review",
+     "det": "Small problems from this page go into the review's fixes.",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "Another round first (0.12.0~dev.3)",
+     "det": "Fix what this page finds, then ask again."
+    }
+   ]
+  }
+ ]
+}

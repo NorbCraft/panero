@@ -54,6 +54,8 @@ bool waitForUndo()
 
 bool runJob(KJob *job)
 {
+    job->setAutoDelete(false); // its error() is read afterwards
+    job->setParent(qApp);
     QSignalSpy spy(job, &KJob::result);
     const bool ok = spy.wait(15000);
     // FileUndoManager adds the command right after the job's result
@@ -84,6 +86,7 @@ void PaneroJobsTest::initTestCase()
     QVERIFY(s_home && s_home->isValid());
     m_dir = s_home->path() + QStringLiteral("/work");
     QVERIFY(QDir().mkpath(m_dir));
+    PaneroUndo::self(); // (first: it brings an interface of its own)
     KIO::FileUndoManager::self()->setUiInterface(new YesUi);
 }
 
@@ -149,8 +152,11 @@ void PaneroJobsTest::undoMoveRenameCopyMkdir()
     QVERIFY(QFile::exists(sub + QStringLiteral("/a.txt")));
     QVERIFY(PaneroUndo::self()->isUndoAvailable());
     QVERIFY(PaneroUndo::self()->undoText().contains(QLatin1String("Move")));
+    QSignalSpy said(PaneroUndo::self(), &PaneroUndo::stepUndone); // the message after it
     QVERIFY(waitForUndo());
     QTRY_VERIFY(QFile::exists(a));
+    QTRY_COMPARE(said.count(), 1);
+    QCOMPARE(said.first().first().toString(), QStringLiteral("Move"));
     QVERIFY(!QFile::exists(sub + QStringLiteral("/a.txt")));
 
     // rename (F2 records it like this), undo: old name
@@ -197,8 +203,12 @@ void PaneroJobsTest::undoTrash()
         QSKIP(qPrintable(QStringLiteral("no trash here: ") + trash->errorString()));
     QVERIFY(!QFile::exists(c));
     QVERIFY(QDir(s_home->path() + QStringLiteral("/data/Trash/files")).entryList(QDir::Files).contains(QStringLiteral("c.txt")));
+    PaneroUndo::self()->noteTrashed({QUrl::fromLocalFile(c)});
+    QSignalSpy said(PaneroUndo::self(), &PaneroUndo::stepUndone);
     QVERIFY(waitForUndo());
     QTRY_VERIFY(QFile::exists(c));
+    QTRY_COMPARE(said.count(), 1); // "“c.txt” restored from the Trash"
+    QCOMPARE(said.first().at(1).value<QList<QUrl>>(), QList<QUrl>{QUrl::fromLocalFile(c)});
 #endif
 }
 

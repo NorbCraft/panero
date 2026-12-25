@@ -7,6 +7,8 @@
 #ifndef PANERODEFAULTFILEMANAGER_H
 #define PANERODEFAULTFILEMANAGER_H
 
+#include "paneroinstance.h"
+
 #include <QObject>
 #include <QString>
 #include <QStringList>
@@ -40,14 +42,14 @@ public Q_SLOTS:
  *    ~/.config/mimeapps.list, remembering the entry that was there;
  *  - answers org.freedesktop.FileManager1 while it runs, and a D-Bus activation
  *    file in ~/.local/share/dbus-1/services starts it when it does not (or the
- *    system's file manager when Panero is no longer installed);
- *  - opens a folder passed on the command line in the running window.
+ *    system's file manager when Panero is no longer installed).
  * Off, it puts the folder entry back and removes the activation file. Nothing is
  * changed outside the user's own configuration.
  */
 namespace PaneroDefaultFileManager
 {
-/// The switch (Settings › Desktop Integration).
+/// The switch (Settings › Desktop Integration): turned on, and folders still open in Panero
+/// (~/.config/mimeapps.list): another file manager chosen in the desktop's settings turns it off.
 bool isEnabled();
 /// Turns it on or off. Returns an error to show; empty when done.
 QString setEnabled(bool on);
@@ -55,9 +57,9 @@ QString setEnabled(bool on);
 QString otherFileManagerName();
 /// Main window ready: offers FileManager1 when the switch is on.
 void startService();
-/// A folder (or file) given on the command line while a Panero window runs and the
-/// switch is on: shows it there. True when the running Panero took it.
-bool openInRunning(const QString &url, const QString &activationToken);
+/// What another start of Panero handed over: its folders in tabs, files in their folders,
+/// and the window to the front.
+void show(const PaneroInstance::Launch &launch);
 }
 
 #endif // PANERODEFAULTFILEMANAGER_H

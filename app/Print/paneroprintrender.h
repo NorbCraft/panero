@@ -27,12 +27,15 @@ struct Photo {
     QImage image; ///< sRGB, turned upright, with a saved edit applied
     QSize pixels; ///< the photo's full size as it prints
     bool edited = false; ///< a saved edit (RAW sidecar) was applied
-    QString error;
+    QString error; ///< why it cannot be read; may be empty
 };
 
 /// Decodes @p path within @p bounds (empty: full resolution) and applies a
 /// saved RAW edit, as the viewer shows the photo.
 Photo load(const QString &path, const QSize &bounds);
+
+/// "beach.jpg" could not be read, nothing was printed or saved, and @p reason.
+QString unreadable(const QString &path, const QString &reason);
 
 /// The part of @p photo inside the item's frame, scaled to @p ppi at most
 /// (never enlarged). With @p wholeFrame and "fit", the white bands are
@@ -52,7 +55,8 @@ void paintSheet(QPainter &painter, const PaneroPrintLayout &layout, int sheet, c
 /// Progress: (done, total); returning false cancels.
 using Progress = std::function<bool(int, int)>;
 
-/// Full-resolution cut images of all items (one per item), as printed.
+/// Full-resolution cut images of all items (one per item), as printed. All at once: for
+/// a few photos; the outputs below read them sheet by sheet.
 /// Empty with @p error set when a photo cannot be read.
 /// @p ppi: the output resolution (photos with more pixels are reduced to it).
 Images prepare(const PaneroPrintLayout &layout, const Progress &progress, QString *error, bool wholeFrame = false,
@@ -60,7 +64,12 @@ Images prepare(const PaneroPrintLayout &layout, const Progress &progress, QStrin
 
 /// Writes all sheets as a PDF to @p file at @p ppi (DOC-4: 300 for the
 /// original quality, less for a smaller file). Returns an error text or empty.
-QString writePdf(const PaneroPrintLayout &layout, const QString &file, const Progress &progress, double ppi = PaneroPrintLayout::outputPpi);
+/// @p title: the document's title; empty: the name of @p file.
+QString writePdf(const PaneroPrintLayout &layout, const QString &file, const Progress &progress, double ppi = PaneroPrintLayout::outputPpi,
+                 const QString &title = QString());
+/// The PDF that goes to the printer: as writePdf(), but a landscape sheet is turned a quarter
+/// clockwise onto an upright page (D-058 L1), and with @p grey everything is black and white.
+QString writeForPrinter(const PaneroPrintLayout &layout, const QString &file, const Progress &progress, const QString &title, bool grey);
 /// Writes each photo as its own JPEG (copies once each), or each sheet with
 /// @p sheets, to @p files in order: one per photo or sheet (imageCount()).
 /// With @p keepExisting a file that exists stays and the new one gets a free
@@ -69,7 +78,8 @@ QString writeImages(const PaneroPrintLayout &layout, const QStringList &files, b
                     QStringList *written = nullptr);
 /// How many JPEG files writeImages() writes: one per photo, or per sheet.
 int imageCount(const PaneroPrintLayout &layout, bool sheets);
-/// Prints all sheets on @p printer (already set up by the window).
+/// Prints all sheets on @p printer (already set up by the window). Where there is CUPS,
+/// PaneroPrintJob prints instead: it knows whether the printer took the pages.
 QString print(QPrinter *printer, const PaneroPrintLayout &layout, const Progress &progress);
 
 /// Sets up @p printer for @p layout: full page, the paper upright (a

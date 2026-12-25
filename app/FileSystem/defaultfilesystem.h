@@ -13,6 +13,7 @@
 
 #include <memory>
 
+#include <QElapsedTimer>
 #include <QFileSystemWatcher>
 #include <QTimer>
 
@@ -42,7 +43,8 @@ public:
     void copyFiles(const QList<QUrl> &urls, const QUrl &destination,
                            KIO::CopyJob::CopyMode mode = KIO::CopyJob::Copy,
                            bool showProgressInfo = true,
-                           JobMan::StartMode startMode = JobMan::Default) override;
+                           JobMan::StartMode startMode = JobMan::Default,
+                           const QList<QUrl> &madeFolders = QList<QUrl>()) override;
     KIO::DropJob *dropFiles(const QUrl &destination, QDropEvent *event, QWidget *targetWidget) override;
 
     void addFiles(const QList<QUrl> &fileUrls, KIO::CopyJob::CopyMode mode,
@@ -54,7 +56,12 @@ public:
     bool canMoveToTrash(const QStringList &) const override { return isLocal(); }
 
     QString mountPoint() const override { return _mountPoint; }
-    bool hasAutoUpdate() const override { return !_watcher.isNull(); }
+    bool hasAutoUpdate() const override
+    {
+        // without a file watcher of the kernel (the user's limit is used up) KDirWatch looks at
+        // the folder's date only, and a file that has grown keeps its first size (review 1-9)
+        return _watcher && _watcher->internalMethod() == KDirWatch::INotify;
+    }
     void updateFilesystemInfo() override;
 
 protected:
@@ -100,7 +107,18 @@ private:
     QString realPath();
     static QUrl resolveRelativePath(const QUrl &url);
 
+    /// The folder changed: reads it again, but in a large one, where that takes a moment, not
+    /// more often than the reading allows (another program adds file after file)
+    void refreshChanged();
+    void catchUp() override;
+    qint64 _folderTime = 0;            // the folder's time of change (ns) when it was read
+    QTimer *_catchUpTimer = nullptr;
+    QTimer *_changedTimer = nullptr;
+    qint64 _readTook = 0;         // ms, the reading and showing for the last change
+    QElapsedTimer _readAt;        // … since its end
+
     QPointer<KDirWatch> _watcher; // dir watcher used to detect changes in the current dir
+    QString _watchedPath;         // … its real path
     bool _listError;              // for async operation, return list job result
     QString _mountPoint;          // the mount point of the current dir
     // Panero: shown cloud folder

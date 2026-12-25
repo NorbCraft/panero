@@ -29,7 +29,6 @@ add_subdirectory(ImageViewer)
 add_subdirectory(Print)
 add_subdirectory(Help)
 add_subdirectory(Konfigurator)
-add_subdirectory(KViewer)
 add_subdirectory(JobMan)
 add_subdirectory(Locate)
 add_subdirectory(MountMan)
@@ -89,6 +88,7 @@ set(krusader_SRCS
     panelmanager.cpp
     krservices.cpp
     main.cpp
+    panerosessionend.cpp
     krusaderview.cpp
     krusader.cpp
     krslots.cpp
@@ -96,14 +96,16 @@ set(krusader_SRCS
     paneroimport.cpp
     paneroimageviewerservice.cpp
     paneroviewercontroller.cpp
+    panerofileopener.cpp
     paneroprogramtoolhost.cpp
     panerophotorotation.cpp
     panerophotoeditpaste.cpp
     panerosendmail.cpp
     panerosendmailcommand.cpp
-    panerosharelink.cpp
+    paneromainnotice.cpp
     panerorecent.cpp
     paneroduplicatesview.cpp
+    panerotoollist.cpp
     panerospaceview.cpp
     paneronavigation.cpp
     paneroviewmodeaction.cpp
@@ -116,7 +118,7 @@ qt5_add_resources(krusader_RC_SRCS "${CMAKE_CURRENT_SOURCE_DIR}/resources.qrc" )
 
 if(NOT WIN32)
     # Panero as the default file manager (freedesktop.org, D-048 F1)
-    list(APPEND krusader_SRCS panerodefaultfilemanager.cpp panerodefaultprograms.cpp paneroappimage.cpp)
+    list(APPEND krusader_SRCS paneroprogramplaces.cpp panerodefaultfilemanager.cpp paneroinstance.cpp panerodefaultprograms.cpp paneroappimage.cpp panerodocumentportal.cpp panerosharelink.cpp)
 endif()
 
 if(WIN32)
@@ -141,7 +143,6 @@ target_link_libraries(panero
                       DiskUsage
                       GUI
                       Konfigurator
-                      KViewer
                       MountMan
                       FileSystem
                       PaneroRecentList
@@ -152,7 +153,6 @@ target_link_libraries(panero
                       Locate
                       UserAction
                       ActionMan
-                      KViewer
                       Filter
                       Dialogs
                       GUI
@@ -180,8 +180,6 @@ install(TARGETS panero ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
 install(PROGRAMS io.github.norbcraft.panero.desktop
         DESTINATION ${KDE_INSTALL_APPDIR} )
 install(FILES paneroui.rc
-              panerolisterui.rc
-              paneroviewer.rc
         DESTINATION ${KDE_INSTALL_KXMLGUI5DIR}/panero)
 install(FILES midnight_commander.color
               total_commander.color

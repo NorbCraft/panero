@@ -9,6 +9,7 @@
 
 #include <QList>
 #include <QString>
+#include <QUrl>
 
 /**
  * Which mounts get a drive button (D-019). Pure functions on the mount table
@@ -54,6 +55,12 @@ QString gvfsFolderName(const QString &uri);
 /// The entry among @p entries (the gvfs folder's) that is @p name, also when
 /// only the case differs; empty when there is none.
 QString findGvfsFolder(const QString &name, const QStringList &entries);
+
+/// An address another program or the desktop gives Panero, as Panero opens it (D-069).
+/// GNOME has addresses of its own: trash:///, network:///, computer:///, recent:///, and
+/// a connected phone's mtp://NAME/, which is a folder below @p gvfsFolder.
+/// @p workingFolder: for relative paths.
+QUrl urlFromDesktop(const QString &text, const QString &workingFolder, const QString &gvfsFolder);
 }
 
 #endif // PANERODRIVEFILTER_H

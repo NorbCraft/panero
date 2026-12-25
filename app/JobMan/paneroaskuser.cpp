@@ -5,6 +5,7 @@
 */
 
 #include "paneroaskuser.h"
+#include "paneroundo.h"
 
 #include "../Dialogs/paneropopup.h"
 #include "../Dialogs/paneropopupparts.h"
@@ -222,7 +223,7 @@ Exists buildExists(QWidget *parent, const QString &mine, const QUrl &src, const 
     popup->setMinimumWidth(560);
     popup->setMaximumWidth(660);
 
-    QCheckBox *same = multiple && !itself ? popup->addCheckBox(i18n("Same for the others already there")) : nullptr;
+    QCheckBox *same = multiple && !itself ? popup->addCheckBox(i18n("S&ame for the others already there")) : nullptr;
     // Split and Combine ask by themselves: not taking it stops them
     popup->addButton(src.isEmpty() ? i18n("Stop") : i18n("&Skip"), QIcon(), Skip, PaneroPopup::Cancel);
     if (canReplace)
@@ -281,10 +282,18 @@ QUrl PaneroAskUser::keepBothUrl(const QUrl &dest)
     return result;
 }
 
-void PaneroAskUser::askUserRename(KJob *job, const QString &, const QUrl &src, const QUrl &dest, KIO::RenameDialog_Options options,
+void PaneroAskUser::askUserRename(KJob *job, const QString &, const QUrl &src, const QUrl &dest, KIO::RenameDialog_Options given,
                                   KIO::filesize_t sizeSrc, KIO::filesize_t sizeDest, const QDateTime &, const QDateTime &,
                                   const QDateTime &mtimeSrc, const QDateTime &mtimeDest)
 {
+    KIO::RenameDialog_Options options = given;
+    // a move that tries to rename first does not say that the source is a folder, although
+    // KIO has just looked (copyjob.cpp, slotResultRenaming): it would not be merged
+    if ((options & KIO::RenameDialog_DestIsDirectory) && !(options & KIO::RenameDialog_SourceIsDirectory) && src.isLocalFile()) {
+        const QFileInfo info(src.toLocalFile());
+        if (info.isDir() && !info.isSymLink())
+            options |= KIO::RenameDialog_SourceIsDirectory;
+    }
     const bool srcFolder = options & KIO::RenameDialog_SourceIsDirectory;
     const bool destFolder = options & KIO::RenameDialog_DestIsDirectory;
     const bool trace = qEnvironmentVariableIsSet("PANERO_UI_TRACE");
@@ -301,7 +310,7 @@ void PaneroAskUser::askUserRename(KJob *job, const QString &, const QUrl &src, c
         return;
     }
 
-    const QString mine = isMove(job) ? i18n("The one you move") : i18n("The one you copy");
+    const QString mine = job && job->property("paneroExtract").toBool() ? i18n("The one from the archive") : isMove(job) ? i18n("The one you move") : i18n("The one you copy");
     const Exists e = buildExists(windowFor(job), mine, src, dest, options, sizeSrc, sizeDest, mtimeSrc, mtimeDest);
     const QUrl renamed = e.renamed;
 
@@ -365,6 +374,32 @@ void PaneroAskUser::askUserSkip(KJob *job, KIO::SkipDialog_Options options, cons
 
 void PaneroAskUser::askUserDelete(const QList<QUrl> &urls, DeletionType deletionType, ConfirmationType confirmationType, QWidget *parent)
 {
+    // Ctrl+Z after a copy or a new folder deletes what was made: Panero's question, with
+    // the words for it (KIO's says only "permanently delete")
+    if (deletionType == Delete && PaneroUndo::self()->isAsking()) {
+        const bool folder = PaneroUndo::self()->undoesNewFolder();
+        const int count = int(urls.size());
+        auto *popup = new PaneroPopup(parent ? parent : QApplication::activeWindow(), PaneroPopup::Danger,
+                                      folder ? i18n("Undo: delete the new folder?") : i18np("Undo: delete the copy?", "Undo: delete the %1 copies?", count),
+                                      folder ? i18n("Only when it is empty.") : i18n("The copies are deleted permanently. The originals stay as they are."));
+        popup->setObjectName(QStringLiteral("paneroUndoQuestion"));
+        QStringList names;
+        QSet<QString> folders;
+        for (const QUrl &url : urls) {
+            names << url.adjusted(QUrl::StripTrailingSlash).fileName();
+            if (folder)
+                folders << names.last();
+        }
+        popup->setItems(names, folders);
+        popup->addButton(i18n("Cancel"), QIcon(), 1, PaneroPopup::Cancel);
+        popup->addButton(i18n("&Delete Permanently"), QIcon::fromTheme(QStringLiteral("edit-delete")), 2, PaneroPopup::Primary);
+        QTimer::singleShot(0, popup, [this, popup, urls, deletionType, parent]() {
+            const bool allowed = popup->run() == 2;
+            popup->deleteLater();
+            Q_EMIT askUserDeleteResult(allowed, urls, deletionType, parent);
+        });
+        return;
+    }
     m_kio->askUserDelete(urls, deletionType, confirmationType, parent);
 }
 

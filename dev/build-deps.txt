@@ -27,14 +27,18 @@ libkf5notifications-dev
 libkf5parts-dev
 libkf5solid-dev
 libkf5textwidgets-dev
-libkf5wallet-dev
 libkf5widgetsaddons-dev
 libkf5windowsystem-dev
 libkf5xmlgui-dev
 libkf5guiaddons-dev
+# The columns with facts about files (as in the package); its tools make the test files
+libkf5filemetadata-dev
+libkf5filemetadata-bin
 # Quick View (D-022): code colours; Panero PDF (and Quick View's PDF pages)
 libkf5syntaxhighlighting-dev
 libpoppler-qt5-dev
+# Other programs' dialogs stay above their window on Wayland (D-069)
+libkf5wayland-dev
 # Panero Text (Phase 31): Kate's editor component
 libkf5texteditor-dev
 # Panero Player (and Quick View's audio and video): libmpv, FFmpeg's libraries
@@ -47,6 +51,9 @@ libkf5i18n-dev
 libacl1-dev
 libattr1-dev
 zlib1g-dev
+# For the tests
+qpdf
+ffmpeg
 xvfb
 xauth
 appstream

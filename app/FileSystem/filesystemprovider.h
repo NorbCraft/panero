@@ -42,7 +42,8 @@ public:
     void startCopyFiles(const QList<QUrl> &urls, const QUrl &destination,
                         KIO::CopyJob::CopyMode mode = KIO::CopyJob::Copy,
                         bool showProgressInfo = true,
-                        JobMan::StartMode startMode = JobMan::Default);
+                        JobMan::StartMode startMode = JobMan::Default,
+                        const QList<QUrl> &madeFolders = QList<QUrl>());
 
     /**
      * Handle file dropping. Starts a copy job for copying, moving or linking files to a destination
@@ -63,6 +64,8 @@ public:
     static FileSystem::FS_TYPE getFilesystemType(const QUrl &url);
     /** Get ACL permissions for a file */
     static void getACL(FileItem *file, QString &acl, QString &defAcl);
+    /// The same for a local path. Thread-safe.
+    static void readACL(const QString &path, bool isDir, QString &acl, QString &defAcl);
 
 public slots:
     /**

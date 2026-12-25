@@ -9,6 +9,7 @@
 #include "krarchandler.h"
 
 // QtCore
+#include <QCoreApplication>
 #include <QDebug>
 #include <QDir>
 #include <QElapsedTimer>
@@ -22,25 +23,31 @@
 #include <QCheckBox>
 #include <QHash>
 #include <QLineEdit>
+#include <QMimeDatabase>
 
 #include <KConfigCore/KSharedConfig>
 #include <KI18n/KLocalizedString>
 #include <KIO/Global>
 #include <KIOCore/KProtocolManager>
-#include <KWallet/KWallet>
+#include <KCoreAddons/KShell>
 #include <KWidgetsAddons/KMessageBox>
 #include <utility>
 
 #include "kr7zencryptionchecker.h"
+#include "paneroarchivepasswords.h"
 #include "../krglobal.h"
 #include "../defaults.h"
 #include "../krservices.h"
 #include "../Dialogs/krpleasewait.h"
-#include "../Dialogs/paneropopupparts.h"
+#include "../FileSystem/paneroslowpaths.h"
 #include "../../plugins/krarc/krlinecountingprocess.h"
 
 #ifndef Q_OS_WIN
 #include <cstdio>
+#endif
+#ifdef Q_OS_LINUX
+#include <linux/fs.h>
+#include <sys/ioctl.h>
 #endif
 
 static QStringList arcProtocols = QString("tar;bzip;bzip2;lzma;xz;gzip;krarc;zip").split(';');
@@ -60,6 +67,72 @@ static bool by7z(const QString &type)
 #endif
 }
 
+// A zip with a password goes through 7z where it is there: zip and unzip take a password
+// only on their command line, which every user of the computer can read (D-016 R3). 7z
+// takes only plain characters for a zip; the pop-up offers no others, and a zip made
+// elsewhere with such a password still opens with unzip.
+static bool by7z(const QString &type, const QString &password)
+{
+    return by7z(type) || (type == QLatin1String("zip") && !password.isNull() && KrArcHandler::plainPassword(password)
+                          && (KrServices::cmdExist(QStringLiteral("7z")) || KrServices::cmdExist(QStringLiteral("7za"))));
+}
+
+/// The switch for the password of @p tool. 7z asks for it on its input: @p input.
+static QStringList passwordSwitch(const QString &tool, const QString &password, bool packing, QByteArray *input)
+{
+    if (password.isNull())
+        return {};
+    if (tool == QLatin1String("7z")) {
+        *input = password.toLocal8Bit() + '\n';
+        if (!packing)
+            return {}; // -p without a password would mean an empty one
+        *input += *input; // some versions ask twice
+        return {QStringLiteral("-p")};
+    }
+    if (tool == QLatin1String("zip"))
+        return {QStringLiteral("-P"), password};
+    if (tool == QLatin1String("arj"))
+        return {QStringLiteral("-g") + password};
+    if (tool == QLatin1String("ace") || tool == QLatin1String("rar"))
+        return {QStringLiteral("-p") + password};
+    return {};
+}
+
+/// Starts @p proc and gives it its input; a tool that asks for more gets an end of file,
+/// not a wait without end.
+static bool startWithInput(KProcess &proc, const QByteArray &input)
+{
+    proc.start();
+    if (!proc.waitForStarted())
+        return false;
+    if (!input.isEmpty())
+        proc.write(input);
+    proc.closeWriteChannel();
+    return true;
+}
+
+/// The file in a gzip, bzip2, xz or lzma file: its name without the ending.
+static QString nameInside(const QString &archive)
+{
+    const QString name = QFileInfo(archive).fileName();
+    const int dot = name.lastIndexOf(QLatin1Char('.'));
+    return dot > 0 ? name.left(dot) : i18nc("the file from a compressed file without an ending", "%1 (extracted)", name);
+}
+
+/// "name.zip" in the same folder, else "name (2).zip" …
+static QString freeArchiveName(const QString &path)
+{
+    const QFileInfo info(path);
+    QString base = info.fileName();
+    const QString suffix = QMimeDatabase().suffixForFileName(base).isEmpty() ? info.suffix() : QMimeDatabase().suffixForFileName(base);
+    if (!suffix.isEmpty() && base.size() > suffix.size() + 1)
+        base.chop(suffix.size() + 1);
+    QString free = path;
+    for (int n = 2; QFileInfo::exists(free); ++n)
+        free = info.absolutePath() + QStringLiteral("/%1 (%2)%3").arg(base).arg(n).arg(suffix.isEmpty() ? QString() : QLatin1Char('.') + suffix);
+    return free;
+}
+
 // Windows' tar (bsdtar) reports the files it adds or extracts on stderr
 static bool progressOnStderr(const QString &type)
 {
@@ -71,8 +144,30 @@ static bool progressOnStderr(const QString &type)
 #endif
 }
 
+bool KrArcObserver::moveIntoPlace(const QString &work, const QString &dest)
+{
+    const QFileInfoList items = QDir(work).entryInfoList(QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot);
+    for (const QFileInfo &item : items) {
+        const QString place = dest + QLatin1Char('/') + item.fileName();
+        const QFileInfo there(place);
+        if (there.exists() || there.isSymLink()) {
+            error(i18n("“%1” is already there.", item.fileName()));
+            return false;
+        }
+        if (!QDir().rename(item.filePath(), place)) {
+            error(i18n("“%1” could not be moved to its place.", item.fileName()));
+            return false;
+        }
+    }
+    return true;
+}
+
 QMap<QString, QString>* KrArcHandler::slaveMap = nullptr;
-KWallet::Wallet * KrArcHandler::wallet = nullptr;
+
+bool KrArcHandler::plainPassword(const QString &password)
+{
+    return std::all_of(password.cbegin(), password.cend(), [](QChar c) { return c.unicode() >= 0x20 && c.unicode() < 0x7f; });
+}
 
 KrArcHandler::KrArcHandler(QObject *parent) : QObject(parent)
 {
@@ -235,9 +330,9 @@ qulonglong KrArcHandler::arcFileCount(const QString& archive, const QString& typ
 
     // set the right lister to do the job
     QStringList lister;
-    const QString tool = by7z(type) ? QStringLiteral("7z") : type;
+    const QString tool = by7z(type, password) ? QStringLiteral("7z") : type;
 
-    if (by7z(type)) lister << find7zExecutable() << "-ba" << "-y" << "l"; // -ba: one line per entry
+    if (tool == "7z" && type != "7z") lister << find7zExecutable() << "-ba" << "-y" << "l"; // -ba: one line per entry
     else if (type == "zip") lister << KrServices::fullPathName("unzip") << "-ZTs";
     else if (type == "tar") lister << KrServices::fullPathName("tar") << "-tvf";
     else if (type == "tgz") lister << KrServices::fullPathName("tar") << "-tvzf";
@@ -260,27 +355,24 @@ qulonglong KrArcHandler::arcFileCount(const QString& archive, const QString& typ
     else if (type == "7z")  lister << find7zExecutable() << "-y" << "l";
     else return 0L;
 
-    if (!password.isNull()) {
-        if (type == "arj")
-            lister << QString("-g%1").arg(password);
-        if (type == "ace" || type == "rar" || tool == "7z")
-            lister << QString("-p%1").arg(password);
-    }
+    QByteArray input;
+    if (tool != "zip") // unzip lists without the password
+        lister << passwordSwitch(tool, password, false, &input);
 
     // tell the user to wait
     observer->subJobStarted(i18n("Counting files in archive"), 0);
 
     // count the number of files in the archive
     qulonglong count = 1;
-    KProcess list;
+    KrLinecountingProcess list;
+    list.disconnect(); // what it prints is read at the end
     list << lister << archive;
     if (type == "ace" && QFile("/dev/ptmx").exists())     // Don't remove, unace crashes if missing!!!
         list.setStandardInputFile("/dev/ptmx");
     list.setOutputChannelMode(KProcess::SeparateChannels); // without this output redirection has no effect
-    list.start();
     // TODO make use of asynchronous process starting. waitForStarted(int msec = 30000) is blocking
     // it would be better to connect to started(), error() and finished()
-    if (list.waitForStarted()) while (list.state() == QProcess::Running) {
+    if (startWithInput(list, input)) while (list.state() == QProcess::Running) {
             observer->processEvents();
             if (observer->wasCancelled())
                 list.kill();
@@ -308,7 +400,7 @@ bool KrArcHandler::unpack(QString archive, const QString& type, const QString& p
     KConfigGroup group(krConfig, "Archives");
     if (group.readEntry("Test Before Unpack", _TestBeforeUnpack)) {
         // test first - or be sorry later...
-        if (type != "rpm" && type != "deb" && !test(archive, type, password, observer, 0)) {
+        if (!test(archive, type, password, observer, 0)) {
             observer->error(i18n("Failed to unpack %1.", archive));
             return false;
         }
@@ -321,13 +413,27 @@ bool KrArcHandler::unpack(QString archive, const QString& type, const QString& p
     if (count == 1)
         count = 0;
 
-    // choose the right packer for the job
-    QString cpioName;
-    QStringList packer;
+    // Panero (review 1-2, 1-6, 1-11): everything goes into a hidden folder in the
+    // destination first. What is there already stays until the archive is unpacked, the
+    // observer asks before anything is replaced, and cancelling or a damaged archive
+    // leaves nothing behind. On a cloud or network drive it is in the temporary folder:
+    // half a tree is not uploaded and then renamed.
+    QTemporaryDir work((PaneroSlowPaths::isSlowPath(dest) ? QDir::tempPath() : dest) + QStringLiteral("/.panero-extract-%1-XXXXXX").arg(QCoreApplication::applicationPid()));
+    if (!work.isValid()) {
+        observer->detailedError(i18n("Failed to unpack %1.", archive), i18n("Nothing can be written in %1.", dest));
+        return false;
+    }
 
-    const QString tool = by7z(type) ? QStringLiteral("7z") : type;
+    // choose the right packer for the job
+    QStringList packer;
+    // rpm and deb: their content goes straight into cpio or tar (review 1-10: before, through
+    // one file with a fixed name for all of them)
+    KrLinecountingProcess converter;
+    bool converted = false;
+
+    const QString tool = by7z(type, password) ? QStringLiteral("7z") : type;
     // set the right packer to do the job
-    if (by7z(type)) packer << find7zExecutable() << "-y" << "-bb1" << "x"; // -bb1: a line per file (progress)
+    if (tool == "7z" && type != "7z") packer << find7zExecutable() << "-y" << "-bb1" << "x"; // -bb1: a line per file (progress)
     else if (type == "zip") packer << KrServices::fullPathName("unzip") << "-o";
     else if (type == "tar") packer << KrServices::fullPathName("tar") << "-xvf";
     else if (type == "tgz") packer << KrServices::fullPathName("tar") << "-xvzf";
@@ -349,58 +455,31 @@ bool KrArcHandler::unpack(QString archive, const QString& type, const QString& p
             packer << KrServices::fullPathName("unarj") << "x";
     } else if (type == "7z")  packer << find7zExecutable() << "-y" << "x";
     else if (type == "rpm") {
-        // TODO use QTemporaryFile (setAutoRemove(false) when asynchrone)
-        cpioName = QDir::tempPath() + QStringLiteral("/contents.cpio");
-
-        KrLinecountingProcess cpio;
-        cpio << KrServices::fullPathName("rpm2cpio") << archive;
-        cpio.setStandardOutputFile(cpioName); // TODO maybe no tmpfile but a pipe (setStandardOutputProcess(packer))
-        cpio.start();
-        if (!cpio.waitForFinished() || cpio.exitStatus() != QProcess::NormalExit || !checkStatus("cpio", cpio.exitCode())) {
-            observer->detailedError(i18n("Failed to convert rpm (%1) to cpio.", archive), cpio.getErrorMsg());
-            return 0;
-        }
-
-        archive = cpioName;
-        packer << KrServices::fullPathName("cpio") << "--force-local" << "--no-absolute-filenames" <<  "-iuvdF";
+        converter << KrServices::fullPathName("rpm2cpio") << archive;
+        converted = true;
+        packer << KrServices::fullPathName("cpio") << "--no-absolute-filenames" << "-iuvd";
     } else if (type == "deb") {
-        // TODO use QTemporaryFile (setAutoRemove(false) when asynchrone)
-        cpioName = QDir::tempPath() + QStringLiteral("/contents.tar");
-
-        KrLinecountingProcess dpkg;
-        dpkg << KrServices::fullPathName("dpkg") << "--fsys-tarfile" << archive;
-        dpkg.setStandardOutputFile(cpioName); // TODO maybe no tmpfile but a pipe (setStandardOutputProcess(packer))
-        dpkg.start();
-        if (!dpkg.waitForFinished() || dpkg.exitStatus() != QProcess::NormalExit || !checkStatus("deb", dpkg.exitCode())) {
-            observer->detailedError(i18n("Failed to convert deb (%1) to tar.", archive), dpkg.getErrorMsg());
-            return 0;
-        }
-
-        archive = cpioName;
-        packer << KrServices::fullPathName("tar") << "xvf";
+        converter << KrServices::fullPathName("dpkg") << "--fsys-tarfile" << archive;
+        converted = true;
+        packer << KrServices::fullPathName("tar") << "-xvf" << "-";
     } else return false;
 
-    if (!password.isNull()) {
-        if (tool == "zip")
-            packer << "-P" << password;
-        if (type == "arj")
-            packer << QString("-g%1").arg(password);
-        if (type == "ace" || type == "rar" || tool == "7z")
-            packer << QString("-p%1").arg(password);
-    }
+    QByteArray input;
+    packer << passwordSwitch(tool, password, false, &input);
 
     // unpack the files
     KrLinecountingProcess proc;
-    proc << packer << archive;
-    if (tool == "bzip2" || tool == "gzip" || tool == "lzma" || tool == "xz") {
-        QString arcname = archive.mid(archive.lastIndexOf("/") + 1);
-        if (arcname.contains(".")) arcname = arcname.left(arcname.lastIndexOf("."));
-            proc.setStandardOutputFile(dest + '/' + arcname);
-    }
+    proc << packer;
+    if (converted)
+        converter.setStandardOutputProcess(&proc);
+    else
+        proc << archive;
+    if (tool == "bzip2" || tool == "gzip" || tool == "lzma" || tool == "xz")
+        proc.setStandardOutputFile(work.filePath(nameInside(archive)));
     if (type == "ace" && QFile("/dev/ptmx").exists())    // Don't remove, unace crashes if missing!!!
         proc.setStandardInputFile("/dev/ptmx");
 
-    proc.setWorkingDirectory(dest);
+    proc.setWorkingDirectory(work.path());
 
     // tell the user to wait
     observer->subJobStarted(i18n("Unpacking File(s)"), count);
@@ -411,28 +490,45 @@ bool KrArcHandler::unpack(QString archive, const QString& type, const QString& p
     }
 
     // start the unpacking process
-    proc.start();
     // TODO make use of asynchronous process starting. waitForStarted(int msec = 30000) is blocking
     // it would be better to connect to started(), error() and finished()
-    if (proc.waitForStarted())
+    bool started;
+    if (converted) {
+        converter.start();
+        proc.start(); // its input is the converter's output
+        started = proc.waitForStarted();
+    } else {
+        started = startWithInput(proc, input);
+    }
+    if (started)
         while (proc.state() == QProcess::Running) {
             observer->processEvents();
-            if (observer->wasCancelled())
+            if (observer->wasCancelled()) {
+                converter.kill();
                 proc.kill();
+            }
         }
     ; // busy wait - need to find something better...
     observer->subJobStopped();
 
-    if (!cpioName.isEmpty())
-        QFile(cpioName).remove();      /* remove the cpio file */
+    if (converted) {
+        if (converter.state() != QProcess::NotRunning)
+            converter.waitForFinished(-1); // cpio and tar read to the end: it is done
+        if (!observer->wasCancelled() && (converter.exitStatus() != QProcess::NormalExit || converter.exitCode() != 0)) {
+            observer->detailedError(i18n("Failed to unpack %1.", archive), converter.getErrorMsg());
+            return false;
+        }
+    }
 
     // check the return value
-    if (proc.exitStatus() != QProcess::NormalExit || !checkStatus(tool, proc.exitCode())) {
+    if (!started || proc.exitStatus() != QProcess::NormalExit || !checkStatus(tool, proc.exitCode())) {
         observer->detailedError(i18n("Failed to unpack %1.", archive),
                                 observer->wasCancelled() ? i18n("User cancelled.") : proc.getErrorMsg());
         return false;
     }
-    return true; // SUCCESS
+    if (observer->wasCancelled())
+        return false;
+    return observer->moveIntoPlace(work.path(), dest);
 }
 
 bool KrArcHandler::test(const QString& archive, const QString& type, const QString& password, KrArcObserver *observer, qulonglong count)
@@ -440,9 +536,9 @@ bool KrArcHandler::test(const QString& archive, const QString& type, const QStri
     // choose the right packer for the job
     QStringList packer;
 
-    const QString tool = by7z(type) ? QStringLiteral("7z") : type;
+    const QString tool = by7z(type, password) ? QStringLiteral("7z") : type;
     // set the right packer to do the job
-    if (by7z(type)) packer << find7zExecutable() << "-y" << "-bb1" << "t";
+    if (tool == "7z" && type != "7z") packer << find7zExecutable() << "-y" << "-bb1" << "t";
     else if (type == "zip") packer << KrServices::fullPathName("unzip") << "-t";
     else if (type == "tar") packer << KrServices::fullPathName("tar") << "-tvf";
     else if (type == "tgz") packer << KrServices::fullPathName("tar") << "-tvzf";
@@ -460,16 +556,12 @@ bool KrArcHandler::test(const QString& archive, const QString& type, const QStri
     else if (type == "arj") packer << KrServices::fullPathName(KrServices::cmdExist("arj") ? "arj" : "unarj") << "t";
     else if (type == "cpio") packer << KrServices::fullPathName("cpio") << "--only-verify-crc" << "-tvF";
     else if (type == "7z")  packer << find7zExecutable() << "-y" << "t";
+    else if (type == "deb") packer << KrServices::fullPathName("dpkg") << "-c"; // reads all of the package's files
+    else if (type == "rpm") packer << KrServices::fullPathName("rpm") << "-K" << "--nosignature"; // its checksums
     else return false;
 
-    if (!password.isNull()) {
-        if (tool == "zip")
-            packer << "-P" << password;
-        if (type == "arj")
-            packer << QString("-g%1").arg(password);
-        if (type == "ace" || type == "rar" || tool == "7z")
-            packer << QString("-p%1").arg(password);
-    }
+    QByteArray input;
+    packer << passwordSwitch(tool, password, false, &input);
 
     // unpack the files
     KrLinecountingProcess proc;
@@ -487,10 +579,9 @@ bool KrArcHandler::test(const QString& archive, const QString& type, const QStri
     }
 
     // start the unpacking process
-    proc.start();
     // TODO make use of asynchronous process starting. waitForStarted(int msec = 30000) is blocking
     // it would be better to connect to started(), error() and finished()
-    if (proc.waitForStarted())
+    if (startWithInput(proc, input))
         while (proc.state() == QProcess::Running) {
             observer->processEvents();
             if (observer->wasCancelled())
@@ -536,13 +627,52 @@ bool packerReads(qint64 pid, const QString &base, const QString &skip, QString *
 } // namespace
 #endif
 
-bool KrArcHandler::pack(QStringList fileNames, QString type, const QString& dest, qulonglong count, QMap<QString, QString> extraProps, KrArcObserver *observer,
-                        qulonglong bytes)
+/// A copy of the archive @p from as the new file @p to. In blocks: a large one can be
+/// cancelled, and Panero's window waits for the end of this thread (review 1-19).
+static bool copyArchive(const QString &from, const QString &to, KrArcObserver *observer)
 {
+    QFile in(from);
+    QFile out(to);
+    if (!in.open(QIODevice::ReadOnly) || !out.open(QIODevice::WriteOnly))
+        return false;
+#ifdef Q_OS_LINUX
+    if (::ioctl(out.handle(), FICLONE, in.handle()) == 0) // the same blocks of the disk (Btrfs, XFS): done at once
+        return out.setPermissions(in.permissions());
+#endif
+    const QString name = QFileInfo(from).fileName();
+    const qulonglong size = qulonglong(in.size());
+    QByteArray block(4 << 20, Qt::Uninitialized);
+    qulonglong done = 0;
+    QElapsedTimer said;
+    said.start();
+    for (;;) {
+        observer->processEvents();
+        if (observer->wasCancelled())
+            return false;
+        const qint64 length = in.read(block.data(), block.size());
+        if (length < 0 || (length > 0 && out.write(block.constData(), length) != length))
+            return false;
+        if (length == 0)
+            break;
+        done += qulonglong(length);
+        if (said.elapsed() >= 250) {
+            said.restart();
+            observer->bytesProgress(done, size, name, 0);
+        }
+    }
+    return out.flush() && out.setPermissions(in.permissions());
+}
+
+bool KrArcHandler::pack(QStringList fileNames, QString type, const QString& dest, qulonglong count, QMap<QString, QString> extraProps, KrArcObserver *observer,
+                        const QString &source, qulonglong bytes)
+{
+    const QString given = extraProps.value(QStringLiteral("Password"));
+    const QString existing = extraProps.value(QStringLiteral("Existing"));
     // set the right packer to do the job
     QStringList packer;
 
-    if ((type == "zip" || type == "cbz") && by7z(QStringLiteral("zip"))) {
+    const bool zipBy7z = by7z(QStringLiteral("zip"), given.isEmpty() ? QString() : given);
+    if ((type == "zip" || type == "cbz") && zipBy7z) {
         packer << find7zExecutable() << "-tzip" << "-y" << "-bb1" << "a"; // folders with their content
         type = "zip";
     } else if (type == "zip") {
@@ -578,27 +708,19 @@ bool KrArcHandler::pack(QStringList fileNames, QString type, const QString& dest
     } else return false;
 
     QString password;
-    const QString tool = by7z(type) ? QStringLiteral("7z") : type;
+    const QString tool = by7z(type) || (type == "zip" && zipBy7z) ? QStringLiteral("7z") : type;
+    QByteArray input;
 
     if (extraProps.count("Password") > 0) {
         password = extraProps[ "Password" ];
 
         if (!password.isNull()) {
-            if (tool == "7z")
-                packer << QString("-p%1").arg(password);
-            else if (type == "zip")
-                packer << "-P" << password;
-            else if (type == "arj")
-                packer << QString("-g%1").arg(password);
-            else if (type == "ace" || type == "7z")
-                packer << QString("-p%1").arg(password);
-            else if (type == "rar") {
-                if (extraProps.count("EncryptHeaders") > 0)
-                    packer << QString("-hp%1").arg(password);
-                else
-                    packer << QString("-p%1").arg(password);
-            } else
+            const QStringList given = type == "rar" && extraProps.count("EncryptHeaders") > 0
+                ? QStringList {QStringLiteral("-hp") + password}
+                : passwordSwitch(tool, password, true, &input);
+            if (given.isEmpty())
                 password.clear();
+            packer << given;
         }
     }
 
@@ -634,8 +756,16 @@ bool KrArcHandler::pack(QStringList fileNames, QString type, const QString& dest
         }
     }
 
-    if (extraProps.count("CommandLineSwitches") > 0)
-        packer << QString("%1").arg(extraProps[ "CommandLineSwitches" ]);
+    if (extraProps.count("CommandLineSwitches") > 0) {
+        // several options, as they are written in a terminal (review 1-22)
+        KShell::Errors wrong = KShell::NoError;
+        const QStringList switches = KShell::splitArgs(extraProps[ "CommandLineSwitches" ], KShell::NoOptions, &wrong);
+        if (wrong != KShell::NoError) {
+            observer->detailedError(i18n("Failed to pack %1.", dest), i18n("Check the quotation marks in the packer options."));
+            return false;
+        }
+        packer << switches;
+    }
 
     // Panero (25A, the owner's bug): the packer writes into a hidden folder next to
     // the archive and only a complete archive is moved to its name. Cancelling or a
@@ -643,25 +773,44 @@ bool KrArcHandler::pack(QStringList fileNames, QString type, const QString& dest
     // own temporary file). An existing archive that the packer adds to (zip, 7z, rar,
     // lha, arj) is copied there first, so it stays untouched until the end; tar
     // creates a new one.
-    const QFileInfo destInfo(dest);
-    QTemporaryDir work(destInfo.absolutePath() + QStringLiteral("/.panero-pack-XXXXXX"));
-    QString target = dest;
+    // Panero (review 1-3): what happens to an archive that is there is the user's choice.
+    // Who was not asked (the pop-up does not look on a cloud drive) gets a new name.
+    const QString archive = existing.isEmpty() ? freeArchiveName(dest) : dest;
+    const QFileInfo destInfo(archive);
+    QTemporaryDir work(destInfo.absolutePath() + QStringLiteral("/.panero-pack-%1-XXXXXX").arg(QCoreApplication::applicationPid()));
+    QString target = archive;
     if (work.isValid()) {
         target = work.filePath(destInfo.fileName());
         static const QStringList creates = {QStringLiteral("tar"), QStringLiteral("tgz"), QStringLiteral("tbz"),
                                             QStringLiteral("tlz"), QStringLiteral("txz")};
-        if (destInfo.exists() && !creates.contains(type) && !QFile::copy(dest, target)) {
-            observer->detailedError(i18n("Failed to pack %1.", dest), i18n("The existing archive could not be copied."));
-            return false;
+        if (destInfo.exists() && existing == QLatin1String("add") && !creates.contains(type)) {
+            observer->subJobStarted(i18n("Copying the Existing Archive"), 0);
+            const bool copied = copyArchive(archive, target, observer);
+            observer->subJobStopped();
+            if (!copied) {
+                observer->detailedError(i18n("Failed to pack %1.", archive),
+                                        observer->wasCancelled() ? i18n("User cancelled.") : i18n("The existing archive could not be copied."));
+                return false;
+            }
         }
     }
 
     // prepare to pack
+    // Panero (review 1-1): a name is only a name, never an option ("--checkpoint-action=…")
+    // or a list of files ("@list"), and with 7z no pattern either ("a*b.txt")
     KrLinecountingProcess proc;
+    proc.setWorkingDirectory(source); // (never the program's current folder, review 1-14)
+    if (tool == "7z")
+        packer << QStringLiteral("-spd") << QStringLiteral("--");
+    else if (type == "rar")
+        packer << QStringLiteral("-@") << QStringLiteral("--");
     proc << packer << target;
-
-    for (auto & fileName : fileNames) {
-        proc << fileName;
+    if (tool.startsWith(QLatin1Char('t')))
+        proc << QStringLiteral("--"); // tar keeps a "./" in the archive
+    for (const QString &fileName : qAsConst(fileNames)) {
+        const bool plain = tool == "7z" || type == "rar" || tool.startsWith(QLatin1Char('t'));
+        const bool special = fileName.startsWith(QLatin1Char('-')) || fileName.startsWith(QLatin1Char('@'));
+        proc << (!plain && (type == "zip" || special) ? QStringLiteral("./") + fileName : fileName);
     }
 
     // tell the user to wait
@@ -678,17 +827,16 @@ bool KrArcHandler::pack(QStringList fileNames, QString type, const QString& dest
     // keep the count right when many small files pass between two looks.
     qulonglong linesDone = 0;
     connect(&proc, &KrLinecountingProcess::newOutputLines, observer, [&linesDone](int n) { linesDone += qulonglong(qMax(0, n)); });
-    const QString base = QDir::currentPath(); // the packer runs in the packed folder
+    const QString base = QFileInfo(source).canonicalFilePath(); // the packer runs in the packed folder
     QString current;
     qulonglong finished = 0, currentSize = 0, seenDone = 0;
     QElapsedTimer sampled;
     sampled.start();
 
     // start the packing process
-    proc.start();
     // TODO make use of asynchronous process starting. waitForStarted(int msec = 30000) is blocking
     // it would be better to connect to started(), error() and finished()
-    if (proc.waitForStarted())
+    if (startWithInput(proc, input))
         while (proc.state() == QProcess::Running) {
             observer->processEvents();
             if (observer->wasCancelled())
@@ -707,9 +855,13 @@ bool KrArcHandler::pack(QStringList fileNames, QString type, const QString& dest
                         current = file;
                         currentSize = qulonglong(qMax<qint64>(0, QFileInfo(file).size()));
                     }
-                    const qulonglong filesDone = qMax(seenDone, qMin(linesDone, count));
+                    // (a packer's lines name folders too, and tar and 7z name a file when it
+                    // begins: the file that is open is not done, nor is what is left of it)
+                    const qulonglong read = qMin(pos, currentSize);
+                    const qulonglong filesDone = qMin(qMax(seenDone, linesDone), count > 0 ? count - 1 : 0);
                     const qulonglong byCount = count > 0 ? qulonglong(double(bytes) * double(filesDone) / double(count)) : 0;
-                    const qulonglong done = qMin(bytes, qMax(finished + qMin(pos, currentSize), byCount));
+                    const qulonglong most = bytes > currentSize - read ? bytes - (currentSize - read) : read;
+                    const qulonglong done = qMin(most, qMax(finished + read, byCount));
                     observer->bytesProgress(done, bytes, file.mid(base.size() + 1), filesDone);
                 }
             }
@@ -719,8 +871,14 @@ bool KrArcHandler::pack(QStringList fileNames, QString type, const QString& dest
     observer->subJobStopped();
 
     // check the return value
-    if (proc.exitStatus() != QProcess::NormalExit || !checkStatus(tool, proc.exitCode())) {
-        observer->detailedError(i18n("Failed to pack %1.", dest),
+    // (exit code 1 of 7z, zip, rar and tar: done, but something could not be read or changed
+    // meanwhile; zip also 18. The archive stays, and it is said: review 1-4)
+    static const QStringList warns = {QStringLiteral("7z"), QStringLiteral("zip"), QStringLiteral("rar"), QStringLiteral("tar"), QStringLiteral("tgz"),
+                                      QStringLiteral("tbz"), QStringLiteral("tlz"), QStringLiteral("txz")};
+    const bool incomplete = !observer->wasCancelled() && proc.exitStatus() == QProcess::NormalExit && warns.contains(tool)
+        && (proc.exitCode() == 1 || (tool == "zip" && proc.exitCode() == 18)) && QFileInfo::exists(target);
+    if (!incomplete && (proc.exitStatus() != QProcess::NormalExit || proc.exitCode() != 0)) {
+        observer->detailedError(i18n("Failed to pack %1.", archive),
                                 observer->wasCancelled() ? i18n("User cancelled.") : proc.getErrorMsg());
         return false; // the work folder and the partial archive in it are removed
     }
@@ -735,7 +893,7 @@ bool KrArcHandler::pack(QStringList fileNames, QString type, const QString& dest
             const bool moved = std::rename(QFile::encodeName(file.filePath()).constData(), QFile::encodeName(to).constData()) == 0;
 #endif
             if (!moved) {
-                observer->detailedError(i18n("Failed to pack %1.", dest), i18n("The archive could not be moved to %1.", to));
+                observer->detailedError(i18n("Failed to pack %1.", archive), i18n("The archive could not be moved to %1.", to));
                 return false;
             }
         }
@@ -743,81 +901,18 @@ bool KrArcHandler::pack(QStringList fileNames, QString type, const QString& dest
 
     KConfigGroup group(krConfig, "Archives");
     if (group.readEntry("Test Archives", _TestArchives) &&
-            !test(dest, type, password, observer, count)) {
-        observer->error(i18n("Failed to pack %1.", dest));
+            !test(archive, type, password, observer, count)) {
+        observer->error(i18n("Failed to pack %1.", archive));
         return false;
     }
+    if (incomplete)
+        observer->warning(i18n("“%1” is there, but not with everything", destInfo.fileName()), proc.getLastOutput());
     return true; // SUCCESS
-}
-
-bool KrArcHandler::openWallet()
-{
-    if (!wallet) {
-        // find a suitable parent window
-        QWidget *actWindow = QApplication::activeWindow();
-        if (!actWindow)
-            actWindow = (QWidget*) QApplication::desktop();
-
-        wallet = KWallet::Wallet::openWallet(KWallet::Wallet::NetworkWallet(), actWindow->effectiveWinId());
-    }
-    return (wallet != nullptr);
 }
 
 QString KrArcHandler::getPassword(const QString& path)
 {
-    QString password;
-
-    QString key = "krarc-" + path;
-
-    if (!KWallet::Wallet::keyDoesNotExist(KWallet::Wallet::NetworkWallet(), KWallet::Wallet::PasswordFolder(), key)) {
-        if (!KWallet::Wallet::isOpen(KWallet::Wallet::NetworkWallet())  && wallet != nullptr) {
-            delete wallet;
-            wallet = nullptr;
-        }
-        if (openWallet() && wallet->hasFolder(KWallet::Wallet::PasswordFolder())) {
-            wallet->setFolder(KWallet::Wallet::PasswordFolder());
-            QMap<QString, QString> map;
-            if (wallet->readMap(key, map) == 0) {
-                QMap<QString, QString>::const_iterator it = map.constFind("password");
-                if (it != map.constEnd())
-                    password = it.value();
-            }
-        }
-    }
-
-    // Panero (D-059 P1): Panero's pop-up. "Remember until Panero closes" fills the
-    // password in the next time it is asked (Enter takes it), so a wrong one can still be
-    // corrected; nothing is written to the wallet (KWallet asks to be set up on GNOME).
-    static QHash<QString, QString> remembered;
-    const bool known = remembered.contains(path);
-    if (known)
-        password = remembered.value(path);
-    PaneroFieldPopup ask(QApplication::activeWindow(), i18n("“%1” is protected", QFileInfo(path).fileName()),
-                         i18n("Enter its password."), QIcon::fromTheme(QStringLiteral("object-locked")));
-    ask.setObjectName(QStringLiteral("paneroArchivePassword"));
-    ask.field()->setEchoMode(QLineEdit::Password);
-    ask.field()->setPlaceholderText(i18n("Password"));
-    ask.field()->setText(password);
-    QAction *show = ask.field()->addAction(QIcon::fromTheme(QStringLiteral("view-visible")), QLineEdit::TrailingPosition);
-    show->setToolTip(i18n("Show the password"));
-    QLineEdit *field = ask.field();
-    QObject::connect(show, &QAction::triggered, field, [field, show]() {
-        const bool hidden = field->echoMode() == QLineEdit::Password;
-        field->setEchoMode(hidden ? QLineEdit::Normal : QLineEdit::Password);
-        show->setIcon(QIcon::fromTheme(hidden ? QStringLiteral("view-hidden") : QStringLiteral("view-visible")));
-    });
-    QCheckBox *keep = ask.addCheckBox(i18n("Remember until Panero closes"));
-    keep->setChecked(known);
-    ask.setVerb(i18n("Continue"), QIcon::fromTheme(QStringLiteral("object-unlocked")));
-    bool ok = false;
-    const QString typed = ask.ask(&ok);
-    if (!ok)
-        return QString();
-    if (keep->isChecked())
-        remembered.insert(path, typed);
-    else
-        remembered.remove(path);
-    return typed;
+    return PaneroArchivePasswords::self()->ask(path);
 }
 
 bool KrArcHandler::isArchive(const QUrl &url)

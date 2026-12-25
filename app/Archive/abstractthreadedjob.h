@@ -98,13 +98,15 @@ protected:
 
     QList<QUrl> remoteUrls(const QUrl &baseUrl, const QStringList & files);
     QUrl downloadIfRemote(const QUrl &baseUrl, const QStringList & files);
-    void countLocalFiles(const QUrl &baseUrl, const QStringList &names, unsigned long &totalFiles);
 
     void sendError(int errorCode, const QString& message);
     void sendInfo(const QString& message, const QString& a1 = QString(), const QString& a2 = QString(), const QString& a3 = QString(), const QString& a4 = QString());
     void sendReset(const QString& message, const QString& a1 = QString(""), const QString& a2 = QString(""), const QString& a3 = QString(""), const QString& a4 = QString(""));
     void sendSuccess();
     void sendMessage(const QString &message);
+    void sendWarning(const QString &what, const QString &details);
+    /// Panero: what was extracted into @p work comes into the folder @p dest
+    bool moveIntoPlace(const QString &work, const QString &dest);
     void sendMaxProgressValue(qulonglong value);
     void sendAddProgress(qulonglong value, const QString &progress = QString());
     void sendBytesProgress(qulonglong done, qulonglong total, const QString &current, qulonglong filesDone, qulonglong files);
@@ -154,7 +156,9 @@ enum PossibleCommands {
     CMD_ADD_PROGRESS         =  8,
     CMD_GET_PASSWORD         =  9,
     CMD_MESSAGE              = 10,
-    CMD_BYTES_PROGRESS       = 11
+    CMD_BYTES_PROGRESS       = 11,
+    CMD_MOVE_FILES           = 12, ///< Panero: moves files, asks as a copy does
+    CMD_WARNING              = 13 ///< Panero: done, but not everything
 };
 
 class UserEvent : public QEvent

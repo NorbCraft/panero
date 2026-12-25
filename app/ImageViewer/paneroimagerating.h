@@ -26,6 +26,7 @@ struct Result {
     bool sourceChanged = false;
     /// The photo as it is now on disk (size and date after the write).
     PaneroImageSave::Source after;
+    int before = 0; ///< the stars it had
 };
 
 /// Why @p path cannot be rated (empty when it can): cloud and network

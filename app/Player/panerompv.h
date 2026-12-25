@@ -20,6 +20,7 @@
 
 struct mpv_handle;
 struct mpv_event;
+struct mpv_event_end_file;
 
 /**
  * One libmpv player (Panero Player, Phase 27, TOOLS-SPEC §3.1): the files it
@@ -174,13 +175,16 @@ Q_SIGNALS:
     /// Played to the end (the player keeps the last frame, paused).
     void ended();
     /// The file cannot be played; @p reason is libmpv's.
-    void failed(const QString &reason);
+    void failed(const QString &path, const QString &reason);
     /// libmpv ends (end()): a surface frees its render context now.
     void ending();
 
 private:
     Q_INVOKABLE void drain();
     void handle(mpv_event *event);
+    QString text(const char *name) const;
+    /// The file that could not be played; empty when libmpv does not say it.
+    QString pathOf(const mpv_event_end_file *end) const;
     void command(const QStringList &arguments);
     void setFlag(const char *name, bool value);
     void setDouble(const char *name, double value);

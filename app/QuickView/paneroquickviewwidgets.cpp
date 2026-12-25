@@ -5,9 +5,11 @@
 */
 
 #include "paneroquickviewwidgets.h"
+#include "../ToolKit/paneroelidedlabel.h"
 
 #include <QFontDatabase>
 #include <QKeyEvent>
+#include <QMimeData>
 #include <QPainter>
 #include <QScrollBar>
 #include <QSignalBlocker>
@@ -17,7 +19,64 @@
 
 
 #include <algorithm>
+#include <cstdio>
 #include <limits>
+
+QuickHeaderText::QuickHeaderText(QWidget *parent)
+    : QWidget(parent)
+    , m_name(new PaneroElidedLabel(this, Qt::ElideMiddle))
+    , m_details(new PaneroElidedLabel(this))
+{
+    QFont bold = m_name->font();
+    bold.setBold(true);
+    m_name->setFont(bold);
+    m_details->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    m_details->setForegroundRole(QPalette::PlaceholderText);
+    setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+}
+
+void QuickHeaderText::setName(const QString &name, const QString &tip)
+{
+    m_name->setText(name);
+    m_name->setToolTip(tip);
+    arrange();
+}
+
+void QuickHeaderText::setDetails(const QString &details)
+{
+    m_details->setText(details);
+    m_details->setToolTip(details);
+    arrange();
+}
+
+QSize QuickHeaderText::sizeHint() const
+{
+    return {240, qMax(m_name->sizeHint().height(), m_details->sizeHint().height())};
+}
+
+QSize QuickHeaderText::minimumSizeHint() const
+{
+    return {60, sizeHint().height()};
+}
+
+void QuickHeaderText::resizeEvent(QResizeEvent *event)
+{
+    QWidget::resizeEvent(event);
+    arrange();
+}
+
+void QuickHeaderText::arrange()
+{
+    const int gap = 12;
+    const int name = m_name->fontMetrics().horizontalAdvance(m_name->text()) + 2;
+    const int details = m_details->text().isEmpty() ? 0 : m_details->fontMetrics().horizontalAdvance(m_details->text()) + 2;
+    const int left = width() - name - (details > 0 ? gap : 0);
+    const int given = qBound(0, qMax(left, width() * 2 / 5 - gap), details);
+    m_details->setGeometry(width() - given, 0, given, height());
+    m_name->setGeometry(0, 0, qMax(0, width() - given - (given > 0 ? gap : 0)), height());
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE") && isVisible() && !m_name->text().isEmpty())
+        fprintf(stderr, "ui: quickview name=%d/%d details=%d/%d\n", m_name->width(), name, given, details);
+}
 
 // ---------------------------------------------------------------- PDF
 
@@ -209,6 +268,35 @@ QuickTextView::QuickTextView(QWidget *parent)
     updateMargins();
 }
 
+void QuickTextView::setText(const QString &text, const QVector<int> &breaks)
+{
+    m_breaks = breaks;
+    setPlainText(text);
+}
+
+int QuickTextView::fileLine(int block) const
+{
+    return block + 1 - int(std::upper_bound(m_breaks.begin(), m_breaks.end(), block) - m_breaks.begin());
+}
+
+QMimeData *QuickTextView::createMimeDataFromSelection() const
+{
+    if (m_breaks.isEmpty())
+        return QPlainTextEdit::createMimeDataFromSelection();
+    const QTextCursor selection = textCursor();
+    QString text;
+    for (QTextBlock block = document()->findBlock(selection.selectionStart()); block.isValid() && block.position() <= selection.selectionEnd(); block = block.next()) {
+        const int from = qMax(0, selection.selectionStart() - block.position());
+        const int to = qMin(block.length() - 1, selection.selectionEnd() - block.position());
+        if (block.position() > selection.selectionStart() && !std::binary_search(m_breaks.begin(), m_breaks.end(), block.blockNumber()))
+            text += QLatin1Char('\n');
+        text += block.text().midRef(from, to - from);
+    }
+    auto *data = new QMimeData;
+    data->setText(text);
+    return data;
+}
+
 int QuickTextView::lineNumberWidth() const
 {
     int digits = 1;
@@ -255,7 +343,8 @@ void QuickTextView::paintLineNumbers(QPaintEvent *event)
     const int width = m_numbers->width() - 6;
     while (block.isValid() && top <= event->rect().bottom()) {
         if (block.isVisible() && bottom >= event->rect().top())
-            p.drawText(0, top, width, fontMetrics().height(), Qt::AlignRight, QString::number(number + 1));
+            p.drawText(0, top, width, fontMetrics().height(), Qt::AlignRight,
+                       std::binary_search(m_breaks.begin(), m_breaks.end(), number) ? QString() : QString::number(fileLine(number)));
         block = block.next();
         top = bottom;
         bottom = top + qRound(blockBoundingRect(block).height());

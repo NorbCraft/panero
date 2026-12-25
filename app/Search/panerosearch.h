@@ -24,8 +24,10 @@
  *
  * Inside documents: a document matches when its name or its text holds every
  * word. The text is read here for text files (Markdown, CSV, source code …)
- * and through @c Query::documentText for PDF and office documents; or it is
- * not read at all where the desktop's index answered (@c Query::indexedFolders).
+ * and through @c Query::documentText for PDF and office documents, those after
+ * everything else. The desktop's index only names hits sooner (@c Query::indexed):
+ * it leaves out numbers, parts of words, long texts and whole folders, so a file
+ * it does not name is read here like any other.
  * Never followed: symbolic links to folders. @c Query::skip decides about
  * folders (Panero: cloud and network folders are never read, D-018).
  */
@@ -53,10 +55,8 @@ struct Query {
     std::function<bool(const QString &folder)> skip;
     /// The text of a PDF or office document (Panero: PaneroFileFacts::documentText).
     std::function<QString(const QString &path)> documentText;
-    /// Inside documents with the desktop's index: the folders it answered for
-    /// (their documents are not read here) and the documents below them whose
-    /// text holds the words. Documents elsewhere are read.
-    QStringList indexedFolders;
+    /// Inside documents: the documents whose text holds the words, as the
+    /// desktop's index knows them. They need not be read.
     QSet<QString> indexed;
 
     /// True when the query can run: words, or at least one chip.

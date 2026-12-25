@@ -11,15 +11,58 @@
 // QtCore
 #include <QTimer>
 #include <QFile>
-#include <QElapsedTimer>
 
 #include <KI18n/KLocalizedString>
-#include <KWidgetsAddons/KMessageBox>
 
 #include "synchronizer.h"
 #include "synchronizerfileitem.h"
 #include "synchronizerdirlist.h"
 #include "../FileSystem/filesystem.h"
+#include "../ToolKit/panerowork.h"
+
+namespace
+{
+enum Compared { Same, Different, LeftUnreadable, RightUnreadable, Stopped };
+
+/// Compares two local files on a worker; @p read counts the bytes, @p stop ends it.
+Compared compareFiles(const QString &left, const QString &right, QAtomicInteger<qint64> &read, const QAtomicInt &stop)
+{
+    QFile leftFile(left), rightFile(right);
+    if (!leftFile.open(QIODevice::ReadOnly | QIODevice::Unbuffered))
+        return LeftUnreadable;
+    if (!rightFile.open(QIODevice::ReadOnly | QIODevice::Unbuffered))
+        return RightUnreadable;
+    const int part = 256 * 1024;
+    // a drive may give less than was asked for: read() until the part is full or the file ends
+    const auto fill = [part](QFile &file, QByteArray &buffer) {
+        int have = 0;
+        while (have < part) {
+            const qint64 got = file.read(buffer.data() + have, part - have);
+            if (got < 0)
+                return -1;
+            if (got == 0)
+                break;
+            have += int(got);
+        }
+        return have;
+    };
+    QByteArray leftPart(part, Qt::Uninitialized), rightPart(part, Qt::Uninitialized);
+    while (!stop.loadRelaxed()) {
+        const int leftBytes = fill(leftFile, leftPart);
+        if (leftBytes < 0)
+            return LeftUnreadable;
+        const int rightBytes = fill(rightFile, rightPart);
+        if (rightBytes < 0)
+            return RightUnreadable;
+        if (leftBytes != rightBytes || memcmp(leftPart.constData(), rightPart.constData(), size_t(leftBytes)) != 0)
+            return Different;
+        if (leftBytes < part)
+            return Same;
+        read.fetchAndAddRelaxed(leftBytes);
+    }
+    return Stopped;
+}
+}
 
 CompareTask::CompareTask(SynchronizerFileItem *parentIn, const QString &leftURL,
                          const QString &rightURL, const QString &leftDir,
@@ -60,12 +103,12 @@ void CompareTask::start()
 
         m_dirList = new SynchronizerDirList(parentWidget, ignoreHidden);
         connect(m_dirList, &SynchronizerDirList::finished, this, &CompareTask::slotFinished);
-        m_dirList->load(m_url, false);
+        m_dirList->load(m_url);
 
         if (m_duplicate) {
             m_otherDirList = new SynchronizerDirList(parentWidget, ignoreHidden);
             connect(m_otherDirList, &SynchronizerDirList::finished, this, &CompareTask::slotOtherFinished);
-            m_otherDirList->load(m_otherUrl, false);
+            m_otherDirList->load(m_otherUrl);
         }
     }
 }
@@ -100,7 +143,7 @@ CompareContentTask::CompareContentTask(Synchronizer *syn, SynchronizerFileItem *
         leftURL(leftURLIn), rightURL(rightURLIn),
         size(sizeIn), errorPrinted(false), leftReadJob(nullptr),
         rightReadJob(nullptr), compareArray(), owner(-1), item(itemIn), timer(nullptr),
-        leftFile(nullptr), rightFile(nullptr), received(0), sync(syn)
+        received(0), sync(syn)
 {
 }
 
@@ -110,10 +153,6 @@ CompareContentTask::~CompareContentTask()
 
     if (timer)
         delete timer;
-    if (leftFile)
-        delete leftFile;
-    if (rightFile)
-        delete rightFile;
 }
 
 void CompareContentTask::start()
@@ -121,26 +160,16 @@ void CompareContentTask::start()
     m_state = ST_STATE_PENDING;
 
     if (leftURL.isLocalFile() && rightURL.isLocalFile()) {
-        leftFile = new QFile(leftURL.toLocalFile());
-        if (!leftFile->open(QIODevice::ReadOnly)) {
-            PaneroMessage::error(parentWidget, i18n("Error at opening %1.", leftURL.path()));
-            m_state = ST_STATE_ERROR;
-            return;
-        }
-
-        rightFile = new QFile(rightURL.toLocalFile());
-        if (!rightFile->open(QIODevice::ReadOnly)) {
-            PaneroMessage::error(parentWidget, i18n("Error at opening %1.", rightURL.path()));
-            m_state = ST_STATE_ERROR;
-            return;
-        }
-
         timer = new QTimer(this);
         connect(timer, &QTimer::timeout, this, &CompareContentTask::sendStatusMessage);
         timer->setSingleShot(true);
         timer->start(1000);
 
-        localFileCompareCycle();
+        local = QSharedPointer<Progress>::create();
+        const QSharedPointer<Progress> progress = local;
+        const QString left = leftURL.toLocalFile(), right = rightURL.toLocalFile();
+        PaneroWork::run(this, [left, right, progress]() { return int(compareFiles(left, right, progress->read, progress->stop)); },
+                        [this](int answer) { localFilesCompared(answer); });
     } else {
         leftReadJob = KIO::get(leftURL, KIO::NoReload, KIO::HideProgressInfo);
         rightReadJob = KIO::get(rightURL, KIO::NoReload, KIO::HideProgressInfo);
@@ -159,57 +188,17 @@ void CompareContentTask::start()
     }
 }
 
-void CompareContentTask::localFileCompareCycle()
+void CompareContentTask::localFilesCompared(int answer)
 {
-
-    bool different = false;
-
-    char leftBuffer[ 1440 ];
-    char rightBuffer[ 1440 ];
-
-    QElapsedTimer timer;
-    timer.start();
-
-    int cnt = 0;
-
-    while (!leftFile->atEnd() && !rightFile->atEnd()) {
-        int leftBytes = static_cast<int>(leftFile->read(leftBuffer, sizeof(leftBuffer)));
-        int rightBytes = static_cast<int>(rightFile->read(rightBuffer, sizeof(rightBuffer)));
-
-        if (leftBytes != rightBytes) {
-            different = true;
-            break;
-        }
-
-        if (leftBytes <= 0)
-            break;
-
-        received += leftBytes;
-
-        if (memcmp(leftBuffer, rightBuffer, leftBytes)) {
-            different = true;
-            break;
-        }
-
-        if ((++cnt % 16) == 0 && timer.elapsed() >= 250)
-            break;
-    }
-
-    if (different) {
-        sync->compareContentResult(item, false);
-        m_state = ST_STATE_READY;
+    timer->stop();
+    if (answer == LeftUnreadable || answer == RightUnreadable) {
+        PaneroMessage::error(parentWidget, i18n("Error at opening %1.", (answer == LeftUnreadable ? leftURL : rightURL).path()));
+        m_state = ST_STATE_ERROR;
         return;
     }
-
-    if (leftFile->atEnd() && rightFile->atEnd()) {
-        sync->compareContentResult(item, true);
-        m_state = ST_STATE_READY;
-        return;
-    }
-
-    QTimer::singleShot(0, this, &CompareContentTask::localFileCompareCycle);
+    sync->compareContentResult(item, answer == Same);
+    m_state = ST_STATE_READY;
 }
-
 
 void CompareContentTask::slotDataReceived(KIO::Job *job, const QByteArray &data)
 {
@@ -306,6 +295,8 @@ void CompareContentTask::abortContentComparing()
 {
     if (timer)
         timer->stop();
+    if (local)
+        local->stop.storeRelaxed(1);
 
     if (leftReadJob)
         leftReadJob->kill(KJob::EmitResult);
@@ -320,10 +311,12 @@ void CompareContentTask::abortContentComparing()
 
 void CompareContentTask::sendStatusMessage()
 {
+    if (local)
+        received = KIO::filesize_t(local->read.loadRelaxed());
     double perc = (size == 0) ? 1. : (double)received / (double)size;
     auto percent = (int)(perc * 10000. + 0.5);
     QString statstr = QString("%1.%2%3").arg(percent / 100).arg((percent / 10) % 10).arg(percent % 10) + '%';
-    setStatusMessage(i18n("Comparing file %1 (%2)...", leftURL.fileName(), statstr));
+    setStatusMessage(i18n("Comparing file %1 (%2)…", leftURL.fileName(), statstr));
     timer->setSingleShot(true);
     timer->start(500);
 }

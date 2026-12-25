@@ -12,7 +12,9 @@ QToolBar QToolButton:hover { background: palette(midlight); }
 QToolBar QToolButton:checked { background: palette(midlight); border: 1px solid palette(highlight); }
 /* Details | Thumbnails: one rounded segmented control */
 QFrame#panero_view_mode { border: 1px solid palette(mid); border-radius: 9px; background: transparent; }
-QFrame#panero_view_mode QToolButton { border-radius: 7px; }
+QFrame#panero_view_mode QToolButton { border: 1px solid transparent; border-radius: 7px; padding: 4px; }
+QFrame#panero_view_mode QToolButton:hover { background: palette(midlight); }
+QFrame#panero_view_mode QToolButton:checked { background: palette(midlight); border: 1px solid palette(highlight); }
 /* move handle of an unlocked toolbar: clearly visible grip */
 QToolBar::handle:horizontal { width: 8px; margin: 8px 3px; border-left: 2px dotted palette(shadow); border-right: 2px dotted palette(shadow); }
 QToolBar::handle:vertical { height: 8px; margin: 3px 8px; border-top: 2px dotted palette(shadow); border-bottom: 2px dotted palette(shadow); }
@@ -28,7 +30,7 @@ KrInterDetailedView[paneroActive="true"], KrInterThumbnailView[paneroActive="tru
 KrInterDetailedView[paneroActive="true"]:!active, KrInterThumbnailView[paneroActive="true"]:!active, KrInterBriefView[paneroActive="true"]:!active { border: 1px solid palette(mid); }
 QHeaderView { background: transparent; }
 QHeaderView::section {
-    background: palette(base); color: #8a9199;
+    background: palette(base); color: @quiet;
     border: none; border-bottom: 1px solid palette(midlight); padding: 5px 8px;
 }
 QHeaderView::section:hover { color: palette(text); }
@@ -48,22 +50,33 @@ MediaButton {
 KUrlNavigator { margin: 2px 0; }
 
 /* compact tabs and a flat function-key bar */
-PanelTabBar::tab { border: none; padding: 6px 14px; margin: 3px 2px 0 0; border-radius: 7px; background: transparent; color: #8a9199; }
+PanelTabBar::tab { border: none; padding: 6px 14px; margin: 3px 2px 0 0; border-radius: 7px; background: transparent; color: @quiet; }
 PanelTabBar::tab:selected { background: palette(base); color: palette(text); border: 1px solid palette(midlight); }
 KFnKeys QPushButton { border: none; border-radius: 7px; padding: 5px 2px; background: transparent; color: palette(window-text); }
 KFnKeys QPushButton:hover { background: palette(base); }
 
 /* sidebar: lists on the window background, rounded selection */
 #panero_navigation_dock QListWidget { border: none; background: palette(window); }
-#panero_navigation_dock KrFileTreeView { border: none; background: palette(base); }
+#panero_navigation_dock KrFileTreeView { border: none; background: palette(base); show-decoration-selected: 0; }
 #panero_navigation_dock QListWidget::item, #panero_navigation_dock KrFileTreeView::item { border-radius: 7px; }
 #panero_navigation_dock QListWidget::item:selected, #panero_navigation_dock KrFileTreeView::item:selected {
     background: palette(highlight); color: palette(highlighted-text);
 }
 #panero_navigation_dock QListWidget::item:hover:!selected, #panero_navigation_dock KrFileTreeView::item:hover:!selected { background: palette(midlight); }
 
+/* the file chooser (Panero's and other programs' Open and Save): the panels' card, the sidebar */
+QTreeView#fileChooserList, QListView#fileChooserTiles { border: 1px solid palette(midlight); border-radius: 10px; padding: 3px; background: palette(base); }
+QTreeView#fileChooserList::item:selected { background: palette(highlight); color: palette(highlighted-text); }
+#fileChooserPlaces QListWidget { border: none; background: palette(window); }
+#fileChooserPlaces PaneroFolderTree { border: none; background: palette(base); show-decoration-selected: 0; }
+#fileChooserPlaces QListWidget::item, #fileChooserPlaces PaneroFolderTree::item { border-radius: 7px; }
+#fileChooserPlaces QListWidget::item:selected, #fileChooserPlaces PaneroFolderTree::item:selected {
+    background: palette(highlight); color: palette(highlighted-text);
+}
+#fileChooserPlaces QListWidget::item:hover:!selected, #fileChooserPlaces PaneroFolderTree::item:hover:!selected { background: palette(midlight); }
+
 QStatusBar { border: none; }
-QStatusBar QLabel { padding: 2px 8px; color: #8a9199; }
+QStatusBar QLabel { padding: 2px 8px; color: @quiet; }
 
 /* @panero-colors: the active panel's bottom row in the accent colour */
 ListPanelFrame { border: none; border-radius: 7px; padding: 0 8px; margin-top: 1px; }

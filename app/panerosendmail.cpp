@@ -7,6 +7,9 @@
 #include "panerosendmail.h"
 #ifndef Q_OS_WIN
 #include "panerodefaultprograms.h"
+#ifndef Q_OS_WIN
+#include "panerodocumentportal.h"
+#endif
 #endif
 #include "panerosendmailcommand.h"
 
@@ -15,6 +18,7 @@
 #include "ImageViewer/paneroimagesaver.h"
 #include "ImageViewer/paneroimageviewer.h"
 #include "JobMan/paneroactivity.h"
+#include "ToolKit/panerowork.h"
 #include "paneroviewercontroller.h"
 
 #include <KApplicationTrader>
@@ -24,10 +28,6 @@
 
 #include <QApplication>
 #include <QCheckBox>
-#include <QDBusConnection>
-#include <QDBusMessage>
-#include <QDBusMetaType>
-#include <QDBusUnixFileDescriptor>
 #include <QDateTime>
 #include <QElapsedTimer>
 #include <QDir>
@@ -41,10 +41,6 @@
 #include <QtConcurrentRun>
 
 #include <algorithm>
-#ifndef Q_OS_WIN
-#include <fcntl.h>
-#include <unistd.h>
-#endif
 
 #include <atomic>
 #include <memory>
@@ -121,56 +117,6 @@ Mailer desktopMailer(QList<Mailer> *others = nullptr)
         }
     }
     return first;
-}
-
-/// The files as the Flatpak @p appId sees them (it sees only some folders; the Flatpak
-/// Thunderbird only Downloads): through the desktop's document portal, read-only. A
-/// file the Flatpak can read anyway keeps its path. Empty when the portal refused.
-/// Blocks (the portal looks at the files): call it in a worker.
-QStringList forFlatpak(const QString &appId, const QStringList &files)
-{
-#ifdef Q_OS_WIN
-    Q_UNUSED(appId)
-    return files;
-#else
-    const QString service = QStringLiteral("org.freedesktop.portal.Documents");
-    const QString path = QStringLiteral("/org/freedesktop/portal/documents");
-    QDBusConnection bus = QDBusConnection::sessionBus();
-    qDBusRegisterMetaType<QList<QDBusUnixFileDescriptor>>();
-    QList<QDBusUnixFileDescriptor> fds;
-    for (const QString &file : files) {
-        // O_PATH: a handle to the file without reading it
-        const int fd = ::open(QFile::encodeName(file).constData(), O_PATH | O_CLOEXEC);
-        if (fd < 0)
-            return {};
-        fds << QDBusUnixFileDescriptor(fd); // dup()s it
-        ::close(fd);
-    }
-    QDBusMessage add = QDBusMessage::createMethodCall(service, path, service, QStringLiteral("AddFull"));
-    // 1: the same entry for a file added before; 4: only for files the Flatpak cannot read
-    add << QVariant::fromValue(fds) << uint(1 | 4) << appId << QStringList{QStringLiteral("read")};
-    const QDBusMessage reply = bus.call(add, QDBus::Block, 30000);
-    if (reply.type() != QDBusMessage::ReplyMessage || reply.arguments().size() < 2) {
-        trace(QStringLiteral("portal refused: %1").arg(reply.errorMessage()));
-        return {};
-    }
-    const QStringList ids = qdbus_cast<QStringList>(reply.arguments().at(0));
-    const QVariantMap extra = qdbus_cast<QVariantMap>(reply.arguments().at(1));
-    QByteArray mount = extra.value(QStringLiteral("mountpoint")).toByteArray();
-    if (mount.isEmpty()) {
-        const QDBusMessage point = bus.call(QDBusMessage::createMethodCall(service, path, service, QStringLiteral("GetMountPoint")), QDBus::Block, 5000);
-        if (point.type() == QDBusMessage::ReplyMessage && !point.arguments().isEmpty())
-            mount = point.arguments().constFirst().toByteArray();
-    }
-    while (mount.endsWith('\0'))
-        mount.chop(1);
-    if (ids.size() != files.size() || mount.isEmpty())
-        return {};
-    QStringList seen;
-    for (int i = 0; i < files.size(); ++i)
-        seen << (ids.at(i).isEmpty() ? files.at(i) : QFile::decodeName(mount) + QLatin1Char('/') + ids.at(i) + QLatin1Char('/') + QFileInfo(files.at(i)).fileName());
-    return seen;
-#endif
 }
 
 void launch(QWidget *window, const QStringList &files, const Mailer &mailer);
@@ -295,7 +241,16 @@ void launch(QWidget *window, const QStringList &files, const Mailer &mailer)
     });
     const QString appId = mailer.flatpak;
     watcher->setFuture(QtConcurrent::run([appId, files]() {
-        return forFlatpak(appId, files);
+#ifdef Q_OS_WIN
+        Q_UNUSED(appId)
+        return files;
+#else
+        QString error;
+        const QStringList seen = PaneroDocumentPortal::forFlatpak(appId, files, &error);
+        if (!error.isEmpty())
+            trace(QStringLiteral("portal refused: %1").arg(error));
+        return seen;
+#endif
     }));
 }
 
@@ -422,28 +377,39 @@ void sendSmaller(QWidget *window, const QStringList &files, const std::function<
 }
 }
 
-namespace PaneroSendMail
+namespace
 {
-void send(QWidget *window, const QStringList &paths)
-{
+/// The marked files as the drive has them now.
+struct Marked {
     QStringList files;
     int folders = 0;
     qint64 total = 0;
-    qint64 photoBytes = 0;
     int photos = 0;
+};
+
+Marked look(const QStringList &paths)
+{
+    Marked marked;
     for (const QString &path : paths) {
         const QFileInfo info(path);
         if (info.isDir()) {
-            ++folders;
+            ++marked.folders;
         } else if (info.isFile()) {
-            files << info.absoluteFilePath();
-            total += info.size();
-            if (isPhoto(info.absoluteFilePath())) {
-                ++photos;
-                photoBytes += info.size();
-            }
+            marked.files << info.absoluteFilePath();
+            marked.total += info.size();
+            if (isPhoto(info.absoluteFilePath()))
+                ++marked.photos;
         }
     }
+    return marked;
+}
+
+void sendMarked(QWidget *window, const Marked &marked)
+{
+    const QStringList files = marked.files;
+    const int folders = marked.folders;
+    const qint64 total = marked.total;
+    const int photos = marked.photos;
     QList<Mailer> installed;
     const Mailer mailer = desktopMailer(&installed);
     trace(QStringLiteral("files=%1 folders=%2 total=%3 photos=%4 mailer=%5")
@@ -452,6 +418,12 @@ void send(QWidget *window, const QStringList &paths)
               .arg(total)
               .arg(photos)
               .arg(mailer.kind == Kind::None ? QString() : mailer.name));
+    if (files.isEmpty() && folders == 0) {
+        PaneroPopup popup(window, PaneroPopup::Warning, i18n("The files are no longer there"), i18n("They were moved, renamed or deleted, or their drive was removed."));
+        popup.addButton(i18n("Close"), QIcon(), 2, PaneroPopup::Cancel);
+        popup.run();
+        return;
+    }
     if (files.isEmpty()) {
         PaneroPopup popup(window, PaneroPopup::Information, i18n("Folders cannot be attached to an e-mail"),
                           i18n("Pack them into one file first (Compress…), then send that."));
@@ -505,5 +477,15 @@ void send(QWidget *window, const QStringList &paths)
             return;
     }
     launch(window, files, mailer);
+}
+}
+
+namespace PaneroSendMail
+{
+void send(QWidget *window, const QStringList &paths)
+{
+    // the files may be on a phone or a cloud drive, and many (review 4-13)
+    QObject *context = window ? static_cast<QObject *>(window) : qApp;
+    PaneroWork::run(context, [paths]() { return look(paths); }, [window](const Marked &marked) { sendMarked(window, marked); });
 }
 }

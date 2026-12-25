@@ -40,7 +40,7 @@ KgAdvanced::KgAdvanced(bool first, QWidget* parent) :
 
     generalGrid->addWidget(generals, 1, 0);
 
-    QLabel *labelNonMount = addLabel(generalGrid, 2, 0, i18n("MountMan will not (un)mount the following mount-points:"),
+    QLabel *labelNonMount = addLabel(generalGrid, 2, 0, i18n("Mount Manager leaves these mount points alone:"),
              generalGrp);
     KonfiguratorEditBox *nonMountPoints = createEditBox("Advanced", "Nonmount Points", _NonMountPoints,
                                                         labelNonMount, generalGrp, false);

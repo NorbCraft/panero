@@ -20,7 +20,6 @@
 
 #include "../krglobal.h"
 #include "../icon.h"
-#include "../compat.h"
 
 KrResultTableDialog::KrResultTableDialog(QWidget *parent, DialogType type,
         const QString& caption, const QString& heading, const QString& headerIcon,

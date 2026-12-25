@@ -88,6 +88,12 @@ private Q_SLOTS:
         QCOMPARE(items.at(1).url.adjusted(QUrl::StripTrailingSlash).toLocalFile(), QStringLiteral("/tmp/b")); // once, the newer time
         QCOMPARE(items.at(1).when, at(QStringLiteral("2026-11-09T10:00:00Z")));
         QCOMPARE(items.at(2).url.toLocalFile(), QStringLiteral("/tmp/c.pdf"));
+        // taken out of the list: known again by its mark, the name is not kept (review 8-11)
+        const QString mark = PaneroRecentList::mark(QUrl::fromLocalFile(QStringLiteral("/tmp/hidden")).toString());
+        QVERIFY(!mark.contains(QStringLiteral("hidden")));
+        items = PaneroRecentList::merge(own, desktop, {mark}, at(QStringLiteral("2026-10-15T00:00:00Z")), 8);
+        QCOMPARE(items.size(), 3);
+        QCOMPARE(items.at(0).url.toLocalFile(), QStringLiteral("/tmp/a"));
         // the count, and no clearing
         items = PaneroRecentList::merge(own, desktop, {}, QDateTime(), 2);
         QCOMPARE(items.size(), 2);

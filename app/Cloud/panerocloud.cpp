@@ -6,6 +6,7 @@
 
 #include "panerocloud.h"
 #include "../Dialogs/paneromessage.h"
+#include "../Dialogs/paneropopup.h"
 
 #include <QPointer>
 
@@ -17,6 +18,7 @@
 #include "panerooffline.h"
 #include "panerorclone.h"
 #include "panerocloudsetup.h"
+#include "panerouploads.h"
 #include "../FileSystem/paneroslowpaths.h"
 #include <QEventLoop>
 #include <QCryptographicHash>
@@ -47,7 +49,10 @@
 #include <KI18n/KLocalizedString>
 #include <KWidgetsAddons/KMessageBox>
 
+#include <KIOCore/kdirnotify.h>
+#include <QDBusConnection>
 #include <csignal>
+#include <unistd.h>
 #ifdef Q_OS_LINUX
 #include <sys/prctl.h>
 #endif
@@ -73,6 +78,37 @@ protected:
 #endif
     }
 };
+
+// A living rclone that another running Panero started keeps the drive at @p dir.
+// Asked only when something is mounted there already.
+bool servedByAnotherPanero(const QString &dir)
+{
+#ifdef Q_OS_LINUX
+    const auto read = [](const QString &path) {
+        QFile f(path);
+        return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+    };
+    const QByteArray wanted = QFile::encodeName(dir);
+    const QStringList processes = QDir(QStringLiteral("/proc")).entryList(QDir::Dirs | QDir::NoDotAndDotDot);
+    for (const QString &pid : processes) {
+        if (!pid.at(0).isDigit())
+            continue;
+        const QString process = QLatin1String("/proc/") + pid;
+        const QList<QByteArray> args = read(process + QLatin1String("/cmdline")).split('\0');
+        if (args.count() < 3 || !args.first().contains("rclone") || !args.contains("mount") || !args.contains(wanted))
+            continue;
+        // "pid (name) state parent …"; the name may have spaces and brackets
+        const QByteArray stat = read(process + QLatin1String("/stat"));
+        const QByteArray parent = stat.mid(stat.lastIndexOf(')') + 2).split(' ').value(1);
+        if (parent.toLongLong() != QCoreApplication::applicationPid()
+            && read(QLatin1String("/proc/") + QString::fromLatin1(parent) + QLatin1String("/comm")).startsWith("panero"))
+            return true;
+    }
+#else
+    Q_UNUSED(dir)
+#endif
+    return false;
+}
 
 QString fusermountProgram()
 {
@@ -130,6 +166,11 @@ QString mountFolderName(const QString &remote)
 }
 } // namespace
 
+QString PaneroCloud::mountFolder(const Entry &entry)
+{
+    return mountFolderName(entry.rcloneRemote);
+}
+
 PaneroCloud *PaneroCloud::instance()
 {
     static PaneroCloud *s_instance = nullptr;
@@ -150,6 +191,24 @@ PaneroCloud::PaneroCloud(QObject *parent)
     rebuildEntries();
     watchConfigFile();
     refresh();
+    tidyMountFolders();
+    m_trashTimer = new QTimer(this);
+    m_trashTimer->setSingleShot(true);
+    const int wait = qEnvironmentVariableIntValue("PANERO_CLOUD_TIDY_MS"); // (tests)
+    m_trashTimer->setInterval(wait > 0 ? wait : 30000);
+    connect(m_trashTimer, &QTimer::timeout, this, &PaneroCloud::tidyTrash);
+    auto *notify = new OrgKdeKDirNotifyInterface(QString(), QString(), QDBusConnection::sessionBus(), this);
+    connect(notify, &OrgKdeKDirNotifyInterface::FilesRemoved, this, [this](const QStringList &files) {
+        for (auto it = m_mounts.constBegin(); it != m_mounts.constEnd(); ++it) {
+            const QString inside = QUrl::fromLocalFile(it.value()->dir).toString() + QLatin1Char('/');
+            for (const QString &file : files) {
+                if (file.startsWith(inside)) {
+                    tidyTrashLater(it.key());
+                    break;
+                }
+            }
+        }
+    });
     // cloud folders shown in a panel are re-read from the provider in the
     // background (DefaultFileSystem, stale-while-revalidate)
     PaneroSlowPaths::setRevalidator([this](const QString &dir, QObject *context, std::function<void()> done) {
@@ -215,7 +274,7 @@ PaneroCloud::PaneroCloud(QObject *parent)
                 continue;
             if (mountFolderName(e.rcloneRemote) != folder)
                 continue;
-            if (isMounted(e.id))
+            if (isMounted(e.id) || !filesLeftBehind(e).isEmpty())
                 return false;
             const QString id = e.id;
             auto conns = std::make_shared<QList<QMetaObject::Connection>>();
@@ -379,7 +438,7 @@ void PaneroCloud::rebuildEntries()
         e.rcloneType = m_remoteTypes.value(name);
         e.label = PaneroCloudUtils::remoteLabel(g, name);
         if (isMounted(e.id))
-            e.url = QUrl::fromLocalFile(m_mounts.value(e.id)->dir);
+            e.url = QUrl::fromLocalFile(mountPath(e.id));
         list << e;
     }
     m_entries = list;
@@ -390,6 +449,7 @@ void PaneroCloud::parseRemotes(const QString &output)
 {
     m_remoteNames.clear();
     m_remoteTypes.clear();
+    m_listed = true;
     const auto remotes = PaneroCloudUtils::parseListRemotes(output);
     for (const auto &r : remotes) {
         m_remoteNames << r.name;
@@ -408,6 +468,7 @@ void PaneroCloud::refresh()
             m_remoteNames.clear();
             m_remoteTypes.clear();
         }
+        m_listed = !rclone.isEmpty(); // no configuration: there is no drive
         rebuildEntries();
         return;
     }
@@ -550,6 +611,11 @@ bool PaneroCloud::removeEntry(const Entry &e, QString *error)
     if (!e.isRclone())
         return false;
 
+    if (isConnectedElsewhere(e.id)) {
+        if (error)
+            *error = i18n("Another Panero that is running has this drive connected. Disconnect it there first.");
+        return false;
+    }
     if (isMounted(e.id) || isMounting(e.id))
         unmount(e.id);
     const QString rclone = rcloneProgram();
@@ -573,17 +639,52 @@ bool PaneroCloud::removeEntry(const Entry &e, QString *error)
     return true;
 }
 
-// Signs out of one rclone remote after the confirmation; returns the line for the summary.
+// Signs out of one rclone remote after the confirmation; returns the line for the summary,
+// empty when the user cancelled.
 static QString signOutRemote(QWidget *parent, PaneroCloud *cloud, const PaneroCloud::Entry &e, bool *ok, QUrl *manage)
 {
     *ok = false;
+    if (cloud->isConnectedElsewhere(e.id))
+        return i18n("<b>%1</b>: not removed. Another Panero that is running has it connected; disconnect it there first.",
+                    e.label.toHtmlEscaped());
     PaneroOffline *offline = PaneroOffline::instance();
     const PaneroOffline::Settings settings = offline->settings(e.rcloneRemote);
-    if (cloud->isMounted(e.id) || cloud->isMounting(e.id))
-        cloud->unmount(e.id);
 
     // 1. files written to the drive but not uploaded yet live only in the cache
-    const int dirty = PaneroCloudUtils::dirtyCacheEntries(PaneroRclone::cacheDir(e.rcloneRemote));
+    const PaneroUploads::Answer uploads = PaneroUploads::letFinish(parent, {e.id}, PaneroUploads::Before::SignOut);
+    if (uploads == PaneroUploads::Answer::Cancelled)
+        return QString();
+
+    // 2. upload the changes of the local copies; the drive stays signed in until the user decided
+    bool deleteCopies = settings.removeOnSignOut;
+    QString syncError;
+    if (!offline->pins(e.rcloneRemote).isEmpty()) {
+        const PaneroOffline::Upload synced = offline->uploadChanges(parent, i18n("Uploading changes of the offline files of %1…", e.label),
+                                                                    e.rcloneRemote, offline->syncedPins(e.rcloneRemote), &syncError);
+        if (synced == PaneroOffline::Upload::Cancelled)
+            return QString();
+        if (synced == PaneroOffline::Upload::Failed && deleteCopies) {
+            PaneroPopup popup(parent, PaneroPopup::Warning, i18n("The offline files of “%1” could not be uploaded", e.label),
+                              i18n("Changes made on this device may not be in the cloud. Keep the offline files on this computer (in %1), or "
+                                   "delete them? Files that are not known to be in the cloud go to the Trash.",
+                                   PaneroOffline::mirrorRoot(e.rcloneRemote)));
+            popup.setObjectName(QStringLiteral("paneroSignOutCopies"));
+            popup.setDetails(syncError);
+            popup.addButton(i18n("Cancel"), QIcon(), 3, PaneroPopup::Cancel);
+            popup.addButton(i18n("Delete Them"), QIcon(), 2);
+            popup.addButton(i18n("Keep Them"), QIcon(), 1, PaneroPopup::Primary);
+            popup.setDefaultResult(1);
+            const int answer = popup.run();
+            if (answer == 3)
+                return QString();
+            deleteCopies = answer == 2;
+        }
+    }
+
+    if (cloud->isMounted(e.id) || cloud->isMounting(e.id))
+        uploads == PaneroUploads::Answer::Anyway ? cloud->unmountNow(e.id) : cloud->unmount(e.id);
+    // a drive that was not connected
+    const int dirty = uploads == PaneroUploads::Answer::Anyway ? 0 : PaneroCloudUtils::dirtyCacheEntries(PaneroRclone::cacheDir(e.rcloneRemote));
     if (dirty > 0) {
         const auto answer = PaneroMessage::warningTwoActions(
             parent,
@@ -594,34 +695,20 @@ static QString signOutRemote(QWidget *parent, PaneroCloud *cloud, const PaneroCl
                   dirty, e.label.toHtmlEscaped()),
             i18n("Remove Cloud Drive"), KGuiItem(i18n("Remove Anyway"), QStringLiteral("edit-delete")), KStandardGuiItem::cancel());
         if (answer != KMessageBox::PrimaryAction)
-            return i18n("<b>%1</b>: not removed (files waiting for upload).", e.label.toHtmlEscaped());
+            return QString();
     }
 
-    // 2. upload changes of the local copies (they are deleted or kept below)
-    if (!offline->pins(e.rcloneRemote).isEmpty()) {
-        QProgressDialog progress(i18n("Uploading changes of the offline files of %1…", e.label), QString(), 0, 0, parent);
-        progress.setWindowModality(Qt::WindowModal);
-        progress.setCancelButton(nullptr);
-        progress.setMinimumDuration(300);
-        progress.show();
-        QString syncError;
-        const bool synced = offline->syncAllBlocking(e.rcloneRemote, &syncError);
-        progress.close();
-        if (!synced && settings.removeOnSignOut) {
-            const auto answer = PaneroMessage::warningTwoActions(
-                parent,
-                i18n("<p>The offline files of <b>%1</b> could not be synchronized:</p><p>%2</p><p>Changes made on this device may not "
-                     "be in the cloud yet. Keep the offline files on this device (in %3)?</p>",
-                     e.label.toHtmlEscaped(), syncError.toHtmlEscaped(), PaneroOffline::mirrorRoot(e.rcloneRemote).toHtmlEscaped()),
-                i18n("Remove Cloud Drive"), KGuiItem(i18n("Keep Them"), QStringLiteral("document-save")),
-                KGuiItem(i18n("Delete Them"), QStringLiteral("edit-delete")));
-            offline->forgetRemote(e.rcloneRemote, answer != KMessageBox::PrimaryAction);
-        } else {
-            offline->forgetRemote(e.rcloneRemote, settings.removeOnSignOut);
-        }
-    } else {
-        offline->forgetRemote(e.rcloneRemote, settings.removeOnSignOut);
-    }
+    const PaneroBisync::Released released = offline->forgetRemote(parent, e.rcloneRemote, deleteCopies);
+    QString copies;
+    if (!released.error.isEmpty())
+        copies = released.error;
+    else if (released.toTrash > 0)
+        copies = i18np("1 offline file is not known to be in the cloud. It is in the Trash.",
+                       "%1 offline files are not known to be in the cloud. They are in the Trash.", released.toTrash);
+    else if (!deleteCopies && !syncError.isEmpty())
+        copies = i18n("Changes of the offline files could not be uploaded. The files are in %1.", PaneroOffline::mirrorRoot(e.rcloneRemote));
+    if (!copies.isEmpty())
+        copies = QLatin1String("<br>") + copies.toHtmlEscaped();
 
     // 3. revoke the token at the provider
     QApplication::setOverrideCursor(Qt::WaitCursor);
@@ -637,12 +724,13 @@ static QString signOutRemote(QWidget *parent, PaneroCloud *cloud, const PaneroCl
 
     switch (revoked.outcome) {
     case PaneroCloudRevoke::Outcome::Revoked:
-        return i18n("<b>%1</b>: signed out; the provider confirmed that Panero's access is revoked.", e.label.toHtmlEscaped());
+        return i18n("<b>%1</b>: signed out; the provider confirmed that Panero's access is revoked.", e.label.toHtmlEscaped()) + copies;
     case PaneroCloudRevoke::Outcome::Manual:
         return i18n("<b>%1</b>: removed from Panero. %2 Please remove the access on the provider's page: <a href=\"%3\">%3</a>",
-                    e.label.toHtmlEscaped(), revoked.message.toHtmlEscaped(), revoked.manageUrl.toString().toHtmlEscaped());
+                    e.label.toHtmlEscaped(), revoked.message.toHtmlEscaped(), revoked.manageUrl.toString().toHtmlEscaped())
+            + copies;
     case PaneroCloudRevoke::Outcome::NotNeeded:
-        return i18n("<b>%1</b>: removed.", e.label.toHtmlEscaped());
+        return i18n("<b>%1</b>: removed.", e.label.toHtmlEscaped()) + copies;
     case PaneroCloudRevoke::Outcome::Failed:
         break;
     }
@@ -650,7 +738,7 @@ static QString signOutRemote(QWidget *parent, PaneroCloud *cloud, const PaneroCl
                         revoked.message.toHtmlEscaped());
     if (revoked.manageUrl.isValid())
         line += QLatin1Char(' ') + i18n("Please remove the access on the provider's page: <a href=\"%1\">%1</a>", revoked.manageUrl.toString().toHtmlEscaped());
-    return line;
+    return line + copies;
 }
 
 static void showSignOutSummary(QWidget *parent, const QStringList &lines)
@@ -698,7 +786,8 @@ bool PaneroCloud::confirmAndRemove(QWidget *parent, const Entry &e)
     bool ok = false;
     QUrl manage;
     const QString line = signOutRemote(parent, this, e, &ok, &manage);
-    showSignOutSummary(parent, {line});
+    if (!line.isEmpty())
+        showSignOutSummary(parent, {line});
     return ok;
 }
 
@@ -727,7 +816,8 @@ void PaneroCloud::signOutAll(QWidget *parent)
     for (const Entry &e : qAsConst(remotes)) {
         bool ok = false;
         QUrl manage;
-        lines << signOutRemote(parent, this, e, &ok, &manage);
+        const QString line = signOutRemote(parent, this, e, &ok, &manage);
+        lines << (line.isEmpty() ? i18n("<b>%1</b>: not removed.", e.label.toHtmlEscaped()) : line);
     }
     showSignOutSummary(parent, lines);
 }
@@ -824,7 +914,8 @@ bool PaneroCloud::saveGoogleDocumentCopy(QWidget *parent, const QString &localPa
         QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
     progress.close();
     if (p.exitStatus() != QProcess::NormalExit || p.exitCode() != 0) {
-        PaneroMessage::error(parent, PaneroCloudUtils::rcloneErrorSummary(QString::fromUtf8(p.readAllStandardError())), i18n("Save a Copy"));
+        const QString err = QString::fromUtf8(p.readAllStandardError());
+        PaneroMessage::detailedError(parent, PaneroCloudUtils::rcloneErrorSummary(err), PaneroCloudUtils::rcloneErrorLines(err), i18n("Save a Copy"));
         return false;
     }
     return true;
@@ -879,6 +970,33 @@ bool PaneroCloud::hasTree(const QString &id) const
 {
     const Mount *m = m_mounts.value(id);
     return m && m->mounted && m->treeRead;
+}
+
+void PaneroCloud::tidyTrashLater(const QString &id)
+{
+    m_trashToTidy.insert(id);
+    m_trashTimer->start();
+}
+
+void PaneroCloud::tidyTrash()
+{
+    const QSet<QString> drives = m_trashToTidy;
+    m_trashToTidy.clear();
+    for (const QString &id : drives) {
+        const Mount *m = m_mounts.value(id);
+        if (!m || !m->mounted || m->stopping)
+            continue;
+        const QByteArray trash = QFile::encodeName(m->dir + QStringLiteral("/.Trash-%1").arg(getuid()));
+        QtConcurrent::run([trash]() {
+            struct stat folder;
+            if (::lstat(trash.constData(), &folder) != 0 || !S_ISDIR(folder.st_mode))
+                return;
+            // (a folder that has something in it stays: rmdir() refuses)
+            ::rmdir((trash + "/info").constData());
+            ::rmdir((trash + "/files").constData());
+            ::rmdir(trash.constData());
+        });
+    }
 }
 
 void PaneroCloud::readTree(const QString &id)
@@ -990,12 +1108,9 @@ static QString placeIcon(const QString &rcloneType)
                                                                : QString();
     if (name.isEmpty())
         return QStringLiteral("folder-cloud");
-    const QString dir = PaneroCloudUtils::mountBaseDir() + QLatin1String("/.control");
-    const QString path = dir + QLatin1Char('/') + name;
-    if (!QFileInfo::exists(path)) {
-        QDir().mkpath(dir);
+    const QString path = PaneroCloudUtils::controlDir() + QLatin1Char('/') + name;
+    if (!QFileInfo::exists(path))
         QFile::copy(QStringLiteral(":/panero-cloud/") + name, path);
-    }
     return QFileInfo::exists(path) ? path : QStringLiteral("folder-cloud");
 }
 
@@ -1058,18 +1173,43 @@ QUrl PaneroCloud::urlFor(const Entry &e, QWidget *) const
     if (e.isServer())
         return e.url;
     if (e.isRclone() && isMounted(e.id))
-        return QUrl::fromLocalFile(m_mounts.value(e.id)->dir);
+        return QUrl::fromLocalFile(mountPath(e.id));
     return QUrl();
 }
 
 bool PaneroCloud::isMounted(const QString &id) const
 {
     const Mount *m = m_mounts.value(id);
-    return m && m->mounted && !m->stopping;
+    return (m && m->mounted && !m->stopping) || isConnectedElsewhere(id);
+}
+
+bool PaneroCloud::isConnectedElsewhere(const QString &id) const
+{
+    return m_elsewhere.contains(id);
+}
+
+void PaneroCloud::useElsewhere(const QString &id, const QString &dir)
+{
+    m_elsewhere.insert(id, dir);
+    if (!m_elsewhereTimer) {
+        m_elsewhereTimer = new QTimer(this);
+        m_elsewhereTimer->setInterval(2000);
+        connect(m_elsewhereTimer, &QTimer::timeout, this, [this]() {
+            const QHash<QString, QString> known = m_elsewhere;
+            for (auto it = known.constBegin(); it != known.constEnd(); ++it) {
+                if (!isMountPoint(it.value()))
+                    unmount(it.key());
+            }
+        });
+    }
+    m_elsewhereTimer->start();
+    rebuildEntries();
 }
 
 bool PaneroCloud::isMounting(const QString &id) const
 {
+    if (m_preparing.contains(id))
+        return !m_preparing.value(id);
     const Mount *m = m_mounts.value(id);
     return m && !m->mounted && !m->stopping;
 }
@@ -1077,7 +1217,7 @@ bool PaneroCloud::isMounting(const QString &id) const
 QString PaneroCloud::mountPath(const QString &id) const
 {
     const Mount *m = m_mounts.value(id);
-    return m ? m->dir : QString();
+    return m ? m->dir : m_elsewhere.value(id);
 }
 
 bool PaneroCloud::isMountPoint(const QString &dir)
@@ -1103,16 +1243,62 @@ bool PaneroCloud::runFusermountUnmount(const QString &dir, bool lazy)
     return p.waitForFinished(5000) && p.exitStatus() == QProcess::NormalExit && p.exitCode() == 0;
 }
 
-void PaneroCloud::mount(const Entry &e)
+QString PaneroCloud::prepareRemote(const Entry &e)
+{
+    if (e.rcloneType == QLatin1String("pcloud")) {
+        // rclone checks the pCloud host only during sign-in; an imported or
+        // edited remote could name another server and receive the token
+        QString hostError;
+        if (!PaneroCloudSetup::checkPcloudHost(e.rcloneRemote, &hostError))
+            return hostError;
+    }
+    if (e.rcloneType == QLatin1String("alias")) {
+        QByteArray out;
+        PaneroRclone::run({QStringLiteral("config"), QStringLiteral("redacted"), e.rcloneRemote}, &out, nullptr, 15000);
+        PaneroOffline::instance()->setCacheSubPath(e.rcloneRemote,
+                                                   PaneroCloudUtils::aliasCacheSubPath(PaneroCloudUtils::iniValue(QString::fromUtf8(out), QStringLiteral("remote"))));
+    }
+    return QString();
+}
+
+QString PaneroCloud::filesLeftBehind(const Entry &e)
+{
+    const QString dir = PaneroCloudUtils::mountBaseDir() + QLatin1Char('/') + mountFolderName(e.rcloneRemote);
+    if (isMountPoint(dir) || QDir(dir).entryList(QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot).isEmpty())
+        return QString();
+    return dir;
+}
+
+// the folders of a session that did not end well; one with files stays (filesLeftBehind())
+void PaneroCloud::tidyMountFolders()
+{
+    const QString base = PaneroCloudUtils::mountBaseDir();
+    const QStringList folders = QDir(base).entryList(QDir::Dirs | QDir::NoDotAndDotDot);
+    if (folders.isEmpty())
+        return;
+    const PaneroCloudUtils::OpenMountBase open;
+    const QString real = QFileInfo(base).canonicalFilePath();
+    for (const QString &folder : folders) {
+        const QString dir = real + QLatin1Char('/') + folder;
+        if (!isMountPoint(dir) && !servedByAnotherPanero(dir))
+            QDir().rmdir(dir);
+    }
+}
+
+void PaneroCloud::mount(const Entry &e, bool quiet)
 {
     if (!e.isRclone())
         return;
     const QString id = e.id;
+    if (!quiet)
+        m_quiet.remove(id);
+    else if (!isMounted(id) && !m_mounts.contains(id) && !m_preparing.contains(id))
+        m_quiet.insert(id);
     if (isMounted(id)) {
-        emit mounted(id, QUrl::fromLocalFile(m_mounts.value(id)->dir));
+        emit mounted(id, QUrl::fromLocalFile(mountPath(id)));
         return;
     }
-    if (m_mounts.contains(id))
+    if (m_mounts.contains(id) || m_preparing.contains(id))
         return; // mounting or stopping; the signal follows
 
     const QString rclone = rcloneProgram();
@@ -1124,21 +1310,44 @@ void PaneroCloud::mount(const Entry &e)
         emit mountFailed(id, i18n("The FUSE tools (fusermount3) are not installed."));
         return;
     }
+    // rclone's own questions come before there is a Mount: the wait for the answer runs
+    // the event loop, in which the connection may be cancelled
+    m_preparing.insert(id, false);
+    QString problem = prepareRemote(e);
+    if (m_preparing.take(id))
+        problem = i18n("Cancelled.");
+    if (!problem.isEmpty()) {
+        emit mountFailed(id, problem);
+        return;
+    }
 
     // one folder per remote; names are restricted by rclone, but stay safe
     const QString folder = mountFolderName(e.rcloneRemote);
     const QString base = PaneroCloudUtils::mountBaseDir();
     QString dir = base + QLatin1Char('/') + folder;
-    if (!QDir().mkpath(base)) {
+    const PaneroCloudUtils::OpenMountBase open;
+    if (!open.ok()) {
         emit mountFailed(id, i18n("Could not create the folder %1.", base));
         return;
     }
-    QFile::setPermissions(base, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
     dir = QDir(QFileInfo(base).canonicalFilePath()).filePath(folder);
-    if (isMountPoint(dir)) // left over from a crashed session
-        runFusermountUnmount(dir, true);
+    if (isMountPoint(dir)) {
+        // Panero started twice: the other one has this drive, and files may still be on
+        // their way to it. Its folder works here too; it is never taken away from it.
+        if (servedByAnotherPanero(dir)) {
+            useElsewhere(id, dir);
+            emit mounted(id, QUrl::fromLocalFile(dir));
+            return;
+        }
+        runFusermountUnmount(dir, true); // left over from a crashed session
+    }
     if (!QDir().mkpath(dir)) {
         emit mountFailed(id, i18n("Could not create the folder %1.", dir));
+        return;
+    }
+    if (!filesLeftBehind(e).isEmpty()) {
+        emit mountFailed(id, i18n("The drive cannot be connected: its folder on this computer has files in it. They are not in the "
+                                  "cloud. Move them to another folder first; %1 is emptied when you log out.", dir));
         return;
     }
 
@@ -1174,21 +1383,6 @@ void PaneroCloud::mount(const Entry &e)
 
     m->process->setProcessChannelMode(QProcess::SeparateChannels);
     m->process->setStandardOutputFile(QProcess::nullDevice());
-    if (e.rcloneType == QLatin1String("pcloud")) {
-        // rclone checks the pCloud host only during sign-in; an imported or
-        // edited remote could name another server and receive the token
-        QString hostError;
-        if (!PaneroCloudSetup::checkPcloudHost(e.rcloneRemote, &hostError)) {
-            emit mountFailed(id, hostError);
-            return;
-        }
-    }
-    if (e.rcloneType == QLatin1String("alias")) {
-        QByteArray out;
-        PaneroRclone::run({QStringLiteral("config"), QStringLiteral("redacted"), e.rcloneRemote}, &out, nullptr, 15000);
-        PaneroOffline::instance()->setCacheSubPath(e.rcloneRemote,
-                                                   PaneroCloudUtils::aliasCacheSubPath(PaneroCloudUtils::iniValue(QString::fromUtf8(out), QStringLiteral("remote"))));
-    }
     QStringList args{QStringLiteral("mount"), e.rcloneRemote + QLatin1Char(':'), dir};
     args << PaneroOffline::instance()->mountCacheArgs(e.rcloneRemote);
     // Folder listings stay in memory: the whole tree is read after mounting
@@ -1208,11 +1402,11 @@ void PaneroCloud::mount(const Entry &e)
     // remote control for readTree()/refreshFolder(): only a unix socket in
     // the private (0700) mount base folder, random credentials per mount;
     // rclone gets only their hash (PaneroRc)
-    const QString control = QDir(QFileInfo(base).canonicalFilePath()).filePath(QStringLiteral(".control"));
-    if (QDir().mkpath(control)) {
-        QFile::setPermissions(control, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
+    const QString control = PaneroCloudUtils::controlDir();
+    const int SHORT_NAME = 16 + 5; // a hash and ".sock"
+    if (!control.isEmpty() && QFile::encodeName(control).size() + 1 + SHORT_NAME < 108) { // the limit for a socket's path; rclone would not start
         QString socketName = folder + QLatin1String(".sock");
-        if (control.length() + socketName.length() > 100) // sun_path limit
+        if (QFile::encodeName(control).size() + 1 + QFile::encodeName(socketName).size() > 107)
             socketName = QString::fromLatin1(QCryptographicHash::hash(folder.toUtf8(), QCryptographicHash::Sha1).toHex().left(16)) + QLatin1String(".sock");
         const QString socket = control + QLatin1Char('/') + socketName;
         QFile::remove(socket); // left over from a crashed session
@@ -1239,9 +1433,11 @@ void PaneroCloud::pollMount(const QString &id)
         m->poll->stop();
         if (qEnvironmentVariableIsSet("PANERO_CLOUD_TRACE"))
             qInfo() << "Panero cloud mount ready after" << QDateTime::currentMSecsSinceEpoch() - m->started << "ms";
+        m_quiet.remove(id);
         rebuildEntries();
         addPlace(id);
         readTree(id);
+        tidyTrashLater(id); // what an earlier session left
         emit mounted(id, QUrl::fromLocalFile(m->dir));
         return;
     }
@@ -1262,7 +1458,7 @@ void PaneroCloud::readTransferStatus(const QString &id, QObject *context,
                                      const std::function<void(const QJsonObject &)> &done) const
 {
     const Mount *m = m_mounts.value(id);
-    if (!isMounted(id) || !m->rc.isValid()) {
+    if (!m || !isMounted(id) || !m->rc.isValid()) {
         done({});
         return;
     }
@@ -1293,7 +1489,18 @@ void PaneroCloud::readTransferStatus(const QString &id, QObject *context,
 
 void PaneroCloud::cancelMount(const QString &id)
 {
+    if (cancelPreparing(id))
+        return;
     stopConnecting(id, i18n("Cancelled."));
+}
+
+bool PaneroCloud::cancelPreparing(const QString &id)
+{
+    const auto it = m_preparing.find(id);
+    if (it == m_preparing.end())
+        return false;
+    it.value() = true; // mount() says so once rclone has answered
+    return true;
 }
 
 void PaneroCloud::stopConnecting(const QString &id, const QString &message)
@@ -1334,11 +1541,14 @@ void PaneroCloud::mountProcessFinished(const QString &id, int exitCode)
         if (message.isEmpty())
             return; // synchronous unmount is already cleaning up
     }
+    const QString dir = m->dir;
     finishMount(id);
-    if (!wasMounted)
+    if (!wasMounted) {
         emit mountFailed(id, message);
-    else if (wasMounted)
-        emit unmounted(id);
+        return;
+    }
+    emit folderGone(id, entry(id).label, dir, !stopping);
+    emit unmounted(id);
 }
 
 void PaneroCloud::finishMount(const QString &id)
@@ -1364,7 +1574,10 @@ void PaneroCloud::finishMount(const QString &id)
     }
     if (isMountPoint(m->dir))
         runFusermountUnmount(m->dir, true);
-    QDir().rmdir(m->dir); // only removes it when empty, i.e. not mounted
+    {
+        const PaneroCloudUtils::OpenMountBase open;
+        QDir().rmdir(m->dir); // only removes it when empty, i.e. not mounted
+    }
     // without "Keep opened files", downloaded contents do not outlive the connection
     const QString remote = id.startsWith(QLatin1String("rclone:")) ? id.mid(7) : QString();
     if (!remote.isEmpty() && !PaneroOffline::instance()->settings(remote).keepOpened
@@ -1376,18 +1589,39 @@ void PaneroCloud::finishMount(const QString &id)
     rebuildEntries();
 }
 
+void PaneroCloud::unmountNow(const QString &id)
+{
+    const int wait = m_uploadWaitMs;
+    m_uploadWaitMs = 0;
+    unmount(id);
+    m_uploadWaitMs = wait;
+}
+
 void PaneroCloud::unmount(const QString &id)
 {
+    if (m_elsewhere.contains(id)) { // not this Panero's to disconnect
+        const QString dir = m_elsewhere.take(id);
+        if (m_elsewhere.isEmpty())
+            m_elsewhereTimer->stop();
+        rebuildEntries();
+        // the user leaves a drive that is still there, or the other Panero ended
+        emit folderGone(id, entry(id).label, dir, !isMountPoint(dir));
+        emit unmounted(id);
+        return;
+    }
+    if (cancelPreparing(id))
+        return;
     Mount *m = m_mounts.value(id);
     if (!m)
         return;
     const bool wasMounted = m->mounted;
+    const QString dir = m->dir;
     // let rclone finish uploading files written through the mount (they stay
     // in the cache otherwise and are uploaded at the next connection)
     if (wasMounted && id.startsWith(QLatin1String("rclone:"))) {
         const QString cache = PaneroRclone::cacheDir(id.mid(7));
         QEventLoop wait;
-        for (int i = 0; i < 60; ++i) {
+        for (int waited = 0; waited < m_uploadWaitMs; waited += 500) {
             // rclone may end while we wait (finishMount() then deletes the Mount)
             m = m_mounts.value(id);
             if (!m || m->process->state() != QProcess::Running || PaneroCloudUtils::dirtyCacheEntries(cache) == 0)
@@ -1404,15 +1638,17 @@ void PaneroCloud::unmount(const QString &id)
     if (isMountPoint(m->dir) && !runFusermountUnmount(m->dir, false))
         runFusermountUnmount(m->dir, true); // busy: detach now, finish when released
     finishMount(id);
-    if (wasMounted)
+    if (wasMounted) {
+        emit folderGone(id, entry(id).label, dir, false);
         emit unmounted(id);
-    else
+    } else {
         emit mountFailed(id, i18n("Cancelled."));
+    }
 }
 
 void PaneroCloud::unmountAll()
 {
-    const QStringList ids = m_mounts.keys();
+    const QStringList ids = m_mounts.keys() + m_preparing.keys();
     for (const QString &id : ids)
         unmount(id);
 }

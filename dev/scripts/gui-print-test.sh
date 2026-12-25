@@ -15,6 +15,7 @@
 # the file menu (Save as PDF, Original or Smaller). No printer is used
 # (PANERO_PRINT_NO_PRINTERS).
 set -uo pipefail
+source "$(dirname "$0")/lib/test-env.sh"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 export PANERO_DEV_HOME="$ROOT/build/dev-print"
 DEVHOME="$PANERO_DEV_HOME"
@@ -23,12 +24,7 @@ SHOTS="$ROOT/build/print-shots"
 LOG="$ROOT/build/print-test.log"
 rm -rf "$SHOTS" "$DEVHOME" "$DATA"; mkdir -p "$SHOTS"
 : > "$LOG"
-PASS=0; FAIL=0
-check() { # name, command...
-  local name="$1"; shift
-  if "$@"; then echo "PASS  $name" | tee -a "$LOG"; PASS=$((PASS+1))
-  else echo "FAIL  $name" | tee -a "$LOG"; FAIL=$((FAIL+1)); import -window root "$SHOTS/fail-${name//[^A-Za-z0-9]/_}.png" 2>/dev/null; fi
-}
+CHECK_LOG="$LOG" # (check: lib/test-env.sh)
 shot() { import -window root "$SHOTS/$1.png" 2>/dev/null; }
 
 "$ROOT/dev/scripts/dev-seed-config.sh" >/dev/null
@@ -101,7 +97,7 @@ stop() {
   kill $APID 2>/dev/null; sleep 0.5; kill -9 $APID 2>/dev/null; wait $APID 2>/dev/null
   APID=
 }
-trap 'stop; kill "$XPID" 2>/dev/null; rm -rf "$RUNTIME"' EXIT
+test_on_exit 'stop; kill "$XPID" 2>/dev/null; test_remove "$RUNTIME"'
 
 : > "$RUNLOG"
 PIDFILE="$RUNTIME/panero.pid"
@@ -124,7 +120,7 @@ check "Print on, one photo" wait_for "ui: print mode on kind=print photos=1"
 wait_for "print status items=1 .*low=" 40
 check "one photo, one sheet, printable" bash -c "grep 'ui: print status' '$RUNLOG' | tail -1 | grep -q 'items=1 sheets=1 printable=1 low=0'"
 check "the paper turns with the landscape photo" bash -c "grep 'ui: print paper ' '$RUNLOG' | tail -1 | grep -q 'landscape=1'"
-check "no separate print window" bash -c "! xdotool search --onlyvisible --name '^Print Photos' >/dev/null 2>&1"
+check "… in the viewer, without a window of its own" bash -c "! xdotool search --onlyvisible --name '^Print Photos' >/dev/null 2>&1"
 shot print-fill
 before=$(count "print saved pdf")
 save_with print
@@ -268,20 +264,25 @@ xdotool mousemove $((WX + 3)) $((WY + WH / 2)) click 1; sleep 0.4
 check "a press at the left edge asks to resize the window" wait_for "ui: resize band edges=2 "
 xdotool mousemove $((WX + WW - 4)) $((WY + WH - 4)) click 1; sleep 0.4
 check "the bottom right corner resizes both ways" wait_for "ui: resize band edges=12 "
-# Photo Sheet with two photos, not saved: closing asks; Close Without Saving.
+# Photo Sheet with two photos, not saved: closing asks; Don't Save.
 k Escape
 check "closing after Photo Sheet with photos asks" wait_for "ui: print leave asked"
-k alt+w
-check "Close Without Saving closes the viewer" bash -c "sleep 0.5; grep -q 'ui: print leave without saving' '$RUNLOG' && ! xdotool search --onlyvisible --name '^(red|small|square|tall)' >/dev/null"
+k alt+d
+check "Don't Save closes the viewer" bash -c "sleep 0.5; grep -q 'ui: print leave without saving' '$RUNLOG' && ! xdotool search --onlyvisible --name '^(red|small|square|tall)' >/dev/null"
 
 # --- Photo Sheet… from the file menu: four photos -------------------------------
 eval "$("$ROOT/dev/scripts/xwin.sh")"
+# "Show in Panero" opened the folder of the JPEG files in a tab of its own (D-069): the
+# photos' tab is still there, close the new one
+check "Show in Panero kept the photos' tab" grep -q 'ui: reveal tab=new' "$RUNLOG"
+xdotool mousemove $((X+500)) $((Y+500)) click 1; sleep 0.5
+k ctrl+w; sleep 0.5
 xdotool mousemove $((X+300)) $((Y+174)) click 1; sleep 0.5
-k Home
+k Home; k Down # note.txt, below ".." (the check looked at the menu of ".." before: review 9-6)
 before=$(count "menu file")
 k shift+F10
-wait_more "ui: menu file" "$before"
-check "file menu of a text file has no Print" bash -c "! grep 'ui: menu file' '$RUNLOG' | tail -1 | tr '|' '\n' | grep -qx 'Print…'"
+check "the file menu of a text file opens" wait_more "ui: menu file" "$before"
+check "… without Print" bash -c "! grep 'ui: menu file' '$RUNLOG' | tail -1 | tr '|' '\n' | grep -qx 'Print…'"
 k Escape
 k Home; k Down; k Insert; k Insert; k Insert; k Insert; k Insert
 before=$(count "menu file")

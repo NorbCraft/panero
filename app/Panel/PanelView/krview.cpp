@@ -497,7 +497,9 @@ QString KrView::statistics()
     const uint files = numFiles();
     const uint dirs = numDirs();
     if (_count == 0)
-        tmp = i18n("Empty folder");
+        tmp = _files->numFileItems() > 0 ? i18n("Nothing matches the filter")
+            : _files->numLeftOut() > 0   ? i18n("Only hidden files")
+                                         : i18n("Empty folder");
     else if (dirs == 0)
         tmp = i18np("%1 file", "%1 files", files);
     else if (files == 0)
@@ -639,8 +641,10 @@ void KrView::addItem(FileItem *fileItem, bool onUpdate)
     if (!viewItem)
         return; // not added
 
-    if (_previews)
+    if (_previews && !isVeryLarge())
         _previews->updatePreview(viewItem);
+    else if (_previews)
+        _previews->updateSoon();
 
     if (fileItem->isDir())
         ++_numDirs;
@@ -1106,6 +1110,15 @@ QString KrView::sizeText(const KrViewProperties *properties, KIO::filesize_t siz
 QString KrView::shownName(const FileItem *fileItem)
 {
     const QString &name = fileItem->getName();
+    // Panero: at the top of the Trash KIO's names are "0-notes.txt" (which trash, then the name)
+    if (!name.isEmpty() && name.at(0).isDigit() && fileItem->getUrl().scheme() == QLatin1String("trash")
+        && fileItem->getUrl().path().count(QLatin1Char('/')) == 1) {
+        const int dash = name.indexOf(QLatin1Char('-'));
+        bool number = false;
+        name.left(dash).toInt(&number);
+        if (dash > 0 && number && dash + 1 < name.length())
+            return name.mid(dash + 1);
+    }
     const int slash = name.lastIndexOf(QLatin1Char('/'));
     return slash < 0 || slash == name.length() - 1 ? name : name.mid(slash + 1);
 }
@@ -1291,8 +1304,8 @@ void KrView::customSelection(bool select)
     if (answer != 3)
         return;
 
-    QString applySelToFolders = i18n("Apply &selection to folders");
-    FilterDialog dialog(nullptr, i18n("Select Files"), QStringList(applySelToFolders), false);
+    QString applySelToFolders = i18n("Mark &folders too");
+    FilterDialog dialog(nullptr, i18n("Mark Files"), QStringList(applySelToFolders), false);
     dialog.checkExtraOption(applySelToFolders, includeDirs);
     dialog.exec();
     KrQuery query = dialog.getQuery();

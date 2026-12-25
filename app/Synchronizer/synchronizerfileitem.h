@@ -67,8 +67,6 @@ private:
     bool                  m_isDir;        // flag, indicates that the file is a directory
     SynchronizerFileItem *m_parent;       // pointer to the parent directory item or 0
     void                 *m_userData;     // user data
-    bool                  m_overWrite;    // overwrite flag
-    QString               m_destination;  // the destination URL at rename
     bool                  m_temporary;    // flag indicates temporary directory
     TaskType              m_originalTask; // the original task type
 
@@ -87,7 +85,7 @@ public:
             m_rightOwner(rightOwner), m_leftGroup(leftGroup), m_rightGroup(rightGroup),
             m_leftMode(leftMode), m_rightMode(rightMode), m_leftACL(leftACL),
             m_rightACL(rightACL), m_task(tsk), m_isDir(isDir), m_parent(parent),
-            m_userData(nullptr), m_overWrite(false), m_destination(QString()),
+            m_userData(nullptr),
             m_temporary(tmp), m_originalTask(tsk) {}
 
     inline bool                   isMarked()              {
@@ -113,9 +111,6 @@ public:
     }
     inline bool                   existsInRight()         {
         return m_existsRight;
-    }
-    inline bool                   overWrite()             {
-        return m_overWrite;
     }
     inline KIO::filesize_t        leftSize()              {
         return m_leftSize;
@@ -179,15 +174,6 @@ public:
     }
     inline void                   setUserData(void *ud)  {
         m_userData = ud;
-    }
-    inline void                   setOverWrite()          {
-        m_overWrite = true;
-    }
-    inline const QString &        destination()           {
-        return m_destination;
-    }
-    inline void                   setDestination(QString d) {
-        m_destination = d;
     }
     inline bool                   isTemporary()           {
         return m_temporary;

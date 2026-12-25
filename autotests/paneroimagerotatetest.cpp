@@ -17,6 +17,7 @@
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTransform>
+#include <QtEndian>
 #include <QtTest>
 #include <exiv2/exiv2.hpp>
 
@@ -36,8 +37,13 @@ private Q_SLOTS:
     void jpegTurnsLosslessly();
     void unalignedJpegChangesOnlyTheTag();
     void jpegKeepsMetadataAndProfile();
+    void jpegKeepsWhatFollowsThePicture_data();
+    void jpegKeepsWhatFollowsThePicture();
     void pngTurnsExactly();
+    void colorProfileIsKept_data();
+    void colorProfileIsKept();
     void otherPhotosRotateInEdit();
+    void damagedWebpIsRefused();
     void refusesAChangedPhoto();
     void sharedThumbnailFollowsTheFile();
 
@@ -205,6 +211,97 @@ void PaneroImageRotateTest::jpegKeepsMetadataAndProfile()
     QCOMPARE(QImageReader(path).read().colorSpace(), QColorSpace(QColorSpace::DisplayP3));
 }
 
+void PaneroImageRotateTest::jpegKeepsWhatFollowsThePicture_data()
+{
+    QTest::addColumn<bool>("morePictures");
+    QTest::newRow("motion photo") << false;
+    QTest::newRow("gain map") << true;
+}
+
+/// 3-2: phones write a short video or a second picture behind the photo
+void PaneroImageRotateTest::jpegKeepsWhatFollowsThePicture()
+{
+    QFETCH(bool, morePictures);
+    QTemporaryDir directory;
+    const QString path = directory.filePath(QStringLiteral("phone.jpg"));
+    QVERIFY(pattern(QSize(64, 48)).save(path, "JPEG", 92));
+    setExif(path, [](Exiv2::ExifData &exif) { exif["Exif.Image.Orientation"] = uint16_t(6); });
+    QByteArray photo = bytes(path);
+    QByteArray behind;
+    if (morePictures) {
+        const QString second = directory.filePath(QStringLiteral("map.jpg"));
+        QVERIFY(pattern(QSize(16, 16)).save(second, "JPEG", 92));
+        behind = bytes(second);
+        QVERIFY(QFile::remove(second));
+        // Where the second picture starts is counted from the MPF segment, so that segment and
+        // everything behind it have to stay as they are.
+        const int tables = photo.indexOf("\xFF\xDB");
+        QVERIFY(tables > 0);
+        photo.insert(tables, QByteArray("\xFF\xE2\x00\x0E" "MPF\0" "MM\x00\x2A\x00\x00\x00\x08", 16));
+    } else {
+        behind = QByteArray("\x00\x00\x00\x18" "ftypmp42", 12);
+        for (int i = 0; i < 3000; ++i)
+            behind.append(char(i * 7));
+        behind.append("\xFF\xD9\xFF\xD8", 4); // an end marker inside the video
+        behind.append("SEFT");
+    }
+    {
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::WriteOnly) && file.write(photo + behind) == photo.size() + behind.size());
+    }
+    const QImage before = shown(path);
+    const int mpf = photo.indexOf("MPF");
+    auto result = PaneroImageRotate::rotate(PaneroImageSave::inspect(path, false), 1);
+    QVERIFY2(result.error.isEmpty(), qPrintable(result.error));
+    QVERIFY(largestDifference(shown(path), turned(before, 1)) <= 6);
+    QByteArray after = bytes(path);
+    QVERIFY(after.endsWith("\xFF\xD9" + behind));
+    QCOMPARE(after.count("SEFT"), behind.count("SEFT"));
+    if (morePictures) {
+        QCOMPARE(result.applied, PaneroImageRotate::Applied::OrientationTag);
+        QCOMPARE(after.mid(after.indexOf("MPF")), (photo + behind).mid(mpf));
+    } else {
+        QCOMPARE(result.applied, PaneroImageRotate::Applied::Pixels);
+    }
+    result = PaneroImageRotate::rotate(result.after, -1);
+    QVERIFY2(result.error.isEmpty(), qPrintable(result.error));
+    QVERIFY(largestDifference(shown(path), before) <= 6);
+    QVERIFY(bytes(path).endsWith("\xFF\xD9" + behind));
+}
+
+void PaneroImageRotateTest::colorProfileIsKept_data()
+{
+    QTest::addColumn<QByteArray>("format");
+    for (const QByteArray format : {"png", "tiff", "webp"}) {
+        if (QImageWriter::supportedImageFormats().contains(format))
+            QTest::newRow(format.constData()) << format;
+    }
+}
+
+/// 5-8: a picture in a wide color space lost its profile for good
+void PaneroImageRotateTest::colorProfileIsKept()
+{
+    QFETCH(QByteArray, format);
+    QTemporaryDir directory;
+    const QString path = directory.filePath(QStringLiteral("wide.") + QString::fromLatin1(format));
+    QImage image = pattern(QSize(60, 40));
+    image.setColorSpace(QColorSpace::AdobeRgb);
+    QImageWriter writer(path, format);
+    writer.setQuality(100);
+    QVERIFY(writer.write(image));
+    if (QImageReader(path).read().colorSpace() != QColorSpace(QColorSpace::AdobeRgb))
+        QVERIFY(PaneroImageMetadata::writeProfile(path, QColorSpace(QColorSpace::AdobeRgb).iccProfile()));
+    const QByteArray profile = PaneroImageMetadata::profile(path);
+    QVERIFY(!profile.isEmpty());
+    const auto source = PaneroImageSave::inspect(path, false);
+    QVERIFY2(source.rotateInPlace, qPrintable(source.rotateReason));
+    const auto result = PaneroImageRotate::rotate(source, 1);
+    QVERIFY2(result.error.isEmpty(), qPrintable(result.error));
+    QCOMPARE(PaneroImageMetadata::profile(path), profile);
+    QCOMPARE(QImageReader(path).read().colorSpace(), QColorSpace(QColorSpace::AdobeRgb));
+    QCOMPARE(QImage(path).convertToFormat(QImage::Format_RGB32), turned(pattern(QSize(60, 40)), 1));
+}
+
 void PaneroImageRotateTest::pngTurnsExactly()
 {
     QTemporaryDir directory;
@@ -259,6 +356,27 @@ void PaneroImageRotateTest::otherPhotosRotateInEdit()
         QFile::setPermissions(locked, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
         QVERIFY(!source.rotateInPlace);
         QVERIFY(source.rotateReason.contains(QStringLiteral("read-only")));
+    }
+}
+
+/// 5-1: a chunk length near 4 GB made the position negative (a crash) or left it where it
+/// was (for ever)
+void PaneroImageRotateTest::damagedWebpIsRefused()
+{
+    QTemporaryDir directory;
+    for (const quint32 length : {0xFFFFFFF8u, 0x80000000u, 0xFFFFFF00u, 0x7FFFFFF6u, 0xFFFFFFFFu, 0x7FFFFFFFu}) {
+        QByteArray data = QByteArrayLiteral("RIFF") + QByteArray(4, '\x20') + QByteArrayLiteral("WEBPXXXX");
+        char number[4];
+        qToLittleEndian(length, number);
+        data.append(number, 4);
+        data.append(QByteArray(64, 'x'));
+        const QString path = directory.filePath(QStringLiteral("%1.webp").arg(length));
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write(data);
+        file.close();
+        const auto source = PaneroImageSave::inspect(path, false);
+        QVERIFY2(!source.rotateInPlace, qPrintable(path));
     }
 }
 

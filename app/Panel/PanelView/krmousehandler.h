@@ -49,6 +49,8 @@ public:
     void handleContextMenu(KrViewItem * it, const QPoint & pos);
     void otherEvent(QEvent * e);
     void cancelTwoClickRename();
+    /// @p item is about to be deleted; nullptr: all of them (another folder).
+    void itemGone(const KrViewItem *item);
     /// Abort a pending (deferred) right-button press without toggling any mark.
     void cancelRightPress();
     /// True while a deferred right press is waiting for release or the hold timeout.
@@ -63,7 +65,7 @@ signals:
 protected:
     KrView     * _view;
     KrViewItem * _rightClickedItem;
-    KrViewItem * _clickedItem;
+    KrViewItem * _clickedItem = nullptr;
     bool         _rightClickSelects;
     bool         _singleClick;
     QPoint       _contextMenuPoint;
@@ -72,7 +74,7 @@ protected:
     PaneroHoldIndicator *holdIndicator();
     int          _contextMenuShift;
     bool         _singleClicked;
-    KrViewItem * _singleClickedItem;
+    KrViewItem * _singleClickedItem = nullptr;
     QTime        _singleClickTime;
     QTimer       _renameTimer;
     QPoint       _dragStartPos;

@@ -14,6 +14,7 @@
 #include "Dialogs/paneropopupparts.h"
 #include "ToolKit/panerotoolchrome.h"
 #include "krglobal.h"
+#include "paneromainnotice.h"
 
 #include <KLocalizedString>
 
@@ -21,7 +22,6 @@
 #include <QClipboard>
 #include <QComboBox>
 #include <QFileInfo>
-#include <QMainWindow>
 #include <QPointer>
 #include <QProcess>
 #include <QTimer>
@@ -60,20 +60,14 @@ Kind kindOfBackend(const QString &backend)
         return Kind::Plain;
     // the window tests use a stand-in drive (an rclone alias of a local folder)
     if (!backend.isEmpty() && qEnvironmentVariable("PANERO_SHARE_LINK_TEST") == backend)
-        return Kind::WithExpiry;
+        return qEnvironmentVariableIsSet("PANERO_SHARE_LINK_TEST_PLAIN") ? Kind::Plain : Kind::WithExpiry;
     return Kind::None;
 }
 
-/// One notice over the panels for the links (the busy line, then the result).
+/// The notice over the panels (the busy line, then the result).
 PaneroNotice *notice()
 {
-    static QPointer<PaneroNotice> shared;
-    auto *main = qobject_cast<QMainWindow *>(krMainWindow);
-    if (!shared && main && main->centralWidget()) {
-        shared = new PaneroNotice(main->centralWidget(), main);
-        shared->setObjectName(QStringLiteral("paneroShareLinkNotice"));
-    }
-    return shared;
+    return PaneroMainNotice::get();
 }
 
 QString expiryText(const QString &expire)
@@ -145,7 +139,7 @@ void make(QWidget *window, const QString &localPath, const QString &remote, cons
                          for (const QString &line : lines) {
                              const QUrl url(line.trimmed(), QUrl::StrictMode);
                              if (url.isValid() && url.scheme() == QLatin1String("https") && !url.host().isEmpty()) {
-                                 link = url.toString();
+                                 link = QString::fromUtf8(url.toEncoded()); // a space in it stays %20
                                  break;
                              }
                          }
@@ -190,30 +184,31 @@ void copy(QWidget *window, const QString &localPath)
     const Kind what = kindOfBackend(backendOf(localPath, &remote, &relative));
     if (what == Kind::None)
         return;
-    QString expire;
+    // asked for every drive: the link opens the file for anyone who has it
+    const QFileInfo info(localPath);
+    PaneroPopup popup(window, PaneroPopup::Question, i18n("Share “%1”", info.fileName()),
+                      info.isDir() ? i18n("Panero copies a link to the clipboard. Anyone with the link can view the folder and its files.")
+                                   : i18n("Panero copies a link to the clipboard. Anyone with the link can view the file."));
+    QComboBox *expiry = nullptr;
     if (what == Kind::WithExpiry) {
-        const QFileInfo info(localPath);
-        PaneroPopup popup(window, PaneroPopup::Question, i18n("Share “%1”", info.fileName()),
-                          info.isDir() ? i18n("Panero copies a link to the clipboard. Anyone with the link can view the folder and its files.")
-                                       : i18n("Panero copies a link to the clipboard. Anyone with the link can view the file."));
-        auto *expiry = new QComboBox(&popup);
+        expiry = new QComboBox(&popup);
         expiry->setObjectName(QStringLiteral("shareLinkExpiry"));
         expiry->addItem(i18n("Never"), QString());
         expiry->addItem(i18n("In 1 day"), QStringLiteral("1d"));
         expiry->addItem(i18n("In 7 days"), QStringLiteral("7d"));
         expiry->addItem(i18n("In 30 days"), QStringLiteral("30d"));
         popup.addContent(PaneroPopupParts::form(&popup, {{i18n("Link expires"), expiry}}));
-        popup.addButton(i18n("Cancel"), QIcon(), 2, PaneroPopup::Cancel);
-        popup.addButton(i18n("Copy Link"), QIcon(), 1, PaneroPopup::Primary);
-        // the arrow keys choose the expiry at once; Enter still copies
-        popup.setInitialFocus(expiry);
-        trace(QStringLiteral("ask %1").arg(info.fileName()));
-        if (popup.run() != 1) {
-            trace(QStringLiteral("canceled"));
-            return;
-        }
-        expire = expiry->currentData().toString();
     }
+    popup.addButton(i18n("Cancel"), QIcon(), 2, PaneroPopup::Cancel);
+    popup.addButton(i18n("Copy Link"), QIcon(), 1, PaneroPopup::Primary);
+    if (expiry)
+        popup.setInitialFocus(expiry); // the arrow keys choose the expiry at once; Enter still copies
+    trace(QStringLiteral("ask %1").arg(info.fileName()));
+    if (popup.run() != 1) {
+        trace(QStringLiteral("canceled"));
+        return;
+    }
+    const QString expire = expiry ? expiry->currentData().toString() : QString();
     make(window, localPath, remote, relative, expire);
 }
 }

@@ -8,6 +8,7 @@
 #define PANERODUPLICATESVIEW_H
 
 #include "FileSystem/paneroduplicates.h"
+#include "panerotoollist.h"
 
 #include <QFutureWatcher>
 #include <QMutex>
@@ -39,7 +40,7 @@ class QTreeWidgetItem;
  * file. "Move Marked to Trash" asks once and comes with Undo. The search runs
  * in a worker with an Activity row; cloud and network folders are never read.
  */
-class PaneroDuplicatesView : public QWidget
+class PaneroDuplicatesView : public QWidget, public PaneroToolList
 {
     Q_OBJECT
 public:
@@ -73,6 +74,8 @@ Q_SIGNALS:
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
     void keyPressEvent(QKeyEvent *event) override;
+    void trashFromKey() override;
+    void fileKeyRefused() override;
 
 private:
     enum class Rule { Newest, Oldest, Shortest, Folder };

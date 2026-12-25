@@ -9,17 +9,22 @@
 
 
 #include "konfigurator.h"
+#include "../Dialogs/panerofit.h"
 #include "../Dialogs/paneromessage.h"
+#include "../ToolKit/paneromaximized.h"
 #include "../panerowording.h"
 #include "../krglobal.h"
 #include "../icon.h"
 #include "../Dialogs/krdialogs.h"
 
 // QtGui
+#include <cstdio>
 #include <QPixmap>
 #include <QResizeEvent>
 #include <QGuiApplication>
+#include <QPushButton>
 #include <QScreen>
+#include <QTreeView>
 
 #include <KConfigCore/KSharedConfig>
 #include "../Help/paneroguide.h"
@@ -81,9 +86,59 @@ Konfigurator::Konfigurator(bool f, const QString &startPage) : KPageDialog((QWid
     }
 
     if (group.readEntry("Window Maximized",  false))
-        showMaximized();
+        PaneroMaximized::show(this);
     else
         show();
+    // when the fields have their margins; a width saved with a smaller font is not enough either
+    const bool higher = sx < 960;
+    QTimer::singleShot(0, this, [this, higher]() { growToFit(higher); });
+    // the keyboard starts at the list of pages (it was at Help: Enter opened the browser)
+    if (auto *pages = findChild<QTreeView *>())
+        pages->setFocus();
+    putButtonsLast();
+}
+
+void Konfigurator::growToFit(bool higher)
+{
+    const auto *shown = qobject_cast<KonfiguratorPage *>(currentPage()->widget());
+    if (!shown || isMaximized())
+        return;
+    QSize wanted;
+    for (const KPageWidgetItem *item : qAsConst(kgPages)) {
+        const auto *page = qobject_cast<KonfiguratorPage *>(item->widget());
+        // (the pages behind Advanced scroll inside their tabs)
+        if (!page || !page->widget() || item == pageIds.value(QStringLiteral("advanced")))
+            break;
+        wanted = wanted.expandedTo(page->widget()->minimumSizeHint());
+    }
+    // (all pages have the size of the one that is shown)
+    QSize missing = (wanted - shown->maximumViewportSize()).expandedTo(QSize(0, 0));
+    if (!higher)
+        missing.setHeight(0);
+    if (missing != QSize(0, 0))
+        resize(PaneroFit::onScreen(this, size() + missing));
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE")) {
+        QTimer::singleShot(0, this, [this, wanted]() {
+            const auto *page = qobject_cast<KonfiguratorPage *>(currentPage()->widget());
+            const QSize room = page ? page->maximumViewportSize() : QSize();
+            const QSize less = (wanted - room).expandedTo(QSize(0, 0));
+            qInfo("ui: settings room %dx%d missing=%dx%d", room.width(), room.height(), less.width(), less.height());
+        });
+    }
+}
+
+void Konfigurator::putButtonsLast()
+{
+    QList<QPushButton *> last;
+    for (auto which : {QDialogButtonBox::Help, QDialogButtonBox::RestoreDefaults, QDialogButtonBox::Reset, QDialogButtonBox::Apply, QDialogButtonBox::Close})
+        last << button(which);
+    QWidget *end = previousInFocusChain();
+    for (int i = 0; i < 500 && last.contains(qobject_cast<QPushButton *>(end)); ++i)
+        end = end->previousInFocusChain();
+    for (QPushButton *one : qAsConst(last)) {
+        setTabOrder(end, one);
+        end = one;
+    }
 }
 
 void Konfigurator::resizeEvent(QResizeEvent *e)
@@ -101,7 +156,7 @@ void Konfigurator::closeDialog()
 
     group.writeEntry("Window Width", sizeX);
     group.writeEntry("Window Height", sizeY);
-    group.writeEntry("Window Maximized", isMaximized());
+    group.writeEntry("Window Maximized", PaneroMaximized::is(this));
 }
 
 void Konfigurator::reject()
@@ -226,6 +281,8 @@ bool Konfigurator::slotPageSwitch(KPageWidgetItem *current, KPageWidgetItem *bef
         return true;
 
     auto *currentPg = qobject_cast<KonfiguratorPage *>(before->widget());
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        fprintf(stderr, "ui: settings left %s changed=%d\n", qPrintable(pageIds.key(before)), int(currentPg->isChanged()));
 
     if (internalCall) {
         internalCall = false;
@@ -233,7 +290,7 @@ bool Konfigurator::slotPageSwitch(KPageWidgetItem *current, KPageWidgetItem *bef
     }
 
     if (currentPg->isChanged()) {
-        int result = PaneroMessage::questionYesNoCancel(nullptr, i18n("The current page has been changed. Do you want to apply changes?"), {}, KStandardGuiItem::apply(), KStandardGuiItem::discard());
+        int result = PaneroMessage::questionYesNoCancel(this, i18n("The current page has been changed. Do you want to apply changes?"), {}, KStandardGuiItem::apply(), KStandardGuiItem::discard());
 
         switch (result) {
         case KMessageBox::No:

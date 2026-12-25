@@ -6,12 +6,14 @@
 
 #include "paneroactivitywindow.h"
 #include "../compat/paneroqtcompat.h"
+#include "../ToolKit/panerocolours.h"
 #include "panerointerrupted.h"
 #include "paneroopjournal.h"
 #include "../Dialogs/paneropopup.h"
 
 #include "../icon.h"
 #include "../panerowording.h"
+#include "../Tools/panerowindowfront.h"
 
 #include <QAction>
 #include <QApplication>
@@ -67,8 +69,17 @@ QColor stateColor(PaneroActivitySource::State state)
     case PaneroActivitySource::Error:
         return Danger;
     default:
-        return QColor(0x8a, 0x91, 0x99);
+        return PaneroColours::quiet(QApplication::palette());
     }
+}
+
+/// The button beside a drive's status: what the drive needs now, else its folder.
+void openOrAct(const PaneroActivitySource &source)
+{
+    if (!source.actionText.isEmpty() && source.action)
+        source.action();
+    else if (!source.folder.isEmpty())
+        PaneroActivity::self()->show(QUrl::fromLocalFile(source.folder + QLatin1Char('/')));
 }
 
 /// The place's icon with the state badge in its corner.
@@ -529,9 +540,7 @@ void PaneroActivityView::showWindow(QWidget *parent, const QString &source)
             view->move(main->mapToGlobal(QPoint((main->width() - view->width()) / 2, (main->height() - view->height()) / 2)));
     }
     s_window->selectSource(source);
-    s_window->show();
-    s_window->raise();
-    s_window->activateWindow();
+    PaneroWindowFront::bring(s_window);
     const QString grab = qEnvironmentVariable("PANERO_DEV_ACTIVITY_GRAB");
     if (!grab.isEmpty()) {
         QPointer<PaneroActivityView> view = s_window;
@@ -700,10 +709,9 @@ void PaneroActivityView::buildFlyout()
         m_openFolder = smallButton(i18n("Open"), card);
         m_openFolder->setObjectName(QStringLiteral("paneroActivityOpenDrive"));
         connect(m_openFolder, &QPushButton::clicked, this, [this]() {
-            const QString folder = PaneroActivity::self()->source(m_source).folder;
+            const PaneroActivitySource source = PaneroActivity::self()->source(m_source);
             close();
-            if (!folder.isEmpty())
-                PaneroActivity::self()->show(QUrl::fromLocalFile(folder + QLatin1Char('/')));
+            openOrAct(source);
         });
         cardRow->addWidget(m_openFolder);
     }
@@ -847,9 +855,7 @@ void PaneroActivityView::buildWindow()
     cardRow->addLayout(texts, 1);
     m_openFolder = smallButton(i18n("Open Folder"), card);
     connect(m_openFolder, &QPushButton::clicked, this, [this]() {
-        const QString folder = PaneroActivity::self()->source(m_source).folder;
-        if (!folder.isEmpty())
-            PaneroActivity::self()->show(QUrl::fromLocalFile(folder + QLatin1Char('/')));
+        openOrAct(PaneroActivity::self()->source(m_source));
     });
     cardRow->addWidget(m_openFolder);
     right->addWidget(card);
@@ -1064,8 +1070,10 @@ void PaneroActivityView::updateStatus(const PaneroActivitySource &s)
     m_statusTitle->setText(m_design == Window && !m_source.isEmpty() ? i18nc("drive: status", "%1 · %2", s.label, s.status) : s.status);
     m_statusDetail->setText(s.detail);
     m_statusDetail->setToolTip(s.detail);
-    if (m_openFolder)
-        m_openFolder->setVisible(!s.folder.isEmpty());
+    if (m_openFolder) {
+        m_openFolder->setText(!s.actionText.isEmpty() ? s.actionText : m_design == Flyout ? i18n("Open") : i18n("Open Folder"));
+        m_openFolder->setVisible(!s.folder.isEmpty() || !s.actionText.isEmpty());
+    }
 }
 
 void PaneroActivityView::updateTransfers(const QList<PaneroActivityTransfer> &transfers)
@@ -1286,13 +1294,17 @@ void PaneroActivityView::trace()
             continue;
         ++(e.source == QLatin1String("files") ? files : cloud);
     }
-    const QString line = QString::asprintf("ui: activity design=%s scope=%s source=%s running=%d files=%d cloud=%d",
+    QString line = QString::asprintf("ui: activity design=%s scope=%s source=%s running=%d files=%d cloud=%d",
                                            m_design == Flyout ? "flyout" : "window",
                                            m_design == Window ? "all" : m_scope == Scope::Files ? "files" : "cloud",
                                            m_source.isEmpty() ? "all" : qPrintable(m_source), int(m_rows.size()), files, cloud);
     if (m_design == Window && !m_rows.isEmpty()) {
         for (PaneroActivityTransferRow *row : qAsConst(m_rows))
             fprintf(stderr, "ui: activity window row %s\n", qPrintable(row->geometryTrace()));
+    }
+    if (m_openFolder && m_openFolder->isVisible() && !m_source.isEmpty()) {
+        const QPoint at = m_openFolder->mapToGlobal(m_openFolder->rect().center());
+        line += QStringLiteral("\nui: activity status \"%1\" button \"%2\" at %3,%4").arg(m_statusTitle->text(), m_openFolder->text()).arg(at.x()).arg(at.y());
     }
     if (line == m_traced)
         return; // only what changed

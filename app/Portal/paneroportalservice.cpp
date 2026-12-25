@@ -154,6 +154,14 @@ void PaneroPortalJob::start()
     m_chooser = new QProcess(this);
     m_chooser->setProgram(program);
     m_chooser->setArguments({QStringLiteral("--portal-chooser")});
+    // An X11 program in a Wayland session (Electron, older programs): only an X11 window
+    // can stay above its window
+    if (request.value(QStringLiteral("parent")).toString().startsWith(QLatin1String("x11:")) && qEnvironmentVariableIsSet("DISPLAY")
+        && !qEnvironmentVariableIsSet("QT_QPA_PLATFORM")) {
+        QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
+        environment.insert(QStringLiteral("QT_QPA_PLATFORM"), QStringLiteral("xcb"));
+        m_chooser->setProcessEnvironment(environment);
+    }
     m_chooser->setProcessChannelMode(QProcess::ForwardedErrorChannel);
     connect(m_chooser, &QProcess::readyReadStandardOutput, this, &PaneroPortalJob::readChooser);
     connect(m_chooser, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this, &PaneroPortalJob::chooserEnded);

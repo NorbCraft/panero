@@ -73,7 +73,7 @@ KrBookmarkHandler::KrBookmarkHandler(KrMainWindow *mainWindow) :
     // create the quick search bar and action
     _quickSearchAction = new QWidgetAction(this);
     _quickSearchBar = new QLineEdit();
-    _quickSearchBar->setPlaceholderText(i18n("Type to search..."));
+    _quickSearchBar->setPlaceholderText(i18n("Type to search…"));
     _quickSearchAction->setDefaultWidget(_quickSearchBar);  // ownership of the bar is transferred to the action
     _quickSearchAction->setEnabled(false);
     _setQuickSearchText("");

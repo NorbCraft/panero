@@ -10,6 +10,7 @@
 
 // QtCore
 #include <QFile>
+#include <QFileInfo>
 #include <QMetaMethod>
 #include <QRegExp>
 #include <QTextCodec>
@@ -469,6 +470,9 @@ bool KrQuery::checkLine(const QString &line, bool backwards) const
 
 bool KrQuery::containsContent(const QString& file) const
 {
+    // a named pipe or a device would wait for ever, or never end
+    if (!QFileInfo(file).isFile())
+        return false;
     QFile qf(file);
     if (!qf.open(QIODevice::ReadOnly))
         return false;

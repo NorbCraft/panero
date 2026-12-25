@@ -1,9 +1,10 @@
 # Tools as plugins and the tool service (D-055, dev/ARCHITECTURE.md section 7)
 
 # the window identity of a tool; static, linked into the program and into each plugin
-add_library(PaneroToolIdentity STATIC panerotoolidentity.cpp)
+# and how an open window comes to the front (Wayland's activation tokens)
+add_library(PaneroToolIdentity STATIC panerotoolidentity.cpp panerowindowfront.cpp)
 set_target_properties(PaneroToolIdentity PROPERTIES POSITION_INDEPENDENT_CODE ON)
-target_link_libraries(PaneroToolIdentity Qt5::Widgets)
+target_link_libraries(PaneroToolIdentity Qt5::Widgets KF5::WindowSystem)
 if(NOT WIN32)
     find_package(XCB QUIET COMPONENTS XCB)
     if(TARGET XCB::XCB)

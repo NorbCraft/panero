@@ -131,7 +131,6 @@ void PaneroFindSession::start(const PaneroSearch::Query &query, const QString &s
                 bool ok = false;
                 const QSet<QString> documents = PaneroDesktopIndex::documents(covered, PaneroSearch::words(run.words), &ok);
                 if (ok) {
-                    run.indexedFolders = covered;
                     run.indexed = documents;
                     QMutexLocker lock(&shared->mutex);
                     shared->indexUsed = true;
@@ -167,6 +166,20 @@ bool PaneroFindSession::isRunning() const
 PaneroFindSession::Status PaneroFindSession::status() const
 {
     return m_status;
+}
+
+void PaneroFindSession::recount()
+{
+    if (m_status.running || m_publishTimer.isActive() || m_published != m_urls.size())
+        return; // more hits come
+    const QList<QUrl> left = VirtualFileSystem::files(m_name);
+    if (left.size() == m_urls.size())
+        return;
+    m_urls = left;
+    m_published = m_urls.size();
+    m_status.found = m_urls.size();
+    m_status.taken = true;
+    emit statusChanged();
 }
 
 void PaneroFindSession::clear()

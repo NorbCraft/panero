@@ -108,6 +108,8 @@ signals:
     void contextMenu(const QPoint &point);
     void emptyContextMenu(const QPoint &point);
     void renameItem(const QString &oldName, const QString &newName);
+    /// A new name is being typed in the list, or no longer.
+    void nameEditorOpen(bool open);
     void executed(const QString &name);
     void goInside(const QString &name);
     void needFocus();
@@ -262,6 +264,7 @@ public:
     void setNameToMakeCurrent(const QString& name) { _nameToMakeCurrent = name; }
     QString firstUnmarkedBelowCurrent(const bool skipCurrent);
     QString statistics();
+    virtual KIO::filesize_t calcSize() = 0; ///< of all files shown
     const KrViewProperties *properties() const { return _properties; }
     KrViewOperator *op() const { return _operator; }
     void showPreviews(bool show);
@@ -351,11 +354,15 @@ public:
     static QString shownName(const FileItem *fileItem);
     static QString placeText(const FileItem *fileItem);
 
+    /// The items that get a preview now: all of them, in a very large folder only those shown
+    /// and a page on each side (the others when the view gets there).
+    virtual QList<KrViewItem *> previewItems() = 0;
+    bool isVeryLarge() const { return _count > 2000; }
+
 protected:
     KrView(KrViewInstance &instance, KConfig *cfg);
 
     virtual void doRestoreSettings(KConfigGroup grp);
-    virtual KIO::filesize_t calcSize() = 0;
     virtual KIO::filesize_t calcSelectedSize() = 0;
     void sortModeUpdated(KrViewProperties::ColumnType sortColumn, bool descending);
     inline void setWidget(QWidget *w) { _widget = w; }

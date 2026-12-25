@@ -26,6 +26,19 @@
 
 #define COLOR_GREY QColor::fromHsv( 0, 0, 140 )
 
+namespace
+{
+/// The colours of the window: the map was white in the dark look, with black names (10-16).
+QColor ground()
+{
+    return QApplication::palette().color(QPalette::Base);
+}
+bool isDark()
+{
+    return ground().lightness() < 128;
+}
+}
+
 RadialMap::Map::Map()
         : m_signature(nullptr)
         , m_ringBreadth(MIN_RING_BREADTH)
@@ -82,13 +95,7 @@ RadialMap::Map::make(const Directory *tree, bool refresh)
 
     //determine centerText
     if (!refresh) {
-        int i;
-
-        for (i = 3; i > 0; --i)
-            if (tree->size() > File::DENOMINATOR[i])
-                break;
-
-        m_centerText = tree->humanReadableSize((File::UnitPrefix)i);
+        m_centerText = tree->humanReadableSize();
     }
 
     //paint the pixmap
@@ -139,7 +146,7 @@ RadialMap::Map::resize(const QRect &rect)
         if (m_signature != nullptr) {
             setRingBreadth();
             paint();
-        } else fill(); //FIXME I don't like having to do this..
+        } else fill(ground()); //FIXME I don't like having to do this..
 
         return true;
     }
@@ -217,6 +224,12 @@ RadialMap::Map::colorise()
                 cp.setHsv(h, s2, v2);   //v was 225 - delta
             }
 
+            if (isDark()) {
+                // the same hues, dimmed: pale files glared on the dark ground
+                const bool folder = (*it)->isFake() || (*it)->file()->isDir();
+                cb.setHsv(h, folder ? 150 : 60, folder ? 165 : 95);
+                cp.setHsv(h, folder ? 150 : 60, folder ? 110 : 60);
+            }
             (*it)->setPalette(cp, cb);
 
             //**** may be better to store KDE colours as H and S and vary V as others
@@ -275,7 +288,7 @@ RadialMap::Map::paint(unsigned int scaleFactor)
 
     paint.begin(this);
 
-    fill(); //erase background
+    fill(ground()); //erase background
 
     for (int x = m_visibleDepth; x >= 0; --x) {
         int width = rect.width() / 2;
@@ -347,7 +360,7 @@ RadialMap::Map::paint(unsigned int scaleFactor)
     //  if( excess > 0 ) rect.adjust( excess, excess, 0, 0 ); //ugly
 
     paint.setPen(COLOR_GREY);
-    paint.setBrush(Qt::white);
+    paint.setBrush(ground());
     paint.drawEllipse(rect);
 
     if (scaleFactor > 1) {
@@ -367,10 +380,9 @@ RadialMap::Map::paint(unsigned int scaleFactor)
         this->QPixmap::operator=(fromImage(img, Qt::AutoColor));
 
         paint.begin(this);
-        paint.setPen(COLOR_GREY);
-        paint.setBrush(Qt::white);
     }
 
+    paint.setPen(QApplication::palette().color(QPalette::Text));
     paint.drawText(rect, Qt::AlignCenter, m_centerText);
 
     m_innerRadius = rect.width() / 2; //rect.width should be multiple of 2

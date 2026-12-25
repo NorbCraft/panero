@@ -8,6 +8,7 @@
 #define PANEROPDFPRINTMODE_H
 
 #include "paneropdfprintjob.h"
+#include "paneropdfsend.h"
 
 #include <QObject>
 #include <QPointer>
@@ -26,9 +27,7 @@ class QGridLayout;
 class QLabel;
 class QLineEdit;
 class QMainWindow;
-class QProcess;
 class QSpinBox;
-class QTemporaryDir;
 class QToolButton;
 class QWidget;
 
@@ -41,9 +40,7 @@ class QWidget;
  * the paper and the size (fit to the paper or actual size). The pages that
  * are not printed are faded in the view.
  *
- * A protected PDF is opened by qpdf with its password (given on qpdf's
- * standard input, never on a command line) into a private temporary copy,
- * which is sent and then deleted.
+ * PaneroPdfSend hands the file over, also when the window is closed meanwhile.
  */
 class PaneroPdfPrintMode : public QObject
 {
@@ -59,7 +56,7 @@ public:
     void begin(const QString &path, int pageCount, int currentPage, const QByteArray &password);
     void end();
     bool isActive() const { return m_active; }
-    bool isBusy() const { return m_process != nullptr; }
+    bool isBusy() const { return m_send != nullptr; }
     /// The page being read changed (1-based): "This Page" follows it.
     void setCurrentPage(int page);
     /// Starts printing (the mode bar's Print…; Ctrl+P while in the mode).
@@ -75,6 +72,7 @@ private:
         QString key; ///< the printer's keyword, given to lp as media=
         QString label;
         QSizeF mm; ///< portrait
+        bool operator==(const Paper &other) const { return key == other.key && label == other.label && mm == other.mm; }
     };
     struct Printer {
         QString name;
@@ -82,10 +80,15 @@ private:
         bool twoSided = false;
         QVector<Paper> papers;
         QString defaultPaper;
+        bool operator==(const Printer &other) const
+        {
+            return name == other.name && label == other.label && twoSided == other.twoSided && papers == other.papers && defaultPaper == other.defaultPaper;
+        }
     };
 
     void buildBar(QMainWindow *window);
     void buildPanel();
+    /// Reads the printers on a worker, each time Print opens: one may have been added.
     void loadPrinters();
     void fillPrinters();
     void printerChanged();
@@ -93,8 +96,7 @@ private:
     void choosePaper(const QString &key);
     void refresh();
     PaneroPdfPrintJob::Options options() const;
-    void send(const QString &file);
-    void sent(int exitCode, const QString &output, const QString &errors);
+    void sent(const QString &error, const QString &output);
     void showError(const QString &text);
     void trace(const QString &text) const;
     void traceGeometry();
@@ -137,8 +139,7 @@ private:
     int m_currentPage = 1;
     bool m_active = false;
     bool m_updating = false;
-    QProcess *m_process = nullptr;
-    QTemporaryDir *m_copyFolder = nullptr; ///< the opened copy of a protected PDF while it is sent
+    QPointer<PaneroPdfSend> m_send; ///< the print under way; it outlives this
     QString m_sendingTo;
     int m_sendingPages = 0;
     int m_sendingCopies = 1;

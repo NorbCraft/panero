@@ -7,6 +7,7 @@
 # not connected (as after closing Panero with a cloud folder open). Panero must
 # connect the drive and show the folder and its tree, without an error.
 set -uo pipefail
+source "$(dirname "$0")/lib/test-env.sh"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 export PANERO_DEV_HOME="$ROOT/build/dev-cloud-restart"
 rm -rf "$PANERO_DEV_HOME"; "$ROOT/dev/scripts/dev-seed-config.sh" >/dev/null
@@ -18,9 +19,6 @@ for f in Documents/report-2026.txt Documents/notes.txt; do head -c 1500 /dev/ura
 mkdir -p "$DEVHOME/config/panero/cloud"; chmod 700 "$DEVHOME/config/panero/cloud"
 printf '[TestDrive]\ntype = alias\nremote = %s\n' "$DATA" > "$DEVHOME/config/panero/cloud/rclone.conf"
 chmod 600 "$DEVHOME/config/panero/cloud/rclone.conf"
-PASS=0; FAIL=0
-check() { local name="$1"; shift
-  if "$@"; then echo "PASS  $name"; PASS=$((PASS+1)); else echo "FAIL  $name"; FAIL=$((FAIL+1)); fi; }
 shot() { import -window root "$SHOTS/$1.png" 2>/dev/null; }
 
 STAGE="${PANERO_TEST_STAGE:-$ROOT/build/stage}"
@@ -39,10 +37,8 @@ kwriteconfig5 --file "$CFG" --group Startup --group 'Left Tab Bar' --key ActiveT
 kwriteconfig5 --file "$CFG" --group Startup --group 'Left Tab Bar' --group Tabs --group Tab0 --key Url "file://$MNT/Documents"
 kwriteconfig5 --file "$CFG" --group 'Panero Navigation' --key Visible true
 kwriteconfig5 --file "$CFG" --group 'Look&Feel' --key 'Show Hidden' false
-check "the drive is not connected before the start" bash -c "! mountpoint -q '$MNT'"
-DISP=":$((80 + RANDOM % 9))"
-Xvfb "$DISP" -screen 0 1400x900x24 -nolisten tcp >/dev/null 2>&1 & XPID=$!
-sleep 1; export DISPLAY="$DISP"
+mountpoint -q "$MNT" && { check "nothing is mounted before the start" false; exit 1; }
+source "$ROOT/dev/scripts/lib/xvfb.sh"; start_xvfb 1400x900x24
 # the left panel starts in the cloud folder, as restored from the last session
 dbus-run-session -- bash -c '
   printf "%s" "panero-test-keyring" | gnome-keyring-daemon --unlock --components=secrets >/dev/null
@@ -56,8 +52,9 @@ if [[ -n ${PANERO_TEST_MIN_CLOUD_MOUNT_MS:-} ]]; then
     check "drive mounted after the old deadline" awk -v minimum="$PANERO_TEST_MIN_CLOUD_MOUNT_MS" \
         '/Panero cloud mount ready after/ && $6 >= minimum { ok=1 } END { exit !ok }' "$DEVHOME/run.log"
 fi
-check "no error pop-up" test -z "$(xdotool search --onlyvisible --name '^Error' 2>/dev/null)"
+check "… without an error pop-up" test -z "$(xdotool search --onlyvisible --name '^Error' 2>/dev/null)"
 MAIN=$(xdotool search --onlyvisible --class panero 2>/dev/null | while read w; do n=$(xdotool getwindowname $w); case "$n" in *Panero*) echo $w;; esac; done | head -1)
+[ -n "$MAIN" ] || { check "Panero's window is there" false; tail -5 "$DEVHOME/run.log"; exit 1; }
 # the window title names the active panel's folder: activate the left panel
 eval $(xdotool getwindowgeometry --shell "$MAIN" | sed 's/^/M_/')
 xdotool mousemove $((M_X+400)) $((M_Y+300)) click 1; sleep 1.5
@@ -87,11 +84,23 @@ check "hidden cloud folder appears immediately in the existing tree" tree_hidden
 xdotool mousemove $((${T_X:-0}+150)) "$(tree_row 1)" click 1
 xdotool key alt+period; sleep .7
 check "hidden cloud folder disappears immediately from the tree" test "$(tree_hidden_reachable; echo $?)" = 1
+# Panero started a second time opens the drive the first one connected; it does not take
+# it away from it (files may still be on their way to the cloud)
+FIRST=$(pgrep -P "$APID" -x panero | head -1)
+RCLONE=$(pgrep -P "$FIRST" -f "rclone.*mount.*$MNT")
+BUS=$(tr '\0' '\n' < "/proc/$FIRST/environ" | sed -n 's/^DBUS_SESSION_BUS_ADDRESS=//p')
+DBUS_SESSION_BUS_ADDRESS="$BUS" "$STAGE/usr/bin/panero" --left="$MNT/Documents" >"$DEVHOME/second.log" 2>&1 & SECOND=$!
+for _ in $(seq 1 40); do
+  W2=$(xdotool search --onlyvisible --pid "$SECOND" --name '^Documents' 2>/dev/null | head -1); [ -n "$W2" ] && break; sleep 0.5
+done
+shot 03-second-panero
+check "a second Panero shows the drive's folder" test -n "$W2"
+check "the first one's connection stays (rclone $RCLONE)" bash -c "sleep 1; test -n '$RCLONE' && kill -0 '$RCLONE' && test -e '$MNT/Documents/notes.txt'"
+check "the second one started no connection of its own" bash -c "! pgrep -P '$SECOND' -f 'rclone.*mount'"
+kill "$SECOND"; sleep 2
+check "the drive stays when the second one closes" bash -c "kill -0 '$RCLONE' && test -e '$MNT/Documents/notes.txt'"
 for p in $(pgrep -P "$APID" -x panero); do kill "$p"; done; sleep 3
 for p in $(pgrep -f "^[^ ]*rclone[^ ]* .*$MNT"); do kill $p; done
 fusermount3 -u "$MNT" 2>/dev/null; kill $XPID 2>/dev/null
-for p in $(pgrep -f "^/usr/bin/dbus-daemon .*$XDG_RUNTIME_DIR/"); do kill "$p" 2>/dev/null; done
-# the session bus and the test keyring outlive the session (this test's home only)
-source "$ROOT/dev/scripts/lib/stop-home.sh"; stop_home_helpers "$DEVHOME"
 echo "passed $PASS, failed $FAIL (screenshots: $SHOTS)"
 [[ $FAIL == 0 ]]

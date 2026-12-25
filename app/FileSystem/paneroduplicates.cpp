@@ -5,6 +5,7 @@
 */
 
 #include "paneroduplicates.h"
+#include "panerotrashfolders.h"
 
 #include <QCryptographicHash>
 #include <QDir>
@@ -91,7 +92,7 @@ Result find(const Options &options, const std::atomic<bool> *stop, const std::fu
     QSet<QString> seen;
     for (const QString &rootPath : options.roots) {
         const QString root = QDir::cleanPath(rootPath);
-        if (options.skip && options.skip(root))
+        if ((options.skip && options.skip(root)) || PaneroTrashFolders::contains(root))
             continue;
         // one folder at a time: a skipped folder (a cloud or network mount) is never
         // listed, and hidden folders are not entered unless asked
@@ -114,7 +115,8 @@ Result find(const Options &options, const std::atomic<bool> *stop, const std::fu
                 if (info.isSymLink())
                     continue;
                 if (info.isDir()) {
-                    if (!options.skip || !options.skip(path))
+                    // what was thrown away is no copy: it is gone when the Trash is emptied
+                    if (!PaneroTrashFolders::isTrash(path) && (!options.skip || !options.skip(path)))
                         pending.append(path);
                     continue;
                 }

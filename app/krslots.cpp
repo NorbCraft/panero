@@ -8,6 +8,7 @@
 
 #include "krslots.h"
 #include "Dialogs/paneromessage.h"
+#include "ToolKit/paneromaximized.h"
 #include "panerowording.h"
 #include "Dialogs/panerocopypopup.h"
 #include "Dialogs/paneromultirenamedialog.h"
@@ -68,7 +69,9 @@
 #include "GUI/krusaderstatus.h"
 #include "GUI/mediabutton.h"
 #include "GUI/terminaldock.h"
-#include "KViewer/krviewer.h"
+#include "Tools/panerowindowfront.h"
+
+#include <KIOGui/KIO/CommandLauncherJob>
 #include "Konfigurator/konfigurator.h"
 #include "Locate/locate.h"
 #include "MountMan/kmountman.h"
@@ -78,7 +81,6 @@
 #include "Panel/PanelView/krviewitem.h"
 #include "Panel/listpanel.h"
 #include "Panel/panelfunc.h"
-#include "Panel/sidebar.h"
 #include "Search/krsearchdialog.h"
 #include "Search/krsearchmod.h"
 #include "Splitter/combiner.h"
@@ -106,7 +108,7 @@ KrSlots::KrSlots(QObject *parent) : QObject(parent), _mainWindow(krApp)
 void KrSlots::sendFileByEmail(const QList<QUrl> &urls)
 {
     if (urls.count() == 0) {
-        PaneroMessage::error(nullptr, i18n("No selected files to send."));
+        PaneroMessage::error(nullptr, i18n("There is no file to send. Mark the files first."));
         return;
     }
 
@@ -239,7 +241,7 @@ static bool offerKDiff3Install()
                           "You can set its location in <b>Configure Panero &gt; Dependencies</b>.");
         else if (reason.isEmpty())
             reason = i18n("KDiff3 could not be installed automatically.");
-        const QString message = reason
+        const QString message = QStringLiteral("<p>%1</p>").arg(reason)
             + i18n("<p>You can install KDiff3 with the <b>Software</b> application, or in a terminal with:</p>"
                    "<p><tt>sudo apt install kdiff3</tt></p><p>Click <b>Retry</b> afterwards.</p>");
         const auto retry = PaneroMessage::warningTwoActions(krApp, message, i18n("KDiff3 Not Installed"),
@@ -462,12 +464,11 @@ void KrSlots::search()
     if (KrSearchDialog::SearchDialog != nullptr) {
         KConfigGroup group(krConfig, "Search");
         if (group.readEntry("Window Maximized",  false))
-            KrSearchDialog::SearchDialog->showMaximized();
+            PaneroMaximized::show(KrSearchDialog::SearchDialog);
         else
             KrSearchDialog::SearchDialog->showNormal();
 
-        KrSearchDialog::SearchDialog->raise();
-        KrSearchDialog::SearchDialog->activateWindow();
+        PaneroWindowFront::bring(KrSearchDialog::SearchDialog);
     } else
         KrSearchDialog::SearchDialog = new KrSearchDialog();
 }
@@ -484,8 +485,7 @@ void KrSlots::locate()
 
     if (LocateDlg::LocateDialog != nullptr) {
         LocateDlg::LocateDialog->showNormal();
-        LocateDlg::LocateDialog->raise();
-        LocateDlg::LocateDialog->activateWindow();
+        PaneroWindowFront::bring(LocateDlg::LocateDialog);
         LocateDlg::LocateDialog->reset();
     } else
         LocateDlg::LocateDialog = new LocateDlg(krApp);
@@ -546,6 +546,25 @@ void KrSlots::runTerminal(const QString & dir)
         PaneroMessage::error(krApp, i18n("Error executing %1.", term));
 }
 
+void KrSlots::newWindow()
+{
+    QStringList arguments{QStringLiteral("--new-window")};
+    // (a comma separates tabs there)
+    const auto folder = [](PanelManager *side) {
+        return side->currentPanel()->virtualPath().toString(QUrl::FullyEncoded).replace(QLatin1Char(','), QLatin1String("%2C"));
+    };
+    arguments << QStringLiteral("--left=") + folder(LEFT_MNG) << QStringLiteral("--right=") + folder(RIGHT_MNG);
+    const QString appImage = qEnvironmentVariable("APPIMAGE");
+    // as the desktop starts programs, so that the window comes to the front
+    auto *job = new KIO::CommandLauncherJob(appImage.isEmpty() ? QCoreApplication::applicationFilePath() : appImage, arguments, this);
+    job->setDesktopName(QStringLiteral(PANERO_APP_ID));
+    connect(job, &KJob::result, this, [job]() {
+        if (job->error())
+            PaneroMessage::error(krMainWindow, i18n("Panero could not open a new window: %1", job->errorString()));
+    });
+    job->start();
+}
+
 void KrSlots::homeTerminal()
 {
     runTerminal(QDir::homePath());
@@ -593,8 +612,8 @@ void KrSlots::multiRename()
 void KrSlots::rootKrusader()
 {
     if (PaneroMessage::warningContinueCancel(
-            krApp, i18n("Improper operations in root mode can damage your operating system. "
-                        "<p>Furthermore, running UI applications as root is insecure and can "
+            krApp, i18n("Improper operations in root mode can damage your operating system.\n"
+                        "Furthermore, running UI applications as root is insecure and can "
                         "allow attackers to gain root access."),
             QString(), KStandardGuiItem::cont(), KStandardGuiItem::cancel(), "Confirm Root Mode",
             KMessageBox::Notify | KMessageBox::Dangerous) != KMessageBox::Continue)
@@ -641,6 +660,10 @@ void KrSlots::slotSplit()
 
     // Panero (D-059 P5): the part size as choices, the folder, and what will be made
     const KIO::filesize_t fileSize = ACTIVE_FUNC->files()->getFileItem(name)->getSize();
+    if (!fileSize) {
+        PaneroMessage::error(krApp, i18n("“%1” is empty: there is nothing to split.", name));
+        return;
+    }
     const bool onePanel = MAIN_VIEW->isOnePanel();
     const QUrl current = ACTIVE_PANEL->virtualPath();
     const QUrl suggested = onePanel ? current : ACTIVE_PANEL->otherPanel()->virtualPath();
@@ -653,7 +676,9 @@ void KrSlots::slotSplit()
     for (const auto &size : sizes)
         labels << size.first;
     labels << i18n("Other");
-    const int lastChoice = qBound(0, cfg.readEntry("Part Size Choice", 2), int(sizes.size()));
+    int lastChoice = qBound(0, cfg.readEntry("Part Size Choice", 2), int(sizes.size()));
+    while (lastChoice > 0 && lastChoice < sizes.size() && sizes.at(lastChoice).second >= fileSize)
+        --lastChoice; // the file itself fits into such a part: the next smaller one
 
     PaneroPopup popup(MAIN_VIEW, PaneroPopup::Question, i18n("Split “%1”", name),
                       i18n("%1, into parts that can be combined again.", KIO::convertSize(fileSize)));
@@ -781,7 +806,7 @@ void KrSlots::slotCombine()
                 if (baseURL.isEmpty())
                     baseURL = url;
                 else if (baseURL != url) {
-                    PaneroMessage::error(nullptr, i18n("Select only one split file."));
+                    PaneroMessage::error(nullptr, i18n("Mark only one of the split files."));
                     return;
                 }
             }
@@ -846,6 +871,8 @@ void KrSlots::slotCombine()
 
     if (combineToOtherPanel)
         ACTIVE_PANEL->otherPanel()->func->refresh();
+    else if (dest.matches(ACTIVE_PANEL->virtualPath(), QUrl::StripTrailingSlash))
+        ACTIVE_FUNC->refresh();
 }
 
 void KrSlots::manageUseractions()
@@ -953,6 +980,9 @@ void KrSlots::addBookmark()
 
 void KrSlots::cmdlinePopup()
 {
+    if (MAIN_VIEW->cmdLine()->isHidden())
+        KrActions::actToggleCmdline->trigger();
+    MAIN_VIEW->cmdLine()->setFocus();
     MAIN_VIEW->cmdLine()->popup();
 }
 

@@ -17,7 +17,9 @@
  * uploads (rclone's write-back queue), downloads (files opened in Panero, the
  * viewer or Quick View) and "Make Available Offline" copies, its status, and the
  * finished transfers in the history. Asks each drive's private remote control
- * every 5 seconds, every second while the Activity is on screen.
+ * every 5 seconds, every second while the Activity is on screen. Folders kept on this device
+ * (PaneroOffline) count too: one that waits for an answer is the drive's state. A drive
+ * that is not connected but has files waiting for upload is connected in the background.
  */
 namespace PaneroCloudTransfers
 {
@@ -45,6 +47,8 @@ struct Sink {
     std::function<void(const QString &id, const QList<PaneroActivityTransfer> &)> setTransfers;
     std::function<void(const PaneroActivityEntry &)> record;
     std::function<bool()> watched; ///< the Activity is on screen: ask every second
+    std::function<void(const QString &id)> showOffline; ///< Offline Files of a drive
+    std::function<void(const QString &id)> solveOffline; ///< the first question of a drive's kept folders
 };
 
 /// Starts following the cloud drives (once, from the main window).

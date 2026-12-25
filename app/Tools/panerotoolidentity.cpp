@@ -5,6 +5,7 @@
 */
 
 #include "panerotoolidentity.h"
+#include "panerowindowfront.h"
 
 #include <QGuiApplication>
 #include <QWidget>
@@ -51,5 +52,7 @@ void show(QWidget *window, const QString &tool)
 #endif
     window->show();
     QGuiApplication::setDesktopFileName(previous);
+    if (!PaneroWindowFront::launchToken().isEmpty())
+        PaneroWindowFront::bring(window); // another program asked for it: in front of that one
 }
 } // namespace PaneroToolIdentity

@@ -3,11 +3,12 @@
 # Regression test for leaving a path draft and for toolbar sizing. Uses a
 # staged build, a private X server and D-Bus bus, and disposable folders.
 set -euo pipefail
+source "$(dirname "$0")/lib/test-env.sh"
 root=$(cd "$(dirname "$0")/../.." && pwd)
 stage="${PANERO_TEST_STAGE:-$root/build/stage}"
 out="$root/build/verify-followup"
 profile=$(mktemp -d /tmp/panero-followup.XXXXXX)
-trap 'rm -rf "$profile"' EXIT
+test_on_exit 'test_remove "$profile"'
 mkdir -p "$out" "$profile"/{config,cache,data,run,Left,Right,Draft}
 mkdir -p "$profile/Draft/Preview Folder"
 for name in invoice.txt list.csv notes.md draft.txt; do

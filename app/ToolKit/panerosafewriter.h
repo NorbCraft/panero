@@ -34,6 +34,19 @@ struct Original {
 Original snapshot(const QString &path);
 /// The file is gone or was changed by another program since @p original was taken.
 bool changed(const Original &original);
+/// The file is there and its permissions say it must not be changed. (Renaming another file
+/// over it would work all the same: the folder's permissions allow that.)
+bool readOnly(const QString &path);
+
+/// What has to be known before a file is changed in place, asked in one go: the drive may be
+/// slow, so tools ask on a worker thread.
+struct State {
+    bool changed = false; ///< changed() is true: gone, or another version
+    bool there = true;
+    bool readOnly = false;
+    QSharedPointer<QTemporaryFile> staged; ///< with @p prefix: the new file's place, null when the folder takes none
+};
+State look(const Original &original, const QString &prefix = QString());
 
 /// A hidden temporary file in @p folder ("<prefix>XXXXXX"); it is removed
 /// unless commit() moves it into place.
@@ -49,7 +62,9 @@ enum class Outcome {
     Done,
     NotWritten, ///< the new file could not be flushed to the disk
     Changed, ///< the original was changed by another program
+    ReadOnly, ///< the original's permissions do not allow changes
     NotReplaced, ///< the rename failed; detail says why
+    Exists, ///< create(): a file of that name is there already
 };
 
 struct Commit {
@@ -59,10 +74,20 @@ struct Commit {
 
 /// The last steps of every in-place write. The staged file must be complete
 /// and verified. Flushes it, checks that the original has not changed since
-/// @p original was taken, gives the staged file the original's permissions
+/// @p original was taken and may be written, gives the staged file the original's permissions
 /// and extended attributes, renames it over the original and flushes the
 /// folder.
 Commit commit(QTemporaryFile &staged, const Original &original);
+
+/// Gives a staged file the permissions any new file gets (the umask): a temporary
+/// file is readable by its owner only.
+void giveNewFileMode(const QString &path);
+/// Renames a finished file to @p target in one step, never over a file that is there, and
+/// flushes the folder.
+Commit giveName(const QString &staged, const QString &target);
+/// The last steps of every new file: flushes the staged file, gives it normal
+/// permissions and renames it to @p target, never over a file that is there.
+Commit create(QTemporaryFile &staged, const QString &target);
 }
 
 #endif // PANEROSAFEWRITER_H

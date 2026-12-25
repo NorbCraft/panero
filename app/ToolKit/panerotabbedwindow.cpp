@@ -9,6 +9,7 @@
 
 #include "../Dialogs/paneropopup.h"
 #include "../Dialogs/paneropopupparts.h"
+#include "../Tools/panerowindowfront.h"
 
 #include <KAcceleratorManager>
 #include <KLocalizedString>
@@ -546,8 +547,7 @@ void PaneroTabbedWindow::dropEvent(QDropEvent *event)
     } else {
         from->takeDocument(document);
         addDocument(document, index);
-        raise();
-        activateWindow();
+        PaneroWindowFront::bring(this);
         if (tracing())
             qInfo("ui: tabs %s dropped into window %d", qPrintable(m_kind), m_serial);
     }

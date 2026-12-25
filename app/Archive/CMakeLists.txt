@@ -3,6 +3,7 @@ set(Archive_SRCS
     krarchandler.cpp
     kr7zencryptionchecker.cpp
     packjob.cpp
+    paneroarchivepasswords.cpp
     ../../plugins/krarc/krarcbasemanager.cpp
     ../../plugins/krarc/krlinecountingprocess.cpp
 )
@@ -14,5 +15,5 @@ target_link_libraries(Archive
     KF5::I18n
     KF5::KIOCore
     KF5::KIOWidgets
-    KF5::Wallet
+    Qt5::DBus
 )

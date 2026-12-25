@@ -50,12 +50,11 @@
 
 KMountMan::KMountMan(QWidget *parent) : _operational(false), waiting(false), mountManGui(nullptr), parentWindow(parent)
 {
-    _action = new KToolBarPopupAction(Icon("kr_mountman"), i18n("&MountMan..."), this);
+    _action = new KToolBarPopupAction(Icon("kr_mountman"), i18n("&Mount Manager…"), this);
     connect(_action, &QAction::triggered, this, &KMountMan::mainWindow);
     connect(_action->menu(), &QMenu::aboutToShow, this, &KMountMan::quickList);
-    _manageAction = _action->menu()->addAction(i18n("Open &MountMan"));
+    _manageAction = _action->menu()->addAction(i18n("Open &Mount Manager"));
     connect(_manageAction, &QAction::triggered, this, &KMountMan::mainWindow);
-    _action->menu()->addSeparator();
 
     // added as a precaution, although we use kde services now
     _operational = KrServices::cmdExist("mount");
@@ -164,7 +163,8 @@ void KMountMan::mount(const QString& mntPoint, bool blocking)
             connect(access, &Solid::StorageAccess::setupDone, this, &KMountMan::slotSetupDone, Qt::UniqueConnection);
             if (blocking)
                 waiting = true; // prepare to block
-            access->setup();
+            if (!access->setup())
+                waiting = false; // nothing was started: no answer will come
         }
     } else {
         KMountPoint::List possible = KMountPoint::possibleMountPoints(KMountPoint::NeedMountOptions);
@@ -346,17 +346,16 @@ bool KMountMan::removable(Solid::Device d)
 void KMountMan::quickList()
 {
     if (!_operational) {
-        PaneroMessage::error(nullptr, i18n("MountMan is not operational. Sorry"));
+        PaneroMessage::error(nullptr, i18n("Mount Manager needs the program \"mount\", which was not found."));
         return;
     }
 
     // clear mount / unmount actions
     for (QAction *action : _action->menu()->actions()) {
-        if (action == _manageAction || action->isSeparator()) {
-            continue;
-        }
-        _action->menu()->removeAction(action);
+        if (action != _manageAction)
+            _action->menu()->removeAction(action);
     }
+    _action->menu()->addSeparator(); // (Find Action lists the menu before it is opened: no empty line there)
 
     // create lists of current and possible mount points
     const KMountPoint::List currentMountPoints = KMountPoint::currentMountPoints();

@@ -40,13 +40,11 @@ const auto formerTitleId = QStringLiteral("title");
 }
 
 PaneroToolHeader::PaneroToolHeader(const QString &title, const QString &settingsGroup, QWidget *parent)
-    : QToolBar(title, parent)
+    : PaneroBar(title, parent)
     , m_title(title)
     , m_settingsGroup(settingsGroup)
 {
     setObjectName(QStringLiteral("toolHeader"));
-    setMovable(false);
-    setFloatable(false);
     setContentsMargins(6, 2, 6, 2);
     setContextMenuPolicy(Qt::CustomContextMenu);
     connect(this, &QToolBar::customContextMenuRequested, this, &PaneroToolHeader::showOptions);
@@ -55,6 +53,8 @@ PaneroToolHeader::PaneroToolHeader(const QString &title, const QString &settings
     const int appliedSize = iconSizes.contains(size) ? size : defaultSize;
     setIconSize(QSize(appliedSize, appliedSize));
     setToolButtonStyle(buttonStyles.contains(Qt::ToolButtonStyle(style)) ? Qt::ToolButtonStyle(style) : defaultStyle);
+    moreButton()->setFocusPolicy(Qt::NoFocus);
+    static_cast<PaneroBarButton *>(moreButton())->follow(this);
     // Options are in the toolbar's right-click menu (no extra button, 5.12).
 }
 
@@ -71,6 +71,15 @@ QAction *PaneroToolHeader::addCommand(const QString &id, Group group, const QIco
     command->setProperty(groupProperty, int(group));
     parentWidget()->addAction(command);
     m_commands.append(command);
+    // The bar shows and hides the button, not the command: its key works all the same.
+    auto *button = new PaneroBarButton(this);
+    button->setDefaultAction(command);
+    button->setFocusPolicy(Qt::NoFocus);
+    button->follow(this);
+    auto *item = new QWidgetAction(this);
+    item->setObjectName(id);
+    item->setDefaultWidget(button);
+    m_items.insert(command, item);
     return command;
 }
 
@@ -83,6 +92,7 @@ QAction *PaneroToolHeader::addWidgetCommand(const QString &id, Group group, cons
     command->setProperty(groupProperty, int(group));
     command->setDefaultWidget(widget);
     m_commands.append(command);
+    m_items.insert(command, command);
     return command;
 }
 
@@ -101,18 +111,14 @@ QStringList PaneroToolHeader::savedList(const char *key, const QStringList &fall
     return ids;
 }
 
-QAction *PaneroToolHeader::addSpacer(bool expanding)
+void PaneroToolHeader::addSpacer(bool expanding)
 {
-    auto *spacer = new QWidget(this);
-    if (expanding)
-        spacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-    else
-        spacer->setFixedWidth(12);
-    auto *action = new QWidgetAction(this);
-    action->setDefaultWidget(spacer);
-    addAction(action);
-    m_spacers.append(action);
-    return action;
+    m_spacers.append(addSpace(expanding, 12));
+}
+
+QWidget *PaneroToolHeader::widgetFor(QAction *command) const
+{
+    return widgetForAction(m_items.value(command));
 }
 
 void PaneroToolHeader::restoreCommands()
@@ -120,7 +126,7 @@ void PaneroToolHeader::restoreCommands()
     QStringList order = savedList("Order", m_defaultOrder);
     const auto hidden = savedList("Hidden", {});
     for (auto *command : m_commands) {
-        removeAction(command);
+        removeAction(m_items.value(command));
         if (!order.contains(command->objectName()))
             order.append(command->objectName());
     }
@@ -147,8 +153,10 @@ void PaneroToolHeader::restoreCommands()
         const int group = command->property(groupProperty).toInt();
         if (previousGroup >= 0 && group != previousGroup)
             addSpacer(false);
-        addAction(command);
-        if (auto *button = widgetForAction(command))
+        QAction *item = m_items.value(command);
+        item->setVisible(true); // it may have been in the "…" menu
+        addAction(item);
+        if (auto *button = widgetForAction(item))
             button->installEventFilter(this);
         previousGroup = group;
     }
@@ -188,7 +196,7 @@ bool PaneroToolHeader::eventFilter(QObject *watched, QEvent *event)
         showOptions(mapFromGlobal(static_cast<QContextMenuEvent *>(event)->globalPos()));
         return true;
     }
-    return QToolBar::eventFilter(watched, event);
+    return PaneroBar::eventFilter(watched, event);
 }
 
 void PaneroToolHeader::showOptions(const QPoint &point)

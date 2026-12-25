@@ -170,6 +170,7 @@ private:
     void setPaperChips();
     void loadSettings();
     void saveSettings();
+    /// Reads the printers on a worker, each time Print or Photo Sheet opens: one may have been added.
     void loadPrinters();
     void fillTargets();
 
@@ -215,6 +216,10 @@ private:
     void setBusy(bool busy);
     void showResult(const QString &text, const QStringList &saved, bool openFile = false);
     void showProblem(const QString &text);
+    /// Printing or saving did not work (@p stopped: the user stopped it).
+    void showError(const QString &error, bool stopped = false);
+    /// The photo at @p path cannot be read: it is not printed, and the notice names it.
+    void leftOut(const QString &path, const QString &reason);
     void trace(const QString &what) const;
     void traceGeometry() const;
 
@@ -241,6 +246,7 @@ private:
     QString m_currentPath;
     /// Previews: small ones for the sheets (every photo), large ones for the crop.
     QHash<QString, QImage> m_small;
+    QStringList m_leftOut; ///< the names of photos that could not be read
     QHash<QString, QImage> m_large;
     QHash<QString, QSize> m_pixels; ///< full size as printed, of every photo read
     QStringList m_largeOrder;
@@ -259,7 +265,7 @@ private:
     QString m_sheetSize = QStringLiteral("10x15");
     QString m_rememberedTarget;
     QString m_rememberedPaper;
-    bool m_printersLoaded = false;
+    bool m_printersLoading = false;
     QStringList m_printers; ///< "printer:NAME" data
     QStringList m_printerLabels;
     QVector<PaneroPrintPaper> m_papers;

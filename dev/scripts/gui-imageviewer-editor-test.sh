@@ -2,11 +2,12 @@
 # SPDX-FileCopyrightText: 2026 Panero contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
 set -euo pipefail
+source "$(dirname "$0")/lib/test-env.sh"
 
 root=$(cd "$(dirname "$0")/../.." && pwd)
 stage="${PANERO_TEST_STAGE:-$root/build/stage}"
 profile=$(mktemp -d /tmp/panero-image-edit.XXXXXX)
-trap 'rm -rf "$profile"' EXIT
+test_on_exit 'test_remove "$profile"'
 PANERO_DEV_HOME="$profile" "$root/dev/scripts/dev-seed-config.sh" >/dev/null
 mkdir -p "$profile"/{photos,cache,data,run}
 chmod 700 "$profile/run"
@@ -109,7 +110,7 @@ sleep .25
 import -window "$viewer" "$profile/after.png"
 [[ "$(compare -metric AE "$profile/before.png" "$profile/after.png" null: 2>&1 || true)" != 0 ]]
 echo 'PASS  Holding Compare (backslash) and releasing it changes the displayed photo'
-# Leaving with changes opens the save window (with Discard Edits); Esc stays.
+# Leaving with changes opens the save window (with Don't Save); Esc stays.
 key Escape
 prompt=$(wait_window '^Save Edited Photo$')
 xdotool windowfocus "$prompt"

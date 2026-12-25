@@ -174,6 +174,8 @@ PaneroCopyPopup::Answer runPopup(QWidget *parent, const Spec &spec)
             if (info.exists() && !info.isDir())
                 text = oneFile ? i18n("“%1” is a file: it will be replaced only if you agree.", info.fileName())
                                : i18n("“%1” is a file, not a folder.", info.fileName());
+            else if (!info.exists() && oneFile && !info.dir().exists())
+                text = i18n("The folder “%1” will be made, and the file is saved in it as “%2”.", QFileInfo(info.path()).fileName(), info.fileName());
             else if (!info.exists())
                 text = oneFile ? i18n("No folder “%1” there: the file is saved under this name.", info.fileName())
                                : i18n("The folder “%1” will be made.", info.fileName());
@@ -219,6 +221,11 @@ PaneroCopyPopup::Answer runPopup(QWidget *parent, const Spec &spec)
         PaneroCopyPopup::rememberDestination(url.adjusted(QUrl::RemoveFilename));
     }
     answer.destination = url;
+    // is the folder there? Only where that can be told without waiting; else the one who
+    // copies looks (PaneroNewFolder)
+    const QUrl folder = intoFolder ? url.adjusted(QUrl::StripTrailingSlash) : url.adjusted(QUrl::RemoveFilename | QUrl::StripTrailingSlash);
+    if (folder.scheme() != QLatin1String("virt") && (!canLook(folder) || !QFileInfo::exists(folder.toLocalFile())))
+        answer.newFolder = folder;
     answer.later = result == Later;
     if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
         fprintf(stderr, "ui: %s popup destination=%s later=%d\n", qPrintable(spec.name),

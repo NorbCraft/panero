@@ -6,8 +6,9 @@
 */
 #include "krfiletreeview.h"
 #include "../panerowording.h"
-#include "paneropaths.h"
+#include "../FileSystem/paneropaths.h"
 #include "paneroportaldrag.h"
+#include "../ToolKit/panerofoldertree.h"
 
 #include "panelfunc.h"
 
@@ -17,7 +18,6 @@
 #include "../icon.h"
 #include "../FileSystem/filesystemprovider.h"
 #include "../FileSystem/paneroslowpaths.h"
-#include "../compat.h"
 
 #include <QAction>
 #include <QApplication>
@@ -28,9 +28,10 @@
 #include <QMenu>
 #include <QMimeData>
 #include <QProxyStyle>
-#include "../FileSystem/panerospecialfolders.h"
+#include <QTimer>
 #include "../icon.h"
 
+#include <KDirWatch>
 #include <KFileItemListProperties>
 #include <KJobWidgets>
 #include <KToggleAction>
@@ -50,10 +51,12 @@
 #endif
 
 
-class KrDirModel : public KDirModel
+/// The sidebar's folders: dropped on, dragged to sandboxed programs, and with the icons
+/// Explorer shows on Windows. (The rest, without waiting for slow drives: PaneroFolderModel.)
+class KrDirModel : public PaneroFolderModel
 {
 public:
-    KrDirModel(QWidget *parent) : KDirModel(parent) {}
+    KrDirModel(QWidget *parent) : PaneroFolderModel(parent) {}
 
     /// Panero: dragged folders reach sandboxed apps too (the document portal, D-048)
     QMimeData *mimeData(const QModelIndexList &indexes) const override
@@ -62,48 +65,14 @@ public:
         return data ? PaneroPortalDrag::wrap(data) : nullptr;
     }
 
-    /// Panero: KDirModel answers some questions by reading the disk in the GUI
-    /// thread (KFileItem::iconName() stats the folder and looks for .directory,
-    /// hasChildren() lists unopened folders, the type column sniffs the mime
-    /// type). On a cloud/network mount each of them waits for the drive and
-    /// freezes the window while rclone is busy; answer from memory there.
-    bool hasChildren(const QModelIndex &parent = QModelIndex()) const override
-    {
-        if (parent.isValid() && isSlow(parent))
-            return rowCount(parent) > 0 || canFetchMore(parent);
-        return KDirModel::hasChildren(parent);
-    }
-
+#ifdef Q_OS_WIN
     QVariant data(const QModelIndex &index, int role) const override
     {
-#ifndef Q_OS_WIN
-        if (role == Qt::DecorationRole && index.isValid() && index.column() == Name) {
-            const KFileItem item = itemForIndex(index);
-            if (item.isDir()) {
-                const QString special = PaneroSpecialFolders::iconName(item.localPath());
-                return QVariant::fromValue(QIcon(Icon(special.isEmpty() ? QStringLiteral("inode-directory") : special)));
-            }
-        }
-#endif
-        if (index.isValid() && (role == Qt::DecorationRole || role == Qt::ToolTipRole || role == ChildCountRole
-                                || (role == Qt::DisplayRole && index.column() == Type))
-            && isSlow(index)) {
-            switch (role) {
-            case Qt::DecorationRole:
-                return index.column() == Name ? QVariant(QIcon::fromTheme(QStringLiteral("folder"))) : QVariant();
-            case Qt::ToolTipRole:
-                return itemForIndex(index).text();
-            case ChildCountRole:
-                return int(ChildCountUnknown);
-            default:
-                return i18n("Folder"); // the tree lists folders only
-            }
-        }
-#ifdef Q_OS_WIN
         // Windows: the folder icons Explorer shows, as in the file list
         if (role == Qt::DecorationRole && index.column() == KDirModel::Name) {
             const KFileItem item = itemForIndex(index);
-            if (!item.isNull() && item.isLocalFile() && PaneroWinShell::useShellIcons(item.isDir())) {
+            if (!item.isNull() && item.isLocalFile() && !PaneroSlowPaths::isSlowPath(item.localPath())
+                && PaneroWinShell::useShellIcons(item.isDir())) {
                 QPixmap pm = PaneroWinShell::fileIcon(item.localPath(), item.isDir())
                                  .pixmap(KrFileTreeView::IconSize); // shell icons come in 16/32/48 px
                 if (pm.isNull()) // every folder has an icon (D-020)
@@ -121,24 +90,22 @@ public:
                 return QVariant::fromValue(KFileItem(entry, item.url()));
             }
         }
-#endif
-        return KDirModel::data(index, role);
+        return PaneroFolderModel::data(index, role);
     }
+#endif
 
 protected:
+    QIcon themeIcon(const QString &name) const override
+    {
+        return Icon(name);
+    }
+
     Qt::ItemFlags flags(const QModelIndex &index) const override
     {
         Qt::ItemFlags itflags = KDirModel::flags(index);
         if (index.column() != KDirModel::Name)
             itflags &= ~Qt::ItemIsDropEnabled;
         return itflags;
-    }
-
-private:
-    bool isSlow(const QModelIndex &index) const
-    {
-        const KFileItem item = itemForIndex(index);
-        return !item.isNull() && item.isLocalFile() && PaneroSlowPaths::isSlowPath(item.localPath());
     }
 };
 
@@ -158,19 +125,6 @@ public:
     }
 };
 
-/// Panero: fixed comfortable rows (24 px) for the 22 px folder icons
-class TreeItemDelegate : public KFileItemDelegate
-{
-public:
-    using KFileItemDelegate::KFileItemDelegate;
-    QSize sizeHint(const QStyleOptionViewItem &option, const QModelIndex &index) const override
-    {
-        QSize size = KFileItemDelegate::sizeHint(option, index);
-        size.setHeight(qMax(int(KrFileTreeView::RowHeight), option.fontMetrics.height() + 4));
-        return size;
-    }
-};
-
 KrFileTreeView::KrFileTreeView(QWidget *parent)
     : QTreeView(parent), mStartTreeFromCurrent(false), mStartTreeFromPlace(true)
 {
@@ -180,22 +134,29 @@ KrFileTreeView::KrFileTreeView(QWidget *parent)
     // the tree only follows it, e.g. "krarc:/ does not exist" inside an archive)
     static_cast<KCoreDirLister *>(mSourceModel->dirLister())->setAutoErrorHandlingEnabled(false);
 
+    // … and no watching of a server's folder: when the computer has no file watcher free,
+    // that is a look at it every second in this thread
+    connect(static_cast<KCoreDirLister *>(mSourceModel->dirLister()), &KCoreDirLister::started, this, [](const QUrl &url) {
+        if (url.isLocalFile() && PaneroSlowPaths::mayWait(url.toLocalFile()))
+            QTimer::singleShot(0, qApp, [url]() { KDirWatch::self()->removeDir(url.adjusted(QUrl::StripTrailingSlash).toLocalFile()); });
+    });
+
     mProxyModel = new KDirSortFilterProxyModel(this);
     mProxyModel->setSourceModel(mSourceModel);
     setModel(mProxyModel);
 
     KDirLister *dirLister = mSourceModel->dirLister();
-    dirLister->setShowingDotFiles(KConfigGroup(krConfig, "Look&Feel").readEntry("Show Hidden", _ShowHidden));
+    dirLister->setShowHiddenFiles(KConfigGroup(krConfig, "Look&Feel").readEntry("Show Hidden", _ShowHidden));
     if (KrActions::actToggleHidden) {
         connect(KrActions::actToggleHidden, &QAction::toggled, this, [dirLister](bool show) {
-            dirLister->setShowingDotFiles(show);
+            dirLister->setShowHiddenFiles(show);
             dirLister->emitChanges();
         });
     }
 
     mFilePlacesModel = new KFilePlacesModel(this);
 
-    setItemDelegate(new TreeItemDelegate(this));
+    setItemDelegate(new PaneroFolderDelegate(this));
     setIconSize(QSize(IconSize, IconSize));
     setUniformRowHeights(true);
 
@@ -274,6 +235,18 @@ void KrFileTreeView::setCurrentUrl(const QUrl &url)
             selectionModel()->clearSelection();
             setCurrentIndex(QModelIndex());
         }
+        return;
+    }
+    // KIO looks at a folder in this thread before it lists it: the tree does not follow the
+    // panel to a server that sleeps, but as soon as it answers
+    const QString server = url.isLocalFile() ? PaneroSlowPaths::serverMount(url.toLocalFile()) : QString();
+    if (!server.isEmpty() && !PaneroSlowPaths::serverAnswers(server)) {
+        selectionModel()->clearSelection();
+        setCurrentIndex(QModelIndex());
+        QTimer::singleShot(3000, this, [this, url]() {
+            if (mCurrentUrl == url && !isVisible(url))
+                setCurrentUrl(url);
+        });
         return;
     }
     if (mStartTreeFromCurrent) {

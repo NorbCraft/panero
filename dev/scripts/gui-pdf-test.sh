@@ -23,18 +23,13 @@
 # system's, or build/sdk-qpdf). Nothing is printed: lp is a stub that writes
 # down its arguments, and the printers are test printers.
 set -uo pipefail
+source "$(dirname "$0")/lib/test-env.sh"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 DATA="$(mktemp -d /tmp/panero-pdf-test.XXXXXX)"
 export PANERO_DEV_HOME="$DATA/home"
 DEVHOME="$PANERO_DEV_HOME"
 SHOTS="$ROOT/build/pdf-shots"
 rm -rf "$SHOTS"; mkdir -p "$SHOTS"
-PASS=0; FAIL=0
-check() { # name, command...
-  local name="$1"; shift
-  if "$@"; then echo "PASS  $name"; PASS=$((PASS+1))
-  else echo "FAIL  $name"; FAIL=$((FAIL+1)); import -window root "$SHOTS/fail-${name//[^A-Za-z0-9]/_}.png" 2>/dev/null; fi
-}
 shot() { import -window root "$SHOTS/$1.png" 2>/dev/null; }
 
 "$ROOT/dev/scripts/dev-seed-config.sh" >/dev/null
@@ -114,7 +109,7 @@ stop() {
   kill "$APID" 2>/dev/null; sleep 1; kill -9 "$APID" 2>/dev/null; wait "$APID" 2>/dev/null
   APID=
 }
-trap 'stop; cp "$RUNLOG" "$ROOT/build/pdf-test.log" 2>/dev/null; kill "$BUSPID" "$XPID" 2>/dev/null; rm -rf "$DATA"' EXIT
+test_on_exit 'stop; cp "$RUNLOG" "$ROOT/build/pdf-test.log" 2>/dev/null; kill "$BUSPID" "$XPID" 2>/dev/null; test_remove "$DATA"'
 
 # --- the tool alone: open, budget, outline --------------------------------------
 before=$(count "pdf first page shown")
@@ -364,7 +359,7 @@ npages() { "$(command -v qpdf)" --show-npages "$1" 2>/dev/null; }
 check "the file has 19 pages now" test "$(npages "$F/pages.pdf")" = 19
 check "the original (20 pages) is in the Trash" bash -c "f=\$(ls -t '$DEVHOME/data/Trash/files/' 2>/dev/null | grep '^pages' | head -1); [ -n \"\$f\" ] && [ \"\$('$(command -v qpdf)' --show-npages '$DEVHOME/data/Trash/files/'\"\$f\")\" = 20 ]"
 check "the trash copy's place is known (for Undo)" bash -c "grep 'ui: pdf pages original in the trash' '$RUNLOG' | tail -1 | grep -q 'trash:/'"
-check "no staged file is left next to it" bash -c "! ls -a '$F' | grep -q '^\.panero-pdf-'"
+check "… no staged file is left next to it" bash -c "! ls -a '$F' | grep -q '^\.panero-pdf-'"
 check "the window shows the saved file (19 pages)" bash -c "for _ in \$(seq 1 20); do grep -q 'ui: pdf opened pages.pdf status=0 pages=19' '$RUNLOG' && exit 0; sleep 0.25; done; exit 1"
 sleep 0.5; shot "21-pages-saved"
 xdotool windowfocus "$win"; sleep 0.3
@@ -461,8 +456,8 @@ before=$(count "pdf pages created $F/insert pages 3-5.pdf")
 k Return
 check "Enter extracts: qpdf writes, Panero checks, the new file is in place" wait_more "ui: pdf pages created $F/insert pages 3-5.pdf" "$before"
 check "the new PDF has the 3 pages" test "$(npages "$F/insert pages 3-5.pdf")" = 3
-check "this PDF is as it was (20 pages)" test "$(npages "$F/insert.pdf")" = 20
-check "no staged file is left in the folder" bash -c "! ls -a '$F' | grep -q '^\.panero-pdf-'"
+check "… this PDF is as it was (20 pages)" test "$(npages "$F/insert.pdf")" = 20
+check "… no staged file is left in the folder" bash -c "! ls -a '$F' | grep -q '^\.panero-pdf-'"
 sleep 0.5; shot "26-extracted"
 # the same again: the name is taken, Panero asks; Esc keeps the old file
 xdotool windowfocus "$win"; sleep 0.3
@@ -517,9 +512,9 @@ xdotool windowfocus "$win"; sleep 0.3
 before=$(count "pdf pages off")
 k Escape
 wait_more "ui: pdf pages off" "$before"
-before=$(count "pdf new files undo trashed")
+before=$(count "new files undone")
 k ctrl+z
-check "Panero's Undo (Ctrl+Z) moves the 3 new PDFs to the Trash" bash -c "for _ in \$(seq 1 40); do [ \$(grep -c 'ui: pdf new files undo trashed 3' '$RUNLOG') -gt $before ] && [ ! -e '$F/insert 1.pdf' ] && exit 0; sleep 0.25; done; exit 1"
+check "Panero's Undo (Ctrl+Z) moves the 3 new PDFs to the Trash" bash -c "for _ in \$(seq 1 40); do [ \$(grep -c 'ui: new files undone 3' '$RUNLOG') -gt $before ] && [ ! -e '$F/insert 1.pdf' ] && exit 0; sleep 0.25; done; exit 1"
 check "they are in the Trash" bash -c "ls '$DEVHOME/data/Trash/files/' | grep -q '^insert 1'"
 k Escape
 ended || stop
@@ -551,7 +546,7 @@ if [ -f "$F/protected.pdf" ]; then
   "$ROOT/dev/scripts/xfocus-top.sh" 'Wrong password'; sleep 0.3
   xdotool type --delay 30 secret; k Return
   check "the right password opens it" bash -c "for _ in \$(seq 1 20); do grep -q 'ui: pdf opened protected.pdf status=0' '$RUNLOG' && exit 0; sleep 0.25; done; exit 1"
-  check "the password is not saved" bash -c "! grep -rq secret '$DEVHOME/config'"
+  check "… the password is not saved" bash -c "! grep -rq secret '$DEVHOME/config'"
   win=$(window '^protected\.pdf'); [ -n "$win" ] && { xdotool windowfocus "$win"; sleep 0.5; }
   before=$(count "pdf print sent")
   k ctrl+p; wait_more "ui: pdf print on pages=20 .*protected=1" 0; sleep 0.5
@@ -560,7 +555,7 @@ if [ -f "$F/protected.pdf" ]; then
   check "a protected PDF is printed from an opened copy" bash -c "for _ in \$(seq 1 20); do grep -q 'ui: pdf print sent' '$RUNLOG' && [ \$(grep -c 'ui: pdf print sent' '$RUNLOG') -gt $before ] && exit 0; sleep 0.25; done; exit 1"
   check "lp got a copy without a password, in a private folder" bash -c "\"\$(command -v qpdf)\" --show-encryption '$DATA/lp-last.pdf' | grep -q 'not encrypted' && tail -1 '$LPCALLS' | grep -q -- '-- $DATA/tmp/panero-print-'"
   check "the copy is deleted once lp has it" bash -c "sleep 0.5; [ -z \"\$(ls '$DATA/tmp' | grep panero-print)\" ]"
-  check "the password is in no command line and no trace" bash -c "! grep -q secret '$LPCALLS' && ! grep 'ui: pdf' '$RUNLOG' | grep -q secret"
+  check "… the password is in no command line and no trace" bash -c "! grep -q secret '$LPCALLS' && ! grep 'ui: pdf' '$RUNLOG' | grep -q secret"
   k Escape; k Escape
   ended
 fi
@@ -627,6 +622,7 @@ before=$(count "save popup open title=Combine 2 PDFs")
 for _ in $(seq 1 "${downs:-1}"); do xdotool key --clearmodifiers Down; done; k Return
 check "it asks with the Save popup in Panero's window (pages, then text)" bash -c "for _ in \$(seq 1 40); do [ \$(grep -c 'ui: save popup open title=Combine 2 PDFs name=pages combined folder=$F\$' '$RUNLOG') -gt $before ] && exit 0; sleep 0.25; done; exit 1"
 sleep 0.3; shot "31-combine-save"
+check "… and says that only the first PDF's bookmarks go along" grep -q 'ui: pdf combine what 40 pages, with the bookmarks and attached files of the first PDF only' "$RUNLOG"
 popup_focus 'Combine 2 PDFs'
 before=$(count "pdf combine written $F/pages combined.pdf")
 k Return

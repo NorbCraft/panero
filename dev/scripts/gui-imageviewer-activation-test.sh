@@ -16,6 +16,7 @@
 #   it through because the click that asked for it is newer.
 # - The image viewer's launcher without a photo opens Panero in Pictures (N8).
 set -euo pipefail
+source "$(dirname "$0")/lib/test-env.sh"
 
 root=$(cd "$(dirname "$0")/../.." && pwd)
 stage="${PANERO_TEST_STAGE:-$root/build/stage}"
@@ -23,7 +24,7 @@ stage="${PANERO_TEST_STAGE:-$root/build/stage}"
 command -v gnome-shell >/dev/null || { echo "SKIP  gnome-shell is not installed"; exit 0; }
 profile=$(mktemp -d /tmp/panero-activation.XXXXXX)
 # The document portal of the test session mounts run/doc; unmount it first.
-trap 'fusermount3 -u "$profile/run/doc" 2>/dev/null || fusermount -u "$profile/run/doc" 2>/dev/null || true; rm -rf "$profile"' EXIT
+test_on_exit 'fusermount3 -u "$profile/run/doc" 2>/dev/null || fusermount -u "$profile/run/doc" 2>/dev/null || true; test_remove "$profile"'
 PANERO_DEV_HOME="$profile" "$root/dev/scripts/dev-seed-config.sh" >/dev/null
 mkdir -p "$profile"/{photos,cache,data/applications,run,Pictures}
 chmod 700 "$profile/run"
@@ -64,7 +65,8 @@ window.show_all()
 Gtk.main()
 EOF
 
-env -i PATH=/usr/bin:/bin HOME="$profile" XDG_CONFIG_HOME="$profile/config" XDG_DATA_HOME="$profile/data" \
+test_system_bus "$profile/run"
+env -i PATH="${PATH%%:*}:/usr/bin:/bin" PANERO_TEST_RUN="$PANERO_TEST_RUN" DBUS_SYSTEM_BUS_ADDRESS="$DBUS_SYSTEM_BUS_ADDRESS" HOME="$profile" XDG_CONFIG_HOME="$profile/config" XDG_DATA_HOME="$profile/data" \
     XDG_CACHE_HOME="$profile/cache" XDG_RUNTIME_DIR="$profile/run" LANG=C.UTF-8 \
     XDG_DATA_DIRS="$profile/data:$stage/usr/share:/usr/local/share:/usr/share" PANERO_PLUGIN_DIR="$plugins" \
     PANERO_NO_FIRST_START_ASSISTANT=1 PANERO_NO_WHATS_NEW=1 PANERO_UI_TRACE=1 \

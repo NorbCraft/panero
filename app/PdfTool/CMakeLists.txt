@@ -2,7 +2,7 @@
 # Built when Poppler-Qt5 is found (as Quick View's PDF pages); loaded on the first PDF.
 
 # The document and its views: no plugin code, so the tests can link it
-add_library(PdfToolData STATIC paneropdfdocument.cpp paneropdffill.cpp paneropdfprintjob.cpp paneropdfpageedit.cpp paneropdfphotopage.cpp paneropdfpreview.cpp)
+add_library(PdfToolData STATIC paneropdfdocument.cpp paneropdfappearance.cpp paneropdffill.cpp paneropdfprintjob.cpp paneropdfpageedit.cpp paneropdfphotopage.cpp paneropdfpreview.cpp)
 set_target_properties(PdfToolData PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(PdfToolData PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(PdfToolData PUBLIC Qt5::Gui PRIVATE Poppler::Qt5 KF5::I18n)
@@ -16,6 +16,8 @@ add_library(panero_pdf MODULE
     paneropdfview.cpp
     paneropdfpages.cpp
     paneropdfprintmode.cpp
+    paneropdfsend.cpp
+    paneropdfsigned.cpp
     paneropdfpagesmode.cpp
     paneropdffillmode.cpp
     paneropdfnewfiles.cpp

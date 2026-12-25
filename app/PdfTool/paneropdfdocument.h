@@ -18,7 +18,9 @@
 #include <QString>
 #include <QStringList>
 #include <QVector>
+#include <QWaitCondition>
 
+#include <atomic>
 #include <memory>
 
 namespace Poppler
@@ -31,7 +33,8 @@ class Document;
  *
  * Poppler's document is not safe to use from two threads at once, so every
  * call takes the document's lock: rendering, text and search run on worker
- * threads one after another, and the GUI thread only asks for what open()
+ * threads one after another (a search lets everything else go first, so pages
+ * are drawn at once while it runs), and the GUI thread only asks for what open()
  * read in advance (page sizes, the outline). Rectangles are normalized to
  * the page as displayed (0..1, the page's own rotation applied), so the view
  * can place them at any zoom and view rotation.
@@ -47,7 +50,7 @@ public:
         Ok,
         NeedsPassword, ///< encrypted: ask for the password, then open again
         WrongPassword,
-        Damaged, ///< not a PDF Poppler can read
+        Damaged, ///< not a PDF Poppler can read (problem() says why)
     };
 
     struct OutlineItem {
@@ -83,6 +86,7 @@ public:
         QString label; ///< what the field asks for (its tooltip), may be empty
         QString text; ///< Text: the value; ComboBox: the text typed when editable
         bool checked = false; ///< CheckBox, Radio
+        QString value; ///< CheckBox: what it stands for when ticked ("Yes")
         QStringList choices; ///< ComboBox, ListBox
         QList<int> chosen; ///< ComboBox, ListBox: the chosen choices
         QList<int> group; ///< Radio: the ids of the other buttons of the group
@@ -93,6 +97,14 @@ public:
         bool readOnly = false;
         int maxLength = -1; ///< Text; -1: any length
         qreal fontSize = 0; ///< points; 0: fitted to the field
+
+        /// Fields of one full name hold one value, wherever they stand: typing in one
+        /// fills the others. Of check boxes, those with the same value are ticked together
+        /// and the others go off ("married": Yes, No).
+        bool belongsTo(const FormField &other) const
+        {
+            return id != other.id && kind == other.kind && !name.isEmpty() && name == other.name;
+        }
     };
     /// A value typed or chosen in Fill & Sign.
     struct FieldValue {
@@ -143,9 +155,13 @@ public:
         }
     };
 
-    /// Opens @p path; with @p password for an encrypted file. Reads the page
-    /// sizes and the outline. Run on a worker.
-    static std::shared_ptr<PaneroPdfDocument> open(const QString &path, const QByteArray &password, Status *status);
+    /// Opens @p path; with @p password (UTF-8) for an encrypted file. Reads the page
+    /// sizes and the outline. Run on a worker. The older kinds of protection take 8-bit
+    /// passwords: @p used gets the bytes that opened the file ("Schlüssel").
+    static std::shared_ptr<PaneroPdfDocument> open(const QString &path, const QByteArray &password, Status *status, QByteArray *used = nullptr);
+    /// Why @p path did not open (Status::Damaged): it is gone, a folder, empty, not readable
+    /// for the user, or not a PDF. Asks the drive: run on a worker.
+    static QString problem(const QString &path);
     ~PaneroPdfDocument();
 
     QString path() const { return m_path; }
@@ -154,6 +170,8 @@ public:
     /// In points, as displayed (the page's own rotation applied).
     QSizeF pageSize(int page) const;
     QList<OutlineItem> outline() const { return m_outline; }
+    /// Files are attached to it.
+    bool hasAttachments() const { return m_attachments; }
     bool isEncrypted() const { return m_encrypted; }
 
     /// The page at @p dpi, turned by @p quarterTurns × 90° clockwise; may run on any thread.
@@ -167,6 +185,8 @@ public:
     QList<QRectF> search(int page, const QString &text, bool matchCase) const;
     /// The page's form fields that can be filled (no push buttons or signature fields).
     QList<FormField> formFields(int page) const;
+    /// Somebody has signed it digitally: a change makes that signature invalid. Run on a worker.
+    bool isDigitallySigned() const;
     /// Writes @p source with @p changes as a new file @p target (Poppler, a
     /// fresh copy of the document; run on a worker). Empty when done, else why not.
     static QString writeChanges(const QString &source, const Changes &changes, const QString &target);
@@ -178,8 +198,12 @@ private:
     bool m_encrypted = false;
     QVector<QSizeF> m_sizes;
     QList<OutlineItem> m_outline;
+    bool m_attachments = false;
     std::unique_ptr<Poppler::Document> m_document;
+    class Turn;
     mutable QMutex m_lock;
+    mutable std::atomic<int> m_waiting{0}; ///< calls that want the document now, or have it
+    mutable QWaitCondition m_free; ///< none of them is left: a search goes on
 };
 
 #endif // PANEROPDFDOCUMENT_H

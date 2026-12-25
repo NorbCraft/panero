@@ -18,8 +18,12 @@
 class QAbstractScrollArea;
 class QAbstractSpinBox;
 class QHBoxLayout;
+class QHeaderView;
 class QLabel;
+class QMenu;
+class QPainter;
 class QPushButton;
+class QStyleOption;
 class QToolBar;
 
 /// A rounded, slightly translucent panel in the theme's window colour for
@@ -51,6 +55,38 @@ private:
     int m_radius;
 };
 
+/// A button of a tool's bar (PaneroBar) that can do without its name in a narrow window.
+class PaneroBarItem
+{
+public:
+    virtual ~PaneroBarItem() {}
+    /// Its width with the name, or (@p narrow) with the icon alone where it has one.
+    virtual int widthWhen(bool narrow) const = 0;
+    /// True when this changed something.
+    virtual bool setNarrow(bool narrow) = 0;
+};
+
+/// A flat button of a bar: an icon, a name or both, as the bar shows them.
+class PaneroBarButton : public QToolButton, public PaneroBarItem
+{
+public:
+    explicit PaneroBarButton(QWidget *parent);
+    void applyStyle(Qt::ToolButtonStyle style);
+    /// Follows @p bar's icon size and text position from now on.
+    void follow(QToolBar *bar);
+    QSize sizeHint() const override;
+    int widthWhen(bool narrow) const override;
+    bool setNarrow(bool narrow) override;
+
+protected:
+    void paintEvent(QPaintEvent *event) override;
+
+private:
+    Qt::ToolButtonStyle shownStyle(bool narrow) const;
+    Qt::ToolButtonStyle m_style = Qt::ToolButtonIconOnly;
+    bool m_narrow = false;
+};
+
 /**
  * A header bar button drawn in one piece (owner, V3.1 test): Edit with the
  * accent colour, or Zoom and Print with a menu chevron inside the button. Both
@@ -58,7 +94,7 @@ private:
  * has the same height. Without icons the button shows its text, because
  * Edit is the main command and the zoom level is the information.
  */
-class PaneroHeaderButton : public QToolButton
+class PaneroHeaderButton : public QToolButton, public PaneroBarItem
 {
 public:
     enum class Kind { Accent, Menu };
@@ -69,12 +105,18 @@ public:
     void applyStyle(Qt::ToolButtonStyle style);
     QSize sizeHint() const override;
     QSize minimumSizeHint() const override { return sizeHint(); }
+    /// Without its name an accent button is its icon; the others stay as they are.
+    int widthWhen(bool narrow) const override;
+    bool setNarrow(bool narrow) override;
 
 protected:
     void paintEvent(QPaintEvent *event) override;
 
 private:
+    Qt::ToolButtonStyle shownStyle(bool narrow) const;
     Kind m_kind;
+    Qt::ToolButtonStyle m_style = Qt::ToolButtonIconOnly; // the bar's
+    bool m_narrow = false;
 };
 
 /// An icon that always gives a pixmap of the requested size (smaller theme
@@ -97,18 +139,23 @@ public:
     /// stays until replaced or dismissed.
     void showBusy(const QString &text);
     void dismiss();
+    /// The message that is shown now; empty while there is none.
+    QString text() const;
     /// Space kept free at the bottom of the area (for example for a strip).
     void setBottomMargin(int margin);
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
+    void showEvent(QShowEvent *event) override;
 
 private:
     void place();
     void present(const QString &text, const QString &actionText, int timeout);
+    void traceButton() const;
     QWidget *m_area;
     QLabel *m_text;
     QToolButton *m_action;
+    QToolButton *m_close;
     QTimer m_hide;
     QTimer m_delay;
     QString m_busyText;
@@ -154,13 +201,26 @@ class PaneroZoomGroup : public QWidget
 {
 public:
     PaneroZoomGroup(QAction *zoomOut, QToolButton *level, QAction *zoomIn, QWidget *parent);
+    /// Its commands as a menu's, for a bar without room for it.
+    void fill(QMenu *menu) const;
 
 protected:
     void paintEvent(QPaintEvent *event) override;
+
+private:
+    QAction *m_out;
+    QAction *m_in;
+    QToolButton *m_level;
 };
 
 /// Thin scroll bars without arrows for a tool's side panels (K-5).
 void paneroThinScrollBars(QAbstractScrollArea *area);
+/// Panero's sort arrow in a column header, the same with every style: ^ ascending,
+/// v descending. Draws QStyle::PE_IndicatorHeaderArrow's option.
+void paneroPaintSortArrow(QPainter *painter, const QStyleOption *option);
+/// The same arrow in the header of a list of the tool kit (the panels have it from
+/// KrStyleProxy).
+void paneroSortArrows(QHeaderView *header);
 /// A flat text button in the accent colour for a panel's secondary
 /// commands, such as Reset (K-5).
 void paneroFlatTextButton(QPushButton *button);
@@ -168,6 +228,8 @@ void paneroFlatTextButton(QPushButton *button);
 QLabel *paneroSectionTitle(const QString &text, QWidget *parent);
 /// Styles a number field the Panero way (no arrows, rounded, accent focus).
 void paneroStyleField(QAbstractSpinBox *field);
+/// @p field between − and + (Copies, Gap).
+QWidget *paneroStepper(QAbstractSpinBox *field, QWidget *parent);
 
 /**
  * A notice under a side panel: a tinted bar with an icon, the text and

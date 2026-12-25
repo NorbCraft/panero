@@ -13,9 +13,14 @@ set(Cloud_SRCS
     panerorcclient.cpp
     panerocloudrevoke.cpp
     panerocloudsetup.cpp
+    panerobisync.cpp
     panerooffline.cpp
+    paneroofflineproblem.cpp
+    panerouploads.cpp
+    panerocloudwait.cpp
     panerocloudtransfers.cpp
     panerocloud.cpp
+    panerocloudservice.cpp
     paneroaddclouddialog.cpp
     paneroofflinedialog.cpp
     paneroconnectserverdialog.cpp
@@ -71,3 +76,8 @@ endif()
 # port-ready code (D-056): Panero's own files build without removed Qt 5/KF5 API
 panero_port_ready(Cloud)
 panero_port_ready(panero-cloud-key)
+
+# Another program's Open dialog wants a cloud drive while Panero does not run: the bus
+# starts Panero minimised, which connects it (PaneroCloudService, D-069)
+configure_file(io.github.norbcraft.panero.Cloud.service.in ${CMAKE_CURRENT_BINARY_DIR}/${PANERO_APP_ID}.Cloud.service @ONLY)
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/${PANERO_APP_ID}.Cloud.service DESTINATION ${KDE_INSTALL_DBUSSERVICEDIR})

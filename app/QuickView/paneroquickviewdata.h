@@ -46,6 +46,10 @@ constexpr qint64 TextLimit = 2 * 1024 * 1024;
 constexpr qint64 HexLimit = 64 * 1024;
 /// Archive listing: at most this many entries.
 constexpr int ArchiveLimit = 20000;
+/// Longer lines are shown in pieces: Qt lays out a line as a whole, and one of 400 KB (minified
+/// JavaScript) stopped Panero for nine seconds.
+constexpr int LineLimit = 10000;
+constexpr int ArchiveMs = 10000;
 
 /// Which viewer fits a file of MIME type @p mimeName. @p head (the first few
 /// KB, may be empty) decides for unknown types: no NUL bytes = text.
@@ -78,12 +82,15 @@ QString decodeText(const QByteArray &data, QByteArray *encoding = nullptr);
 
 struct TextResult {
     QString text;
+    QString shown; ///< the text with very long lines in pieces (LineLimit)
+    QVector<int> breaks; ///< the lines of `shown` that go on the one before
     QByteArray encoding;
     qint64 fileSize = 0;
     bool truncated = false;   ///< file larger than the limit
     QString error;
 };
 TextResult loadText(const QString &path, qint64 limit = TextLimit);
+QString breakLongLines(const QString &text, QVector<int> *breaks);
 
 // ----- images -----
 struct ImageResult {
@@ -135,7 +142,10 @@ struct ArchiveResult {
     QString tool;   ///< "KArchive", "7z", "unrar"
     QString error;
 };
-ArchiveResult listArchive(const QString &path, const QString &mimeName, int maxEntries = ArchiveLimit);
+/// Lists an archive's names; nothing is unpacked, neither to a disk nor to memory. Stops after
+/// @p maxEntries, after ArchiveMs of reading a compressed one (truncated), and when @p cancel
+/// is set (what was found so far is of no use then).
+ArchiveResult listArchive(const QString &path, const QString &mimeName, int maxEntries = ArchiveLimit, const std::atomic<bool> *cancel = nullptr);
 /// Parses the output of "7z l -slt" (exposed for the unit test).
 QVector<ArchiveEntry> parse7zSlt(const QString &output);
 

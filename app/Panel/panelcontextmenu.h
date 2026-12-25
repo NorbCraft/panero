@@ -40,6 +40,8 @@ private:
 
     void buildMenu(bool background);
     void performAction(int id);
+    /// Says so when files of the menu went away while it was open; false when all are there.
+    bool saysWhatIsGone() const;
 #ifdef Q_OS_WIN
     /// Panero (D-019): Explorer's menu with Panero's few items on top. False when
     /// Panero's own menu is to be shown instead (not a local folder, the user chose
@@ -55,9 +57,6 @@ private:
     /// none of @p added stays visible
     static bool hideCopyPathDuplicates(const QList<QAction *> &added);
     void addEmptyMenuEntries(); // adds the choices for a menu without selected items
-#if KIO_VERSION < QT_VERSION_CHECK(5, 79, 0)
-    void addCompressAndExtractPluginActions(); // adds various plugin actions
-#endif
 
     enum ID {
         OPEN_ID,

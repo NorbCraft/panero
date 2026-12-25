@@ -36,6 +36,7 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DBUILD_TESTING=O
 cmake --build build -j"$(nproc)"
 
 # unit tests: offscreen, with a throw-away HOME
+# ("Skipped" in the list: the test checked nothing here, for example without rclone)
 (cd build && QT_QPA_PLATFORM=offscreen HOME=$(mktemp -d) ctest --output-on-failure)
 
 # run Panero with its own profile in build/dev-home (never your real settings)
@@ -60,7 +61,12 @@ Window tests drive the stage install with `xdotool` under Xvfb and
 | cloud drives (no real accounts) | `gui-cloud-test.sh`, `gui-cloud-freeze-test.sh`, `gui-cloud-restart-test.sh` |
 | settings, dialogs, look | `gui-settings-test.sh`, `gui-dialog-test.sh`, `gui-look-test.sh`, `gui-help-test.sh` |
 | Panero's pop-ups (questions and forms) | `gui-popups-test.sh [light\|dark]` (every pop-up of D-059 opens and answers; pictures in `build/popups-shots`) |
-| Print and Photo Sheet | `gui-print-test.sh` |
+| Print and Photo Sheet | `gui-print-test.sh`, `gui-print-send-test.sh` (a stand-in for CUPS) |
+| Panero Text, PDF and Photos: saving, other programs, a full disk | `gui-text-save-test.sh`, `gui-pdf-file-test.sh`, `gui-photo-save-test.sh` |
+| names, links, pins, the terminal, the folder's list | `gui-main-window-test.sh` |
+| Undo, Quit, log-out, one Panero | `gui-undo-test.sh`, `gui-end-test.sh`, `gui-one-panero-test.sh` |
+| drives and servers that are slow, gone or protected | `gui-drives-test.sh` (a stand-in for UDisks2), `gui-dead-server-test.sh`, `gui-slow-folder-test.sh` |
+| both looks, small screens, narrow windows | `gui-looks-test.sh`, `gui-small-screen-test.sh`, `gui-narrow-test.sh` |
 | An owner page (marks, Save and Load results, pictures) | `xvfb-run -a dev/scripts/owner-page-test.py build/owner-pages/<id>.html` |
 | tools, crash safety | `gui-tools-test.sh` (needs the test tool, below), `gui-crash-test.sh` |
 | desktop integration | `gui-filemanager-test.sh`, `gui-raise-test.sh` (GNOME Shell as the window manager; skips without it), `gui-dnd-flatpak-test.sh [app-id]` (drops into a Flatpak app, default the Flatpak Firefox; skips without it) |
@@ -83,8 +89,24 @@ Tools and their tests (Phase 25A):
   committed.
 - `dev/scripts/budget.sh [--binary /usr/bin/panero]` measures start to
   window and idle memory (median of 5 runs) and checks that no tool
-  plugin is loaded at start. Run it at each phase end against the last
-  installed build; the budget is +5 %.
+  plugin is loaded at start. It fails over 340 ms (`--limit`), without a
+  window, and with a plugin loaded at start. On a computer that is in use
+  run it with `--against /usr/bin/panero`: both are started in turn and the
+  new one may take 5 % longer. Run it at each phase end.
+- `dev/scripts/sanitizer-suite.sh` builds with the address and
+  undefined-behaviour sanitizers (`build-asan/`) and runs the unit tests
+  and six window tests; CI does it every week and after a merge into
+  `main`. Run it before a merge.
+- `dev/scripts/text-check.py` reads every text of the program and
+  `dev/scripts/icon-check.py` every command's symbol: both follow
+  `dev/STYLE.md` and run in CI on every push.
+- A check of the form "this did not happen" is only worth something after a
+  check that Panero got that far. In `tool-window-test.sh` a check whose name
+  starts with `… ` belongs to the one before it and fails when that one
+  failed. Every test script ends with an error when a check failed.
+  Stand-ins for what a test must not touch (CUPS, UDisks2, a portal, a slow
+  or dead drive, a full disk) are in `dev/scripts/lib/`; see
+  `dev/ARCHITECTURE.md`, "Shared helpers".
 - `dev/scripts/gui-dialog-inventory.sh [light|dark|both]` photographs
   every dialog of the file manager into `build/dialog-inventory`.
 
@@ -102,7 +124,9 @@ dev/scripts/test-appimage.sh /tmp/panero-deb/Panero-*-x86_64.AppImage           
 ```
 
 `build-deb.sh` runs `dpkg-buildpackage` (including the unit tests) and
-lintian. `test-deb.sh` installs into fresh containers and checks install,
+lintian; an error of lintian is a failed build. Before a release run
+`test-deb.sh` with the `.deb` of the last release as `--old-deb`.
+`test-deb.sh` installs into fresh containers and checks install,
 coexistence with the distro `krusader` package, upgrade and remove/purge.
 `build-appimage.sh` makes the AppImage from the .deb with linuxdeploy in a
 clean `ubuntu:24.04` (tools pinned in `dev/appimage/tools.sha256`) and
@@ -113,11 +137,13 @@ and the window tests that accept another build (`PANERO_TEST_STAGE`).
 A container test is not a desktop test: test packages also get a short
 manual check on Zorin by the owner.
 
-Versions are semantic (D-023, D-024): 0.2.0 image viewer, 0.3.0 editor,
-1.0.0 the first official release. Test packages use `<next>~dev.N-1` and
-are tagged `v<next>-dev.N` (D-038). Numbers only grow (D-040): test builds
-belong to the next unreleased version only (now 0.3.0); a fix for an
-approved version alone is `X.Y.Z+1`. In the metainfo, development builds
+Versions (D-073): the next public release is 0.5.0. After it the last number
+grows with each release, also with new functions (0.5.1, 0.5.2, …); the middle
+number grows only when the owner says so, and 1.0.0 is the first official
+release. Test packages have the number of the next release, `<next>~dev.N-1`
+(for 0.5.0: `0.5.0~rc.N-1`), and are tagged `v<next>-dev.N` (D-038); however
+many there are, only N grows. A number that was published is never used again
+or gone below. In the metainfo, development builds
 are spelled `X.Y.Z~dev.N` so AppStream sorts `X.Y.Z` after them.
 
 ## 4. Code conventions
@@ -185,6 +211,23 @@ are spelled `X.Y.Z~dev.N` so AppStream sorts `X.Y.Z` after them.
   `pkill`/`killall`.
 - After any change in shared code, run the panel suites too
   (`gui-panel-test.sh`, `gui-quickview-test.sh`, `gui-fileops-test.sh`).
+- All window tests: `dev/scripts/window-suite.sh [jobs] [words]`, several
+  at a time (5 by default; words pick the tests with that word in their
+  name). It uses the staged build, writes to `build/suite/`, and runs a
+  test that failed once more on its own. Exit code 0: all passed; 1: a test
+  failed; 2: nothing was run (a wrong word); 3: a test passed only at the
+  second try, which is a fault to look for, not a pass. Do not build or edit
+  the scripts while it runs. `dev/scripts/suite-self-test.sh` tests the
+  suite and the helpers themselves.
+- A window test sources `lib/test-env.sh` first (or
+  `lib/tool-window-test.sh`, which does): it cuts the test off from this
+  computer (system bus, session, display, installed Panero) and stops and
+  unmounts what the test started when it ends. The suite refuses a test
+  without it.
+- `PANERO_TEST_STAGE=<dir>` runs a window test on another staged build;
+  with `PANERO_TEST_TAG=<word>` the tests of `tool-window-test.sh` use a
+  home of their own, so the same test can run on two builds at once ("it
+  must fail before the fix").
 
 ## 6. Branches, commits, releases
 

@@ -5,6 +5,7 @@
 # M0: generate 500 images, exercise the shared canvas through Xvfb, and save
 # a screenshot. Usage: dev/scripts/gui-imageviewer-test.sh [build-dir]
 set -euo pipefail
+source "$(dirname "$0")/lib/test-env.sh"
 root=$(cd "$(dirname "$0")/../.." && pwd)
 build=$(realpath "${1:-$root/build}")
 harness="$build/bin/imageviewer-harness"
@@ -12,7 +13,7 @@ harness="$build/bin/imageviewer-harness"
 
 profile=$(mktemp -d /tmp/panero-viewer.XXXXXX)
 # Xvfb may still write Mesa's shader cache while it exits; retry once.
-trap 'rm -rf "$profile" 2>/dev/null || { sleep 1; rm -rf "$profile"; }' EXIT
+test_on_exit 'test_remove "$profile"'
 mkdir -p "$profile"/{config,data,cache,images}
 unset WAYLAND_DISPLAY SESSION_MANAGER
 export HOME="$profile" XDG_CONFIG_HOME="$profile/config" XDG_DATA_HOME="$profile/data"
@@ -24,6 +25,7 @@ if ! QT_QPA_PLATFORM=offscreen "$harness" --generate "$profile/images" >"$profil
 fi
 export QT_QPA_PLATFORM=xcb
 xvfb-run -a -s '-screen 0 1200x800x24' "$harness" --verify "$profile/images"
+echo "PASS  500 photos in the shared canvas"
 xvfb-run -a -s '-screen 0 1200x800x24' bash -euc '
     "$1" "$2" >"$3" 2>&1 &
     pid=$!
@@ -33,4 +35,6 @@ xvfb-run -a -s '-screen 0 1200x800x24' bash -euc '
     sleep 0.5
     import -window "$window" "$4"
 ' bash "$harness" "$profile/images" "$profile/screenshot.log" "$build/imageviewer-harness.png"
+[ -s "$build/imageviewer-harness.png" ] || { echo "FAIL  no picture of the viewer's window"; exit 1; }
+echo "PASS  the viewer's window shows a photo"
 echo "Screenshot: $build/imageviewer-harness.png"

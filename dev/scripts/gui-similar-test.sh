@@ -10,14 +10,16 @@
 # Keep the Best marks the soft ones of the first group, Keep the Best of
 # Every Group the soft one of the pair as well; Move 3 to Trash puts the
 # three soft photos in the Trash in one step, the groups go; one Undo
-# brings the three back; Esc leaves the mode.
+# brings the three back; Esc leaves the mode. The lone photo was marked
+# before for something else: it is in no group, so it is not counted and stays.
 set -euo pipefail
+source "$(dirname "$0")/lib/test-env.sh"
 
 root=$(cd "$(dirname "$0")/../.." && pwd)
 stage="${PANERO_TEST_STAGE:-$root/build/stage}"
 [ -x "$stage/usr/bin/panero" ] || { echo "Stage the app in $stage first." >&2; exit 2; }
 profile=$(mktemp -d /tmp/panero-similar.XXXXXX)
-trap 'rm -rf "$profile"' EXIT
+test_on_exit 'test_remove "$profile"'
 PANERO_DEV_HOME="$profile" "$root/dev/scripts/dev-seed-config.sh" >/dev/null
 mkdir -p "$profile"/{photos,cache,data,run}
 chmod 700 "$profile/run"
@@ -113,6 +115,14 @@ viewer=$(wait_window '^s1\.jpg( .*Panero)?$')
 xdotool windowfocus "$viewer"
 wait_log 'decoded jpg'
 
+# marked before, for something else (5-16)
+for _ in 1 2 3 4 5 6; do key Right; done
+wait_window '^v\.jpg( .*Panero)?$' >/dev/null
+key Insert
+for _ in 1 2 3 4 5 6; do key Left; done
+wait_window '^s1\.jpg( .*Panero)?$' >/dev/null
+sleep .5
+
 # the photo's menu opens Similar Photos
 xdotool mousemove --window "$viewer" 520 420 click 3
 wait_log 'photo menu similar='
@@ -131,7 +141,7 @@ xdotool mousemove "$x" "$y" click 1
 wait_log 'similar keep best s2\.jpg marks=2'
 read -r x y <<<"$(point 'similar geometry keep=' all)"
 xdotool mousemove "$x" "$y" click 1
-wait_log 'similar keep best of every group marks=3'
+wait_log 'similar keep best .*marks=3'
 sleep .3
 import -window "$viewer" "$shots/similar-marked.png"
 echo 'PASS  Keep the Best marks the soft photos of a group, of every group'
@@ -143,6 +153,7 @@ wait_log 'trash marked photos=3'
 wait_log 'trash marked done removed=3'
 wait_log 'similar regrouped groups=0 read=4'
 [[ ! -e "$photos/s1.jpg" && ! -e "$photos/s3.jpg" && ! -e "$photos/u1.jpg" && -f "$photos/s2.jpg" && -f "$photos/u2.jpg" ]]
+[[ -f "$photos/v.jpg" ]] || { echo 'FAIL  A photo marked before, in no group, went to the Trash too' >&2; exit 1; }
 [[ -f "$trash/s1.jpg" && -f "$trash/s3.jpg" && -f "$trash/u1.jpg" ]]
 sleep .3
 import -window "$viewer" "$shots/similar-trashed.png"

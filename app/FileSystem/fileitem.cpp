@@ -13,6 +13,7 @@
 // QtCore
 #include <QCache>
 #include <QDateTime>
+#include <QElapsedTimer>
 #include <QMimeDatabase>
 #include <QMimeType>
 
@@ -20,7 +21,6 @@
 
 #include "krpermhandler.h"
 #include "filesystemprovider.h"
-#include "../compat.h"
 
 bool FileItem::userDefinedFolderIcons = true;
 
@@ -136,7 +136,17 @@ bool avoidContent(const QString &path)
     if (PaneroCloudFiles::rootFor(path))
         return true;
 #endif
-    return PaneroSlowPaths::isSlowPath(path);
+    // asked for every row of a folder: what holds for one file holds for its neighbours
+    static thread_local QString folder;
+    static thread_local bool waits = false;
+    static thread_local QElapsedTimer age;
+    const int slash = path.lastIndexOf(QLatin1Char('/'));
+    if (!age.isValid() || age.elapsed() > 2000 || slash != folder.length() || !path.startsWith(folder)) {
+        folder = path.left(slash);
+        waits = PaneroSlowPaths::mayWait(path);
+        age.start();
+    }
+    return waits;
 }
 } // namespace
 

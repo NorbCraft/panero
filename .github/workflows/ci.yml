@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Build and test Panero on the target distribution base (Ubuntu 24.04 "noble",
 # which Zorin OS 18.1 is built on). Runs on pushes and pull requests with a
-# read-only token; no secrets are used.
+# read-only token; no secrets are used. The sanitizer job (window tests, every week and
+# after a merge into main) takes longer and is not part of a pull request.
 name: CI
 
 on:
@@ -9,6 +10,8 @@ on:
     branches: [main, 'feature/**']
   pull_request:
   workflow_dispatch:
+  schedule:
+    - cron: '17 3 * * 1'
 
 permissions:
   contents: read
@@ -19,6 +22,7 @@ concurrency:
 
 jobs:
   build-test:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -34,7 +38,16 @@ jobs:
             $(grep -v '^#' dev/build-deps.txt | xargs)
           # cloud security tests: FUSE mounts, a private D-Bus session and keyring
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            fuse3 dbus dbus-daemon gnome-keyring unzip curl
+            fuse3 dbus dbus-daemon gnome-keyring unzip curl reuse
+
+      - name: Every file names its copyright and licence (REUSE)
+        run: reuse --suppress-deprecation lint
+
+      - name: Every command has one of Panero's line icons
+        run: dev/scripts/icon-check.py
+
+      - name: The program's texts follow dev/STYLE.md
+        run: dev/scripts/text-check.py
 
       - name: Fetch Panero's rclone (pinned, checksum verified)
         run: dev/scripts/fetch-rclone.sh "$RUNNER_TEMP/rclone" amd64
@@ -63,3 +76,42 @@ jobs:
 
       - name: Stage install
         run: DESTDIR="$PWD/stage" ninja -C build install && find stage -type f | sort | head -50
+
+  sanitizers:
+    name: Sanitizers and window tests
+    if: >-
+      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+      || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install build and test dependencies (Ubuntu 24.04 archive only)
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            $(grep -v '^#' dev/build-deps.txt | xargs) \
+            fuse3 dbus dbus-daemon unzip zip 7zip curl python3 \
+            xdotool x11-utils imagemagick libkf5config-bin libglib2.0-bin fonts-dejavu-core \
+            kio breeze-icon-theme ktexteditor-katepart
+
+      - name: Fetch Panero's rclone (pinned, checksum verified)
+        run: dev/scripts/fetch-rclone.sh "$RUNNER_TEMP/rclone" amd64
+
+      - name: Unit tests and window tests with the address and undefined-behaviour sanitizers
+        env:
+          CMAKE_ARGS: -DPANERO_RCLONE_BINARY=${{ runner.temp }}/rclone/rclone
+        run: dev/scripts/sanitizer-suite.sh --jobs "$(nproc)"
+
+      - name: Keep the reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sanitizer-reports
+          path: build-asan/reports/
+          if-no-files-found: ignore
+          retention-days: 14

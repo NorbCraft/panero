@@ -8,6 +8,7 @@
 #include "../Dialogs/paneromessage.h"
 #include "panerocloud.h"
 #include "panerooffline.h"
+#include "paneroofflineproblem.h"
 #include "panerocloudutils.h"
 #include "panerorclone.h"
 
@@ -64,13 +65,13 @@ PaneroOfflineDialog::PaneroOfflineDialog(const QString &remote, const QString &l
     auto *pinButtons = new QHBoxLayout;
     m_openPin = new QPushButton(QIcon::fromTheme(QStringLiteral("document-open-folder")), i18n("Open"), this);
     m_sync = new QPushButton(QIcon::fromTheme(QStringLiteral("view-refresh")), i18n("Synchronize Now"), this);
-    m_free = new QPushButton(QIcon::fromTheme(QStringLiteral("edit-clear")), i18n("Free Up Space"), this);
-    m_repair = new QPushButton(QIcon::fromTheme(QStringLiteral("tools-wizard")), i18n("Repair…"), this);
-    m_repair->setToolTip(i18n("After an interrupted synchronisation: compares both sides again; the newer version of a file wins and "
-                              "replaced local files are kept in a backup folder."));
+    m_free = new QPushButton(QIcon::fromTheme(QStringLiteral("panero-free-up")), i18n("Free Up Space"), this);
+    m_solve = new QPushButton(QIcon::fromTheme(QStringLiteral("tools-wizard")), i18n("Solve…"), this);
+    m_solve->setObjectName(QStringLiteral("paneroOfflineSolve"));
+    m_solve->setToolTip(i18n("The synchronization of the folder waits for your answer."));
     pinButtons->addWidget(m_openPin);
     pinButtons->addWidget(m_sync);
-    pinButtons->addWidget(m_repair);
+    pinButtons->addWidget(m_solve);
     pinButtons->addWidget(m_free);
     pinButtons->addStretch();
     m_clearCache = new QPushButton(QIcon::fromTheme(QStringLiteral("edit-delete")), i18n("Delete Opened Files Now"), this);
@@ -82,6 +83,7 @@ PaneroOfflineDialog::PaneroOfflineDialog(const QString &remote, const QString &l
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, this);
     layout->addWidget(buttons);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+    connect(this, &QDialog::finished, this, [this]() { PaneroOffline::instance()->conflictsSeen(m_remote); });
 
     const PaneroOffline::Settings s = PaneroOffline::instance()->settings(remote);
     m_keepOpened->setChecked(s.keepOpened);
@@ -100,25 +102,17 @@ PaneroOfflineDialog::PaneroOfflineDialog(const QString &remote, const QString &l
         if (pin.isNull())
             return;
         const auto answer = PaneroMessage::questionTwoActions(
-            this, i18n("Free up space for <b>%1</b>? Changes are uploaded first, then the local copy is deleted.",
+            this, i18n("<p>Free up space for <b>%1</b>?</p><p>Changes are uploaded first, then the local copy is deleted. The folder stays in the cloud.</p>",
                        (pin.isEmpty() ? i18n("(whole drive)") : pin).toHtmlEscaped()),
-            i18n("Free Up Space"), KGuiItem(i18n("Free Up Space"), QStringLiteral("edit-clear")), KStandardGuiItem::cancel());
+            i18n("Free Up Space"), KGuiItem(i18n("Free Up Space"), QStringLiteral("panero-free-up")), KStandardGuiItem::cancel());
         if (answer == KMessageBox::PrimaryAction)
             PaneroOffline::instance()->unpin(this, m_remote, pin);
         reload();
     });
-    connect(m_repair, &QPushButton::clicked, this, [this]() {
+    connect(m_solve, &QPushButton::clicked, this, [this]() {
         const QString pin = selectedPin();
-        if (pin.isNull())
-            return;
-        const auto answer = PaneroMessage::questionTwoActions(
-            this, i18n("<p>Repair <b>%1</b>?</p><p>Both sides are compared again. Where a file differs, the newer version wins; local "
-                       "files that are replaced are kept in %2.</p>",
-                       (pin.isEmpty() ? i18n("(whole drive)") : pin).toHtmlEscaped(),
-                       (QDir::homePath() + QLatin1String("/Cloud Offline/.panero-backup")).toHtmlEscaped()),
-            i18n("Repair"), KGuiItem(i18n("Repair"), QStringLiteral("tools-wizard")), KStandardGuiItem::cancel());
-        if (answer == KMessageBox::PrimaryAction)
-            PaneroOffline::instance()->repair(m_remote, pin);
+        if (!pin.isNull())
+            PaneroOfflineProblem::solve(this, m_remote, pin);
         reload();
     });
     connect(m_openPin, &QPushButton::clicked, this, [this]() {
@@ -178,17 +172,31 @@ void PaneroOfflineDialog::reload()
             else
                 state = i18n("Waiting");
             if (st.conflicts > 0)
-                state += QLatin1String(" - ") + i18np("1 conflict copy (.conflict)", "%1 conflict copies (.conflict)", st.conflicts);
+                state += QLatin1String(" - ") + i18np("1 file was changed on both sides: both versions are in the folder (“… .conflict1”)",
+                                                         "%1 files were changed on both sides: both versions are in the folder (“… .conflict1”)", st.conflicts);
             auto *item = new QTreeWidgetItem(m_pins, {pin.isEmpty() ? i18n("(whole drive)") : pin, state});
             item->setData(0, Qt::UserRole, pin);
             item->setToolTip(1, state);
-            if (pin == selected)
+            if (pin == selected && !selected.isNull())
                 item->setSelected(true);
+        }
+        // the first one that needs something, else the first one
+        if (m_pins->selectedItems().isEmpty() && m_pins->topLevelItemCount() > 0) {
+            QTreeWidgetItem *first = m_pins->topLevelItem(0);
+            for (int i = 0; i < m_pins->topLevelItemCount(); ++i) {
+                QTreeWidgetItem *item = m_pins->topLevelItem(i);
+                if (offline->status(m_remote, item->data(0, Qt::UserRole).toString()).needsAnswer()) {
+                    first = item;
+                    break;
+                }
+            }
+            m_pins->setCurrentItem(first);
+            first->setSelected(true);
         }
     }
     const bool have = !selectedPin().isNull();
     m_sync->setEnabled(have);
-    m_repair->setEnabled(have && PaneroOffline::instance()->status(m_remote, selectedPin()).needsRepair);
+    m_solve->setEnabled(have && PaneroOffline::instance()->status(m_remote, selectedPin()).needsAnswer());
     m_free->setEnabled(have);
     m_openPin->setEnabled(have);
 }

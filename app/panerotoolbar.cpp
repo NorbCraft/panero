@@ -6,12 +6,14 @@
 
 #include "panerotoolbar.h"
 
+#include <QDebug>
 #include <QDir>
 #include <QToolBar>
 #include <QToolButton>
 #include <QFile>
 #include <QFileInfo>
 #include <QRegularExpression>
+#include <QSaveFile>
 #include <QStandardPaths>
 #include <QWidget>
 
@@ -79,12 +81,29 @@ QWidget *PaneroSidebarButtonAction::createWidget(QWidget *parent)
 void PaneroToolBar::migrateLayout()
 {
     KConfigGroup panero(KSharedConfig::openConfig(), QStringLiteral("Panero"));
-    if (panero.readEntry("Toolbar Layout", 0) >= LayoutVersion)
+    const int before = panero.readEntry("Toolbar Layout", 0);
+    if (before >= LayoutVersion)
         return;
 
     const QString relative = QStringLiteral("kxmlgui5/panero/paneroui.rc");
     const QString local = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QLatin1Char('/') + relative;
     QFile file(local);
+    if (before >= 41) {
+        // Activity left of Cloud, where the two are still side by side as they were shipped
+        QByteArray xml;
+        if (file.open(QIODevice::ReadOnly)) {
+            xml = file.readAll();
+            file.close();
+        }
+        const QRegularExpression pair(QStringLiteral("(<Action\\b[^>]*\\bname=\"panero cloud\"[^>]*/>)(\\s*)(<Action\\b[^>]*\\bname=\"panero jobs\"[^>]*/>)"));
+        const QByteArray swapped = QString::fromUtf8(xml).replace(pair, QStringLiteral("\\3\\2\\1")).toUtf8();
+        QSaveFile out(local);
+        if (swapped != xml && (!out.open(QIODevice::WriteOnly) || out.write(swapped) != swapped.size() || !out.commit()))
+            qWarning() << "The toolbar's new order could not be saved:" << out.errorString();
+        panero.writeEntry("Toolbar Layout", LayoutVersion);
+        panero.sync();
+        return;
+    }
     if (file.open(QIODevice::ReadOnly)) {
         const QString localXml = QString::fromUtf8(file.readAll());
         file.close();

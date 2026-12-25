@@ -1,0 +1,130 @@
+{
+ "id": "v050-rc2",
+ "title": "Panero 0.5.0~rc.2: your three points",
+ "summaryTitle": "Panero test 0.5.0~rc.2 (your three points, and the OK for 0.5.0)",
+ "eyebrow": "Panero · the last check before the release · test build 0.5.0~rc.2 · 2026-12-25",
+ "heading": "Your three points are done: is this 0.5.0?",
+ "lead": "Only what you wrote about 0.5.0~rc.1 has changed. <b>Nothing is merged, pushed or published.</b> Look at the three pictures, install the build, try the three things, and answer the question at the end. <b>It is not ticked, because it is your permission.</b> Your answers about the old branches and the two issues are written down and are done after the push; the old note in Git is deleted.",
+ "facts": [
+  [
+   "auto",
+   "pictures and things to try"
+  ],
+  [
+   "2,489",
+   "window-test checks passed"
+  ]
+ ],
+ "setup": {
+  "title": "Install",
+  "items": [
+   {
+    "heading": "The new build (.deb)",
+    "cmd": "sudo apt install ~/Projects/panero/dist/panero_0.5.0~rc.2-1_amd64.deb",
+    "hint": "<b>Close Panero before you install</b>, and start it again afterwards: the window that is open from before still behaves as before. You do not have to log out."
+   }
+  ]
+ },
+ "checks": [
+  {
+   "sub": "What changed"
+  },
+  {
+   "id": "P1",
+   "what": "New Window opens a second window",
+   "how": "Your desktop had read Panero's menu entry before it had New Window, and it keeps that until the next log-in. So it just started Panero again, and Panero only showed the window you had. My test used a desktop that knew the new entry, so it did not see that. Now Panero opens a second window in both cases.",
+   "img": {
+    "src": "build/wayland-windows-new-shots/new-1.png",
+    "alt": "Zorin's desktop with two Panero windows, the second a little smaller in front of the first",
+    "crop": "1400x980+260+60"
+   }
+  },
+  {
+   "id": "P2",
+   "what": "A double click on a photo brings Panero to the front",
+   "how": "Also when another program opened the photo. The photo's window used to close first, and the desktop gave the focus to the program behind it.",
+   "img": {
+    "src": "build/wayland-windows-photo-shots/photo-2.png",
+    "alt": "Panero in front after the double click, with the photo's folder in a tab and the photo selected",
+    "crop": "1400x980+260+60"
+   }
+  },
+  {
+   "id": "P3",
+   "what": "Undo says what it brought back",
+   "how": "After Undo in the message and after Ctrl+Z. For other steps it says, for example, “Undone: Move” or “Undone: Copy”. If an undo does not work, only the error shows.",
+   "img": {
+    "src": "build/undo-undo-shots/undo-notice.png",
+    "alt": "The message 2 items restored from the Trash, with an ×",
+    "crop": "1280x800+159+99"
+   }
+  },
+  {
+   "sub": "Please try"
+  },
+  {
+   "id": "T1",
+   "what": "New Window",
+   "how": "The way you did it last time. Every way should work: right-click the icon in the taskbar and choose <b>New Window</b>, a middle click on the icon, Panero in Zorin's menu, or ☰ › File › New Window."
+  },
+  {
+   "id": "T2",
+   "what": "A photo from another program",
+   "how": "Open a photo from Zorin's Files or from the desktop, and double-click it in Photos."
+  },
+  {
+   "id": "T3",
+   "what": "F8, then Ctrl+Z",
+   "how": "Move a file to the Trash, press Ctrl+Z, and read the message."
+  }
+ ],
+ "questions": [
+  {
+   "group": "How it works",
+   "id": "N1",
+   "title": "Panero is open, and you choose Panero in Zorin's menu",
+   "ctx": "A click on the icon in the taskbar always brings the open window to the front, and a folder from another program always opens in it. This is only about starting Panero again from the menu (or with “panero” in a terminal).",
+   "options": [
+    {
+     "v": "a",
+     "label": "It opens a second window",
+     "det": "As in this build, and as Zorin's Files and Windows' Explorer do it. Panero cannot tell this start from the desktop's New Window.",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "It brings the open window to the front",
+     "det": "As you chose earlier for One Panero. New Window from the taskbar then works for you, and for everybody who updates, only after the next log-in."
+    }
+   ]
+  },
+  {
+   "group": "Your OK",
+   "id": "R1",
+   "ask": true,
+   "title": "Is this 0.5.0?",
+   "ctx": "With your OK I do these steps one after the other: the version becomes 0.5.0, one merge commit into main, main goes to your public repository NorbCraft/panero on GitHub, GitHub runs its tests, and when they pass, the release 0.5.0 is published with the .deb, the source and the licences. Then the 47 old branches there are deleted, the seven archive tags pushed, and issues 17 and 27 closed, as you answered.",
+   "options": [
+    {
+     "v": "a",
+     "label": "OK: merge, push and release 0.5.0",
+     "det": "Small things you note on this page are repaired first. If one of them changes how something works, you get another build before the release.",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "Merge and push, but no release yet",
+     "det": "Your work is safe on GitHub. The release waits for your word."
+    },
+    {
+     "v": "c",
+     "label": "Not yet: another build first",
+     "det": "What you note is repaired, and you get 0.5.0~rc.3. Nothing goes to GitHub."
+    }
+   ]
+  }
+ ],
+ "groupNotes": {
+  "Your OK": "After the release: the work for Windows starts when you have answered <a href='https://claude.ai/artifact/AGq1YiV2uuXCLFpHwXGPPr'>the Windows page</a>, whenever you like."
+ }
+}

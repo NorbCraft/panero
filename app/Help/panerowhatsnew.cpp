@@ -6,6 +6,7 @@
 
 #include "panerowhatsnew.h"
 
+#include "../Dialogs/panerofit.h"
 #include "panerowhatsnewnotes.h"
 
 #include <QCoreApplication>
@@ -47,17 +48,13 @@ void showMarkdown(QWidget *parent, const QString &markdown)
     browser->setOpenExternalLinks(true);
     browser->setFrameShape(QFrame::NoFrame);
     browser->document()->setDocumentMargin(12);
-#if QT_VERSION >= QT_VERSION_CHECK(5, 14, 0)
     browser->setMarkdown(markdown);
-#else
-    browser->setPlainText(markdown);
-#endif
     layout->addWidget(browser);
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, dialog);
     QObject::connect(buttons, &QDialogButtonBox::rejected, dialog, &QDialog::close);
     layout->addWidget(buttons);
     buttons->button(QDialogButtonBox::Close)->setDefault(true);
-    dialog->resize(620, 560);
+    dialog->resize(PaneroFit::onScreen(dialog, QSize(620, 560)));
     s_dialog = dialog;
     dialog->show();
     dialog->raise();

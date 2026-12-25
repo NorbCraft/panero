@@ -3939,3 +3939,459 @@ The fix items are in `dev/PLAN.md` (Phase 30, "Found by the owner
   `build/owner-pages/p31-dev1.html`): the dev.1 notes (A1, E1–E2, P1–P2,
   F1–F2), Panero Text T1–T13, X1–X7 to try (with the short Firefox test
   the owner asked for), Q1–Q3, N1.
+
+## 2026-12-22 (night) — Fix round 0.12.0~dev.2 (D-069), `feature/fixes-0.12-dev2`
+
+The owner's answers to `p31-dev1` (N1 b) and two messages in the chat:
+Panero Text in place of Krusader's editor; the Open and Save dialog like
+Panero itself, in every situation, even without Files.
+
+- **Name column** (F1), **a photo from another program in a new left
+  tab**: `e62c05a23`.
+- **X4, windows on Wayland** (`b9055d2c2`): `PaneroWindowFront`; every
+  "comes to the front" goes through it (an activation token on Wayland).
+- **One viewer and editor** (`c62773600`): `PaneroFileOpener`,
+  `PaneroBytesView`, `PaneroTextRemote`; `app/KViewer/`, the Lister and
+  the per-panel sidebar removed.
+- **The dialog** (`581d64604`, `cc5d2a364`, `cfd5a949e`): the sidebar's
+  sections with the folder tree and the cloud drives, the panels' path
+  bar, columns and sort arrow, the other program's choices; above the
+  program's window on Wayland (KWayland, optional). Checked in private
+  Wayland sessions with real programs: Flatpak Firefox (open and save),
+  Flatpak Sublime Text, GTK 4's file dialog and Document Viewer (with
+  `GTK_USE_PORTAL=1`) show it. VS Code (its Electron wants portal
+  version 4, Zorin has 3), LibreOffice, Image Viewer and Text Editor draw
+  their own and keep it.
+- **Without Files** (`gui-without-files-test.sh`): Files hidden from a
+  whole session; folders, "Show in folder", Properties, the Trash, the
+  computer, the network and the portal's "open folder" all reach Panero.
+- **VS Code's frozen Save** was not Panero: GTK's dialog plays a sound,
+  and the sound server hung in the kernel on the laptop's sound chip.
+  Nothing on the owner's computer was changed.
+- **Found while testing, fixed:**
+  - after changing the view (Details, Thumbnails) the keyboard went
+    nowhere: from this round's removal of the old sidebar (a layout shows
+    a new view later than the splitter did). Found by the panel, print
+    and cloud tests;
+  - a second Panero took a connected cloud drive away from the first,
+    perhaps with files on their way (an old fault): it now uses the first
+    one's connection (`PaneroCloud::isConnectedElsewhere`,
+    `gui-cloud-restart-test.sh`);
+  - "Show in folder" while Panero was closing reached nobody: the D-Bus
+    names are given back as soon as it quits;
+  - Krusader's Disk Usage window, not opened anywhere any more, removed.
+- **Side effect of the tests, for the owner to know:** private GNOME
+  sessions ended and restarted the desktop's icons program (the icons
+  went for a moment) until `lib/gnome-session.sh` turned that extension
+  off in them (`9e1c048b8`).
+- **Tests:** `dev/scripts/window-suite.sh` runs all window tests, eight
+  at a time: 68 runs of 62 scripts, 1,682 checks in 9 minutes (before, one
+  after another, about an hour). All pass on `cfd5a949e`; one test
+  (`imageviewer-panel`) needed its second run, it waits for the copy
+  question now instead of a fixed time. The suite's first runs also found
+  two tests that shared a home and mounted test drives that made the
+  drive row of other tests' windows two lines high: separate homes, and
+  the tests with a drive one after another. `ctest` 48/48. Start to window
+  264 ms (`budget.sh`, 5 runs), RSS 166 MB, PSS 77 MB.
+- **Version** 0.12.0-dev.2: What's New, changelog, metainfo; new build
+  dependency `libkf5wayland-dev`.
+- **Package** `dist/panero_0.12.0~dev.2-1_amd64.deb` (local, tag
+  `v0.12.0-dev.2` on `808391168`, not pushed), sha256
+  `94ec9111174e5786fb899fbba1573d6142e2de3165af4d48c9f790e11fc83c7e`.
+  Container autotests 47/47, lintian without errors or warnings.
+  `test-deb.sh` (install, beside Krusader, upgrade from 0.12.0~dev.1,
+  remove): 121 passed, 1 failed, 1 skipped. The failure was the test's own
+  list of expected files, which did not know the new D-Bus file of the
+  dialogs' cloud service; with the list extended and a check that this
+  service starts Panero minimised, the install part passes (95 passed,
+  1 skipped). The other parts were not run again.
+- **Owner page** `p31-dev2`: https://claude.ai/artifact/AAGeutnebPbsSXggtwAHcf
+  (db doc `tests/p31-dev2`; `build/owner-pages/p31-dev2.html`): D1–D5,
+  V1–V2, F1–F2, X1–X5, Q1, N1.
+
+## 2026-12-23 — The full review comes before the owner's test
+
+The owner has no time to test 0.12.0~dev.2 now and wants the full review
+first, by another agent, findings only, on `feature/fixes-0.12-dev2`. Its
+prompt in `dev/PLAN.md` is rewritten for that (before: review and fix on
+`main`). The owner chooses from the findings afterwards; the chosen ones
+go into 0.12.0~dev.3 with other small fixes. Page `p31-dev2` stays open.
+
+## 2026-12-23 — The full review of 0.12.0~dev.2 (findings only)
+
+Ten areas, one reviewer each, at most three at a time; each finding was
+checked a second time by the main session. No program code, test or
+packaging was changed.
+
+- **Result:** `dev/REVIEW-2026-12-0.12-dev2.md`, 182 findings: 15 P0,
+  45 P1, 77 P2, 45 P3. Not ready for a public release before the P0 and
+  most of the P1 are fixed; 13 of the 15 P0 and 34 of the 45 P1 are small
+  work. Common cause: the tests use whole files, fast folders and nothing
+  else happening.
+- **Tests run:** `ctest` 48/48 in a normal build, 47/48 with the address
+  and undefined-behaviour sanitizers (`panerojobstest` has a
+  use-after-free in the test itself). Window tests on the sanitizer build:
+  44 runs, 1,070 checks by the main session, more by the reviewers;
+  `gui-imageviewer-window-test.sh` fails (finding 5-10), other failures
+  came from the copied test folders. The crashes found need cases the
+  tests do not have.
+- **Side effects, for the owner to know:** two test runs (15:18) brought a
+  real administrator password question onto the owner's screen, because
+  the window tests are not cut off from the system bus (9-12). It was not
+  answered and nothing was changed. After that the tests ran without the
+  system bus; one of them asked it once for the list of drives, reading
+  only. A process of the test round of 22 December (`panero --tool pdf`
+  on a file of `build/dev-cloud`) still runs; it was left alone.
+- **Not tested:** real cloud accounts, phones, a NAS, a printer, FAT and
+  network drives, a real logout, KDE, the AppImage, a new package. The
+  section Coverage has the list per area.
+- **Next:** the owner decides what goes into 0.12.0~dev.3; the prompt is
+  in `dev/PLAN.md`, Priorities.
+
+## 2026-12-23 (evening) — The review checked, the owner's decision page
+
+- **Checked:** the code behind all 15 P0 findings and 17 others was read
+  again by the session that wrote most of it; all are real. Nothing was run
+  again here; the rest stands on the review's own second check.
+- **Rated differently from the review:** up: Del in Find and F8 in the lists
+  (8-1, 10-8, as important as the P0), wrong sizes after copying (1-9),
+  questions behind their window (8-19), the dialog's faults (4-3, 4-5, 4-6,
+  4-10), drives that cannot be opened (8-15). Left out: 2-16, 2-17, 3-21,
+  3-23. The "take now" findings are split into two builds.
+- **Page `review-012`:** https://claude.ai/artifact/7nX1YnDCBpkATLMFBBs8Yd. The template has short
+  rows for long lists of decisions now (`"row": true`), and a page may have
+  only questions (`owner-page-test.py` covers both kinds).
+- A process left over from the cloud freeze test of 22 December (9-5) was
+  ended.
+- No program code was changed.
+
+## 2026-12-23 (night) — 0.12.0~dev.3, part 1: the tests, crashes, keys, the Open and Save dialog
+
+The owner's answers to `review-012` and `p31-dev2` are recorded (D-070).
+Then part 1, on `feature/fixes-0.12-dev2`, one commit per topic. For each
+finding the cause was checked again in the code; its test was run on the
+dev.2 build first and failed there.
+
+- **The tests themselves** (9-12, 9-13, 9-1, 9-2, 9-5):
+  `lib/test-env.sh` cuts every window test off from this computer and
+  stops and unmounts what the test started. The suite refuses a wrong word
+  and has exit codes for "nothing run" and "only at the second try". New:
+  `suite-self-test.sh`. The stricter tests found four things at once:
+  Panero Player froze (below); `gui-dnd-flatpak` and `gui-raise` had only
+  worked with the real system bus (they have an empty one of their own
+  now); the freeze test had never opened Panero Text, because `xdotool`
+  left Ctrl pressed after closing the Player.
+- **Crashes** (7-1, 5-1, 8-2, 8-3, 8-7, 2-10): damaged files in Quick View
+  and when turning a photo; a folder that changes while it is read, while
+  a menu is open or a name is typed; Cancel while a drive connects.
+- **Not in the review, found on the way:** closing Panero Player while its
+  file is on a drive that does not answer froze every window (mpv is ended
+  on its own thread now). `KrServices::quote()` put names with an
+  apostrophe between double quotes, so backticks in such a name would have
+  run as a command.
+- **Keys and menus** (8-1, 10-8, 8-5, 8-4, 8-13): Del in Find's field and
+  F8, F5, Del in Duplicates and What Takes Space no longer reach the files
+  of the panel behind; `PaneroToolList`, `FileSystem::Hold`.
+- **8-19:** a question belongs to the window that asks it.
+- **The Open and Save dialog** (4-3, 4-5, 4-6, 4-10): several folders are
+  returned; names and other programs' texts are plain text in every pop-up
+  (`PaneroPopup` takes plain text, a `PaneroMessage` with tags starts with
+  one); a program proposes a name, never a path, also not as `file:%2F…`;
+  Alt and the underlined letter work. **New, the owner's notes on dev.2:**
+  Details or Thumbnails (Alt+Shift+D, Alt+Shift+T, Ctrl and the wheel, a
+  Sort menu) and Quick View beside the files (Ctrl+Q), kept for the next
+  dialog, also in the tools' own Open… (`PaneroFolderTiles`,
+  `PaneroChooserPreview`).
+- **Test results, all on the new code:**
+  - `ctest` 49 of 49 (`panerocloudsecuritytest` is skipped there; run with
+    its private keyring, `cloud-security-test.sh`: 16 of 16).
+    `suite-self-test.sh` 21 of 21.
+  - The whole window suite three times; the last run, after the changes
+    below: **71 of 71 tests at the first try, 1,778 checks, nothing left
+    running.** The first two ended with "only when run again" (exit 3), so
+    each of those tests was looked into:
+    - `dnd-flatpak`: dragged a fixed row, which is a line lower while another
+      test has a cloud drive mounted. Fixed; 3 of 3 beside a cloud test.
+    - `imageviewer-panel`: without a free file watcher a panel looks only
+      every half second, and the test pressed Undo sooner (failed 6 of 6,
+      passes 6 of 6 now). Panero itself is right here; see also 1-9.
+    - `imageviewer-window`: finding 5-10, a real fault on X11 with GNOME Shell
+      (Photos closed maximized does not always open maximized). It is in
+      dev.4 (C5) and not fixed: **this test fails by chance until then.**
+    - `rename`: failed once, then passed in every later run (old test 31 of
+      31). **Cause not found.** The test waits for its dialog now and says
+      what it saw.
+    - `without-files`: passed, but lost its cleanup and left a private GNOME
+      session (37 programs) after every run. Fixed; the suite fails a test
+      that leaves a program running now.
+  - Address and undefined-behaviour sanitizers: the unit tests of the changed
+    parts and `chooser`, `meanwhile`, `space`, `duplicates`, `search`: no
+    report.
+- **Seen, not fixed:** `panero --tool pdf` started on a drive that does not
+  answer waits until the drive answers.
+- **Not pushed** (1-1, 1-10, 1-12 and 2-11 are open): the work is only on this
+  computer. No package was built.
+- **Next:** part 2; the prompt is in `dev/PLAN.md`, Priorities.
+
+## 2026-12-24 — 0.12.0~dev.3, parts 2 to 6 (all fixes, D-071)
+
+One entry for the work on all parts; what was decided on the way is in D-072.
+
+- **Panero Text** (3-1, 3-3, 3-4, 7-4, 7-16 of part 2; the other findings of
+  this tool were taken along: 3-13 with 7-13, 3-15, 7-7, 7-12, 7-14): new
+  `PaneroTextWriter`, `PaneroSafeWriter::create()`, the watched file, Save a
+  Copy…, a Markdown preview made on a worker. New tests: `panerotextwritertest`,
+  `gui-text-save-test.sh` (`bytes`, `full`, `outside`, `crash`; the shim
+  `fulldisk.c`) and `gui-text-large-test.sh`; the server part of
+  `gui-view-edit-test.sh` has a crash now. On the old code `bytes` fails 7 of 16,
+  `full` 8 of 14, `outside` 10 of 13, `large` 6 of 8. Markdown with 12 photos:
+  the longest answer while typing went from 509 ms to 2 ms, with 450 KB of text
+  from 2,551 ms to 94 ms.
+- **Archives** (1-1 to 1-4, 1-10, 1-11, 1-12, 1-14; 1-16 except rar, arj and
+  ace): `KrArcHandler` packs from a given folder and unpacks into a folder of its
+  own, `AbstractJobThread::moveIntoPlace()`, names after `--` or `./`, the
+  password through the input; the krarc worker the same. Found on the way: KIO
+  asks for a moved folder without saying that it is one (merged now), the
+  progress window could open above a question, the worker gave up after 30
+  seconds. New tests: `gui-archive-test.sh` (`compress`, `extract`, `side`) with
+  `lib/files-window-test.sh`, `panerokrarctest`, more in `paneropacktest`. On the
+  old code `compress` fails 4 of 6, `extract` 4 of 9, `side` 4 of 5,
+  `panerokrarctest` 5 of 8.
+- **Copy and undo** (1-5 to 1-8, 1-15 and the Trash message, Q3): the journal
+  knows which Panero an operation belongs to and leaves edited files alone;
+  `PaneroNewFolder` makes a typed folder before the copy; `PaneroUndo` keeps
+  steps with numbers and asks itself; `PaneroRenameBatch` is one step;
+  `JobMan::waitForJobs()` stops all operations; `PaneroMainNotice` is the one
+  message over the panels. New test: `gui-undo-test.sh` (`newfolder` 8, `undo` 15,
+  `stop` 7 checks), more in `paneroopjournaltest`. On the old code `newfolder`
+  fails 6 of 8, `undo` 8 of 14, `stop` 6 of 7. Also green: `jobs`, `fileops`,
+  `popups`, `rename`, `crash`, `share-link`. Five checks of `popups` failed twice on
+  the way and passed when it ran alone: this computer has only 128 file watchers
+  for all programs, and a panel without one does not see what other programs do.
+- **Synchronize Folders** (1-23, 1-24): `SynchronizeRun` replaces the loop in
+  `Synchronizer`; the window says Trash or permanently and lists what was not
+  done. New test `gui-synchronize-test.sh` (`errors` 10, `delete` 7 checks); the
+  old code fails 7 and 5 of them.
+- **Cloud drives** (2-1 to 2-9, 2-11, 2-12, 2-14, 2-19, the question before Copy
+  Share Link, Q4): new `PaneroBisync`, `PaneroUploads`, `PaneroOfflineProblem`,
+  `PaneroCloudWait`; `PaneroOffline` rewritten around the first. New tests:
+  `panerocloudofflinetest` (17 cases with the real rclone and a server of its
+  own), `gui-cloud-drives-test.sh` (`gone` 6, `quit` 8, `signout` 6, `solve` 7
+  checks), `gui-share-link-test.sh plain`; `panerocloudtest` has 69 cases now and
+  `panerocloudsecuritytest` 16. The old code loses a moved folder in `gone`, ends
+  without a word in `quit` and fails the encoded link in `plain`; for kept folders
+  the review's own runs show it (`build/review-0.12/work-02/repro*.log`). Found on
+  the way: rclone calls lost lists "retryable", and they never come back without a
+  repair; with a very long home folder rclone's socket path was too long and no
+  drive could be connected; `cancelWhileRcloneIsAsked` depended on how fast rclone
+  answers.
+- **The desktop** (4-1, 4-2, 4-9, 1-9 and One Panero, D-070 Q1): new
+  `PaneroDocumentPortal` (drags, the clipboard, attachments) and `PaneroInstance`;
+  `DefaultFileSystem::hasAutoUpdate()` is only true with a real file watcher.
+  `paneroportaldragtest` has a stand-in portal now and fails with 17 files on the
+  old way; new `gui-one-panero-test.sh` (`folders` 13, `windows` 7 checks; the old
+  code fails 11 and 4) and `gui-sizes-test.sh` with the shim `noinotify.c`.
+- **Photos** (3-2, 3-6, 3-7, 3-9 to 3-12, 5-2 to 5-19): `PaneroNewFiles` writes
+  new files beside their place and puts them there together; Rotate keeps a
+  motion photo's video and the colour profile; an edited photo that changed on
+  the disk is not overwritten; Markup turns with the photo and Blur cannot be
+  read; copies without the location lose the place names and the small picture;
+  8-bit PNGs stay 8 bits; more types open; the strip fills wide windows. New
+  tests: `gui-photo-save-test.sh`, `gui-photo-view-test.sh`,
+  `gui-photos-video-test.sh`, `paneronewfilestest`, more in `gui-markup-test.sh`
+  and `gui-slideshow-test.sh`. GNOME Shell forgets the wish "maximized" for
+  about half of the windows that have it before they are shown: it is asked for
+  once more (5-10), and `gui-imageviewer-window` no longer fails by chance.
+- **Duplicates and space** (1-17, 5-3, 5-16): no list goes into a Trash; Similar
+  Photos keeps the photo with the most pixels.
+- **PDF** (3-5, 3-10, 3-16, 3-18, 6-1 to 6-16): notes are printed
+  (`PaneroPdfAppearance`), another program's version is read before Panero
+  changes the file, printing belongs to no window, fields of one name hold one
+  value, a signed PDF asks, slow drives do not hold the window. New tests:
+  `gui-pdf-file-test.sh` (`open`, `outside`, `print`, `signed`, `slow` …),
+  `gui-pdf-fill-test.sh`, more in the PDF unit tests.
+- **Printing** (6-3, 6-10, 6-11, 6-14, 6-15): photos go to the printer with `lp`,
+  like PDFs; "Sent to" only when the printer took them. `gui-print-send-test.sh`
+  with a stand-in for CUPS (`lib/fake-cups.py`).
+- **Player and Trim** (3-22, 7-5, 7-6, 7-8 to 7-11, 7-15, 7-17):
+  `gui-player-list-test.sh`, `panerotrimcuttest`.
+- **Logging out** (3-8, 4-4): one place prepares and starts every window
+  (`prepareWindows`, `mainWindowOpened`, `runTools`); `PaneroUnsaved` keeps the
+  work, `PaneroInhibit` and `PaneroSessionEnd` ask. `gui-end-test.sh` with a
+  stand-in session manager.
+- **Quit, Undo and jobs** (1-18, 1-22, 3-14, 3-20, 3-24): Quit counts and stops
+  what the tools write, a rating has an Undo step, Split, Combine and
+  Multi-Rename say what went wrong. `gui-end-test.sh quit` and `rate`,
+  `gui-split-test.sh` (the old program crashes in it).
+- **Find and results** (1-13, 8-6, 8-8, 8-16): documents outside the desktop's
+  index are read, pipes are passed over, Compress and Extract work in results.
+  `gui-search-test.sh`, `gui-advanced-search-test.sh`.
+- **Quick View** (7-2, 7-3): archives are read as a stream (3 GB were written to
+  the temporary folder for a file of 14 MB), long lines in pieces (7 to 35 s
+  before). `gui-quickview-heavy-test.sh`.
+- **Look** (10-1 to 10-18, 8-18): contrast in both looks, `PaneroBar` for narrow
+  windows, `PaneroFit` for 1024x600, Panero's symbols on every command, one
+  wording. `text-check.py` and `icon-check.py` run in CI. New tests:
+  `gui-narrow-test.sh`, `gui-small-screen-test.sh`, `gui-details-test.sh`,
+  `gui-looks-test.sh`, `panerobartest`.
+- **Archives, the rest** (1-13, 1-19 to 1-21, 10-9): the password is asked by
+  Panero once and kept for five minutes; a large archive can be cancelled.
+- **Drives, servers, large folders** (1-25, 2-10, 2-13, 2-15, 2-18, 3-16, 8-9,
+  8-10, 8-14, 8-15): `PaneroVolumes` mounts and opens drives with a password;
+  folders from a server are read on a worker; a folder with many files is read
+  again after nine times the time the last reading took. New tests:
+  `gui-drives-test.sh` (a stand-in for UDisks2), `gui-dead-server-test.sh`,
+  `gui-many-files-test.sh`, `gui-cloud-pin-test.sh`.
+- **Settings, Recent, exports, imports** (4-7, 4-8, 4-14, 8-11, 8-12, 10-3):
+  `gui-settings-keep-test.sh`, `panerosettingsarchivetest`, `paneroimporttest`.
+- **The desktop, the rest** (4-10 to 4-14): the dialog says where nothing can be
+  saved; Show in Folder marks several files.
+- **Build, licences, papers** (9-4, 9-7 to 9-10, 10-13): `sanitizer-suite.sh`,
+  lintian and `budget.sh` can fail the build, the texts of the 237 Go modules in
+  rclone are in the package, Krusader's papers are in `doc/krusader`, Qt 5.15 and
+  KF 5.115 are the oldest versions.
+- **The main window** (8-17): names that are not UTF-8, Redirect Link, pins of
+  two programs, the terminal, rights. `gui-main-window-test.sh` with a stand-in
+  for Konsole's part. Found on the way, in 0.12.0~dev.2 too: after a copy and
+  Delete within a second the files stayed in the list although they were in the
+  Trash. KDirWatch compares whole seconds; `FileSystem::catchUp()` looks at the
+  exact time.
+- **The tests themselves, the rest** (9-6): every window test ran against a
+  stand-in "panero" that ends at once; what still said PASS there was made to
+  follow a check that the thing before it happened. A name that starts with "… "
+  belongs to the check before it and fails with it (`check_true` in
+  `lib/test-env.sh`; 28 copies of `check()` are one now). Two checks of
+  `gui-fileops-test.sh` had tested nothing for weeks: they looked for a question
+  "already exists" that has had another title since the pop-ups of D-059.
+  Advanced Search traces what it found.
+- **Found while the build was checked:** Panero could take a file that was just
+  copied to a cloud drive for uploaded. rclone empties its note about a cached
+  file and writes it anew; who read it in that moment saw nothing. Quit did not ask
+  then, and with "Keep opened files" off, or with Free Up Space, the only copy
+  could be deleted. The note is read again, and one that stays unreadable counts as
+  not uploaded (`panerocloudtest`, `notesThatAreBeingWritten`; in 0.12.0~dev.2 too).
+  It had stayed hidden because `cloud-security-test.sh` ended with 0 when a test
+  failed, since part 1; `suite-self-test.sh` checks that now.
+- **The build** (local tag `v0.12.0-dev.3` on 8a50ca684, nothing pushed):
+  - Window suite (7 jobs, 13 minutes): 145 tests, 2,372 checks, all passed the
+    first time and none skipped. The run before it had found four tests to
+    repair (`synchronize:slow` without a free inotify instance, "Info" in
+    `narrow`, the start of the Player without a graphics card, `print`). After the
+    fix of the cloud notes: the tests with a cloud drive again, and both private
+    cloud test programs in full (16 and 19 passed).
+  - Sanitizers (address, undefined behaviour): 62 unit tests, the six window
+    tests of `sanitizer-suite.sh` and 69 more window tests of the changed places
+    on `build-asan`: no report. Two time limits were missed there, because that
+    build is about three times slower.
+  - `dist/panero_0.12.0~dev.3-1_amd64.deb`, built in the clean container, lintian
+    without E or W. The first build stopped at four unit tests that only pass on a
+    computer like this one (files of the source folder, root, another TGA plugin);
+    they are fixed. `test-deb.sh`: 123 passed, 0 failed, 1 skipped (the photo
+    fixtures) with the upgrade from 0.4.0-1; the upgrade from 0.12.0~dev.2, too.
+  - Start to window, in turn with the installed 0.12.0~dev.2: 317 and 309 ms
+    (median of 7), idle 168 MB RSS, no tool plugin loaded at start.
+  - The owner's page: `p31-dev3` (address in `dev/PLAN.md`, Priorities 2).
+- **The owner asked about the repository** (after the build): clean it up before
+  the push, and what the old branches are. Looked at, nothing changed: 67 of the 77
+  local branches are completely in `main` (the numbers are in `dev/PLAN.md`,
+  "Cleaning up the repository"). The page `p31-dev3` asks G1–G3 now instead of N2
+  and says that dev.4 and dev.5 are part of dev.3. A question of an owner page can
+  have `"ask": true`: the recommended answer is marked but not ticked, for an OK to
+  push or delete.
+- **2026-12-25:** the owner submitted the page `p31-dev3` once, but still checks some
+  things and submits it again: nothing of it is worked on yet. They asked about the
+  version numbers. Decided: 0.5.0 is the next public release (D-073); checked for it: dpkg's order, apt's downgrade
+  (simulated), What's New, the settings import and `release.yml`. No version was
+  changed. Their question when 1.0.0 comes: a proposal is in
+  `dev/IMPROVEMENTS.md`, item 11. Found on the way: rclone 1.76.1 is out with
+  security fixes; it goes into 0.5.0 (`dev/PLAN.md`, Priorities 2).
+- **2026-12-25, later: the owner's final answers and the way to 0.5.0** (D-074).
+  - **New Window (X1).** The first idea was wrong: on Wayland the launcher seemed to
+    wait for a permission that never came. The test behind it had not opened the
+    submenu at all. With the mouse moved as a hand moves it, the window opened, on
+    dev.3 too: exactly over the first one. The computer centres new windows
+    (`center-new-windows`), and its journal shows four starts from the taskbar at the
+    time of the test.
+    A second window asks the first for its place now (`PaneroInstance::besideOther`)
+    and opens 40 pixels smaller on each side.
+  - **Activity.** A button in the toolbar's "»" menu is hidden, and Qt ignores a
+    hidden button's new size: the toolbar has to be told itself.
+  - Tests that fail on dev.3 and pass now: `gui-wayland-front` (C), `gui-one-panero
+    windows`, `gui-chooser d`, `gui-undo undo`, and the new `gui-toolbar`.
+  - **Clean-up:** 77 local branches to 2, ten old working folders (11 GB) gone; `dev/HISTORY.md`. The one test
+    that was never saved (`realOneDriveFolders`, for a PC with OneDrive) is in
+    `autotests/panerocloudfilestest.cpp`.
+- **2026-12-25, the second review and 0.5.0~rc.1.** A fresh agent read the places
+  changed since `v0.12.0-dev.2` and reported four faults; each was checked, repaired
+  and has a test that fails without the repair:
+  1. **Free Up Space and Sign Out** deleted files that were only on this computer: a
+     folder moved into a kept folder has old dates, and Panero looked for changes by
+     date. It reads bisync's own lists of both sides now (`Mirror::lists`,
+     `panerocloudtest`).
+  2. **Fill & Sign** could not save a PDF that opens without a password but is
+     protected (an owner password): the notes' appearance cannot go into an encrypted
+     file. Panero writes into an open copy, and `qpdf --copy-encryption` gives it the
+     same protection again (`paneropdffilltest`, `keepsTheProtection`).
+  3. **Synchronize**, Replace with "Same for the others", still asked for each file that
+     waited behind the first question (`gui-synchronize-test.sh replace`).
+  4. **Synchronize** with the Trash moved a whole folder there, also with files that the
+     comparison had not listed (`gui-synchronize-test.sh delete`).
+  The agent did not read all: most of the PDF window, Quick View, the Player, the text
+  window and the panels were left out for time.
+- **Found on the way:** `paneropathbartest` opened its window on the desktop of whoever
+  ran it. No unit test does that now.
+- **Windows, a first look** (the owner asked for it with this build):
+  - `dev/windows/cross-check.sh` compiles Panero for Windows in a container, without
+    Windows and without a push. Seven small places did not compile since 2026-11-28;
+    they are repaired. **Everything compiles and links, with PDF, Player and Text.**
+  - `dev/windows/wine-check.sh` starts that build in Wine: the main window and all four
+    tools open and show their files, F5 asks its question. Of 51 unit tests 26 pass.
+    What the other 25 say is in `dev/IMPROVEMENTS.md`, "What a Windows round needs".
+  - The decisions are on a page of their own, `win-decisions`.
+- **The checks of 0.5.0~rc.1** (built from `ccc398b35`, tag `v0.5.0-rc.1`, only here):
+  - Window suite: 147 tests, 2,403 checks, all passed the first time.
+  - Package: 61 unit tests in the clean container without a failure (5 are skipped there),
+    lintian without errors or warnings. Installation, next to Krusader, removal, and the
+    change from 0.4.0 and from 0.12.0~dev.3: 130 checks passed. `test-deb.sh` can go to a
+    lower number now, for the one step from 0.12.0~dev.3.
+  - Sanitizers: 62 unit tests, six window tests (304 checks) and eleven more for the
+    places changed since dev.3 (198 checks): no report. Two of the eleven failed at first
+    because of the tests: a wait that was too short for the slow build, and a tag that
+    made the path of a drive's socket longer than Linux allows.
+  - Start to window 341 ms (dev.3: 351 ms on the same computer in turn).
+  - The owner's page: https://claude.ai/artifact/Fn98b1hoktszQSPRXJhdCK.
+- **2026-12-25, later: the owner's test of 0.5.0~rc.1 and 0.5.0~rc.2** (D-075). Three
+  points, each with a test that fails on rc.1 and passes now:
+  1. **New Window** "is still not opening another session". The first repair (D-074)
+     was for something else. The journal's `_CMDLINE` settled it: GNOME ran the plain
+     start, not `--new-window`, because it goes on with the menu file that it read
+     before the update. Repeated in the private GNOME by replacing the menu file while
+     it runs (`gui-wayland-windows-test.sh new`). Panero started again with nothing to
+     show opens a second window now (`gui-one-panero-test.sh windows`).
+  2. **A double click on a photo** left Panero behind when another program was used in
+     between: the photo's window closed before Panero had the focus
+     (`gui-wayland-windows-test.sh photo`).
+  3. **Undo** says what it brought back (`gui-undo-test.sh undo`, `panerojobstest`).
+  - Learned: a desktop test must also start from the state before an update. And run
+    the unit tests before the package build: the first one stopped at `panerojobstest`,
+    whose own answers were set before Panero's Undo set its own.
+- **The checks of 0.5.0~rc.2** (built from `87663da31`, tag `v0.5.0-rc.2`, only here):
+  - Window suite: 149 tests, 2,489 checks. One check of Quick View's test failed the
+    first time. That was the test: it looked once, 0.4 s after the keys, and it sent its
+    first keys before the window had the keyboard (without a window manager Panero gets
+    it with its first click). Repaired; passes four times with 30 busy processes.
+  - Package: 61 unit tests in the clean container without a failure, lintian without
+    errors or warnings. Installation, next to Krusader, removal, and the change from
+    0.4.0 and from 0.5.0~rc.1: 130 checks passed.
+  - Sanitizers: 62 unit tests, six window tests (304 checks) and eleven more for the
+    changed places: no report. Five of the eleven failed at first, all because the slow
+    build shared the computer with the package build; they passed when run again (two of
+    them after their checks waited for the result).
+  - Windows: `cross-check.sh` compiles and links everything, no error.
+  - Start to window: the packages rc.2 329 ms, rc.1 324 ms, in turn.
+  - The owner's page: https://claude.ai/artifact/G8ffCxaEwLNprLCFTYLUxV. The page test
+    counted only the pictures of a gallery, and so none here ("0 of 0" passed); it
+    counts those of the rows too.
+- **2026-12-25, evening: 0.5.0 is done** (D-076). The owner accepted 0.5.0~rc.2 and
+  answered the page for Windows (D-077). 0.5.0 is merged into `main`, tagged and pushed,
+  without a release; the next public one is 0.5.1 for Linux and Windows together.

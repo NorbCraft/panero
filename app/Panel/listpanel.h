@@ -43,6 +43,7 @@
 
 #include "krpanel.h"
 #include "panelcontextmenu.h"
+#include "../FileSystem/filesystem.h"
 
 #define PROP_SYNC_BUTTON_ON               1
 #define PROP_LOCKED                       2
@@ -59,7 +60,6 @@ class ListPanelActions;
 namespace KIO { class DropJob; }
 class ListPanelFunc;
 class MediaButton;
-class Sidebar;
 class SizeCalculator;
 
 class ListPanel : public QWidget, public KrPanel
@@ -138,7 +138,6 @@ public slots:
     void slotUpdateTotals();
     // react to file changes in filesystem (path change or refresh)
     void slotStartUpdate(bool directoryChange);
-    void toggleSidebar();
     void panelVisible(); // called when the panel becomes active
     void panelHidden(); // called when panel becomes inactive
     void slotRefreshColors();
@@ -218,7 +217,7 @@ protected:
 
     QPixmap currDragPix;
     QWidget *clientArea;
-    QSplitter *sidebarSplitter;
+    QWidget *viewArea; ///< holds the view
     KUrlNavigator* urlNavigator;
     KrSearchBar* searchBar;
     QToolButton *backButton, *forwardButton;
@@ -226,9 +225,6 @@ protected:
     QToolButton *cdHomeButton;
     QToolButton *cdUpButton;
     QToolButton *cdOtherButton;
-    QToolButton *sidebarPositionButton;
-    QToolButton *sidebarButton;
-    Sidebar *sidebar; // lazy initialized
     KrBookmarkButton *bookmarksButton;
     KrSqueezedTextLabel *status, *totals, *freeSpace;
 
@@ -245,17 +241,17 @@ protected:
     KrErrorDisplay *fileSystemError;
 
 private:
+    void inkPath(QWidget *part);
     bool handleDropInternal(QDropEvent *event, const QString &dir);
-    int sidebarPosition() const; // 0: West, 1: North, 2: East, 3: South
-    void setSidebarPosition(int);
     void connectQuickSizeCalculator(SizeCalculator *sizeCalculator);
 
 private:
     QUrl _navigatorUrl; // distinguish between new user set URL and new custom set URL
     QUrl _pinnedUrl; // only for TabState::PINNED
     TabState _tabState;
-    QList<int> sidebarSplitterSizes;
+    bool m_pathActive = false; // the active panel's path is written in full ink, the other's in the quiet one
     QScopedPointer<PanelContextMenu> _contextMenu;
+    QScopedPointer<FileSystem::Hold> _nameEditorHold; ///< while a new name is typed in the list
 };
 
 #endif

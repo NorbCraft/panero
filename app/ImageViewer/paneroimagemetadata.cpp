@@ -6,6 +6,7 @@
 
 #include "paneroimagemetadata.h"
 #include "paneroeditrecipe.h"
+#include "../ToolKit/paneroimagefile.h"
 
 #include "../FileSystem/panerocloudfiles.h"
 #include "../FileSystem/paneroslowpaths.h"
@@ -114,15 +115,26 @@ QString profileDescription(const QByteArray &profile)
     return {};
 }
 
+/// The number in an entry. Exiv2 0.28 gave the function another name.
+template<typename Entry>
+int numberOf(const Entry &entry)
+{
+#if EXIV2_TEST_VERSION(0, 28, 0)
+    return int(entry.toInt64());
+#else
+    return int(entry.toLong());
+#endif
+}
+
 /// Stars 0–5 from XMP Rating, else EXIF Rating; -1 when neither is there.
 int ratingOf(const Exiv2::ExifData &exif, const Exiv2::XmpData &xmp)
 {
     const auto fromXmp = xmp.findKey(Exiv2::XmpKey("Xmp.xmp.Rating"));
     if (fromXmp != xmp.end())
-        return qBound(0, int(fromXmp->toLong()), 5); // -1 (rejected) shows as none
+        return qBound(0, numberOf(*fromXmp), 5); // -1 (rejected) shows as none
     const auto fromExif = exif.findKey(Exiv2::ExifKey("Exif.Image.Rating"));
     if (fromExif != exif.end())
-        return qBound(0, int(fromExif->toLong()), 5);
+        return qBound(0, numberOf(*fromExif), 5);
     return -1;
 }
 
@@ -166,6 +178,19 @@ QVector<Tag> tags(const Data &data, const Exiv2::ExifData *exif = nullptr)
     return result;
 }
 
+QByteArray profileOf(Exiv2::Image &image)
+{
+    if (!image.iccProfileDefined())
+        return QByteArray();
+#if EXIV2_TEST_VERSION(0, 28, 0)
+    const auto &data = image.iccProfile();
+    return QByteArray(data.c_str(), int(data.size()));
+#else
+    const auto *data = image.iccProfile();
+    return QByteArray(reinterpret_cast<const char *>(data->pData_), int(data->size_));
+#endif
+}
+
 void readExiv2(const QString &path, Properties &result)
 {
     initializeExiv2();
@@ -181,13 +206,7 @@ void readExiv2(const QString &path, Properties &result)
         result.iptc = tags(image->iptcData());
         result.xmp = tags(image->xmpData());
         if (image->iccProfileDefined()) {
-#if EXIV2_TEST_VERSION(0, 28, 0)
-            const auto &data = image->iccProfile();
-            const QByteArray profile(data.c_str(), int(data.size()));
-#else
-            const auto *data = image->iccProfile();
-            const QByteArray profile(reinterpret_cast<const char *>(data->pData_), int(data->size_));
-#endif
+            const QByteArray profile = profileOf(*image);
             result.hasProfile = profile.size() >= 128;
             if (result.hasProfile) {
                 result.profileName = profileDescription(profile);
@@ -223,6 +242,7 @@ Properties read(const QString &path, bool allowSlowRead)
     result.modified = modified;
     result.created = file.birthTime();
     QImageReader reader(path);
+    paneroPrepareReader(reader, path);
     result.format = QString::fromLatin1(reader.format()).toUpper();
     result.pixels = reader.size();
     if (reader.transformation() & QImageIOHandler::TransformationRotate90)
@@ -285,6 +305,48 @@ int compareCaptureTime(const CaptureTime &left, const CaptureTime &right)
     return QString::compare(left.fraction, right.fraction, Qt::CaseSensitive);
 }
 
+#ifdef PANERO_HAVE_EXIV2
+namespace
+{
+/// Says where the photo was taken: the position, and the names photo programs write beside it.
+bool isPlace(const std::string &key)
+{
+    static const char *const starts[] = {
+        "Exif.GPSInfo.", "Exif.Image.GPSTag", "Xmp.exif.GPS",
+        "Iptc.Application2.City", "Iptc.Application2.SubLocation", "Iptc.Application2.ProvinceState", "Iptc.Application2.CountryCode",
+        "Iptc.Application2.CountryName", "Iptc.Application2.LocationCode", "Iptc.Application2.LocationName",
+        "Xmp.photoshop.City", "Xmp.photoshop.State", "Xmp.photoshop.Country", "Xmp.iptc.Location", "Xmp.iptc.CountryCode",
+        "Xmp.iptcExt.Location", "Xmp.iptcExt.City", "Xmp.iptcExt.Sublocation", "Xmp.iptcExt.ProvinceState", "Xmp.iptcExt.Country",
+        "Xmp.iptcExt.WorldRegion", "Xmp.xmpDM.shotLocation",
+        // some cameras know the town
+        "Exif.Panasonic.Country", "Exif.Panasonic.State", "Exif.Panasonic.City", "Exif.Panasonic.Landmark", "Exif.Panasonic.LocationInfo",
+        "Exif.Pentax.City", "Exif.Pentax.HometownCity", "Exif.Pentax.Hometown", "Exif.Pentax.Destination"};
+    for (const char *start : starts) {
+        if (key.rfind(start, 0) == 0)
+            return true;
+    }
+    return false;
+}
+
+/// A small picture of the photo as it was: it would show what was cut away or covered.
+bool isStoredPicture(const std::string &key)
+{
+    return key.rfind("Xmp.xmp.Thumbnails", 0) == 0 || key.find("Preview") != std::string::npos || key.find("Thumbnail") != std::string::npos;
+}
+
+template<typename Data> void removeTags(Data &data, bool places)
+{
+    for (auto item = data.begin(); item != data.end();) {
+        const std::string key = item->key();
+        if (isStoredPicture(key) || (places && isPlace(key)))
+            item = data.erase(item);
+        else
+            ++item;
+    }
+}
+}
+#endif
+
 bool copyForEdit(const QString &original, const QString &output, const QSize &pixels, bool removeLocation)
 {
 #ifdef PANERO_HAVE_EXIV2
@@ -315,7 +377,7 @@ bool copyForEdit(const QString &original, const QString &output, const QSize &pi
                 if (group == "Thumbnail" || group.find("SubImage") == 0 ||
                     (group == "Image" && storageTags.contains(QString::fromStdString(tag.tagName()))))
                     continue;
-                if (removeLocation && (group == "GPSInfo" || tag.key() == "Exif.Image.GPSTag"))
+                if (isStoredPicture(tag.key()) || (removeLocation && isPlace(tag.key())))
                     continue;
                 exif[tag.key()].setValue(&tag.value());
             }
@@ -329,20 +391,15 @@ bool copyForEdit(const QString &original, const QString &output, const QSize &pi
         if (!source->iptcData().empty()) {
             if (!(target->checkMode(Exiv2::mdIptc) & Exiv2::amWrite))
                 return false;
-            target->setIptcData(source->iptcData());
+            auto iptc = source->iptcData();
+            removeTags(iptc, removeLocation);
+            target->setIptcData(iptc);
         }
         if (!source->xmpData().empty()) {
             if (!(target->checkMode(Exiv2::mdXmp) & Exiv2::amWrite))
                 return false;
             auto xmp = source->xmpData();
-            if (removeLocation) {
-                for (auto item = xmp.begin(); item != xmp.end();) {
-                    if (item->key().rfind("Xmp.exif.GPS", 0) == 0)
-                        item = xmp.erase(item);
-                    else
-                        ++item;
-                }
-            }
+            removeTags(xmp, removeLocation);
             for (const auto *key : {"Xmp.tiff.Orientation", "Xmp.tiff.ImageWidth", "Xmp.tiff.ImageLength",
                                     "Xmp.exif.PixelXDimension", "Xmp.exif.PixelYDimension"}) {
                 auto tag = xmp.findKey(Exiv2::XmpKey(key));
@@ -382,11 +439,7 @@ int exifNumber(const QString &path, const char *key, int fallback)
         const auto tag = exif.findKey(Exiv2::ExifKey(key));
         if (tag == exif.end() || tag->count() < 1)
             return fallback;
-#if EXIV2_TEST_VERSION(0, 28, 0)
-        return int(tag->toInt64());
-#else
-        return int(tag->toLong());
-#endif
+        return numberOf(*tag);
     } catch (const std::exception &) {
         return fallback;
     }
@@ -450,6 +503,25 @@ bool setOrientation(const QString &path, int orientation, const QSize &pixels)
 #endif
 }
 
+QByteArray profile(const QString &path)
+{
+#ifdef PANERO_HAVE_EXIV2
+    try {
+        initializeExiv2();
+        auto image = Exiv2::ImageFactory::open(QFile::encodeName(path).toStdString());
+        if (!image.get())
+            return {};
+        image->readMetadata();
+        return profileOf(*image);
+    } catch (const std::exception &) {
+        return {};
+    }
+#else
+    Q_UNUSED(path);
+    return {};
+#endif
+}
+
 bool writeProfile(const QString &path, const QByteArray &profile)
 {
 #ifdef PANERO_HAVE_EXIV2
@@ -502,6 +574,100 @@ bool readXmp(const QString &path, Exiv2::XmpData &data)
 }
 #endif
 
+QByteArray recipeText(const QString &path)
+{
+#ifdef PANERO_HAVE_EXIV2
+    try {
+        registerRecipeNamespace();
+        Exiv2::XmpData data;
+        if (!QFileInfo::exists(path) || !readXmp(path, data))
+            return {};
+        const auto item = data.findKey(Exiv2::XmpKey(recipeKey));
+        return item == data.end() ? QByteArray() : QByteArray::fromStdString(item->toString());
+    } catch (const std::exception &) {
+        return {};
+    }
+#else
+    Q_UNUSED(path);
+    return {};
+#endif
+}
+
+QByteArray recipeAsText(const PaneroEditRecipe &recipe)
+{
+    const auto &tone = recipe.tone;
+    const QJsonArray values{6, tone.exposure, tone.contrast, tone.highlights, tone.shadows, tone.whites, tone.blacks,
+                           tone.temperature, tone.tint, tone.vibrance, tone.saturation,
+                           recipe.turns, recipe.flipHorizontal, recipe.flipVertical, recipe.straighten,
+                           recipe.crop.x(), recipe.crop.y(), recipe.crop.width(), recipe.crop.height(),
+                           recipe.resizeWidth, recipe.dpi, recipe.sharpen, recipe.noise, recipe.colourNoise,
+                           PaneroMarkupOps::toJson(recipe.markup)};
+    return QJsonDocument(values).toJson(QJsonDocument::Compact);
+}
+
+bool recipeFromText(const QByteArray &text, PaneroEditRecipe &recipe)
+{
+    const auto values = QJsonDocument::fromJson(text).array();
+    const int version = values.at(0).toInt();
+    // Version 1 (0.3.0~dev.1) had levels instead of Whites and Blacks.
+    // Version 3 (0.3.0~dev.3) has the layout of 2; its crop is in units
+    // of the turned photo, where 1 and 2 measured it in the largest level
+    // frame of a straightened photo. Such old frames are made to fit when
+    // used (PaneroImageOps::cropArea); only test builds wrote them.
+    // Version 4 (0.3.0~dev.4) adds Sharpen at the end, version 5
+    // (0.3.0~dev.5) Noise Reduction and Colour Noise, version 6
+    // (0.9.0~dev) the markup (PH-5) as a JSON text at the end.
+    if (!((version == 1 && values.size() == 20) || ((version == 2 || version == 3) && values.size() == 21)
+          || (version == 4 && values.size() == 22) || (version == 5 && values.size() == 24) || (version == 6 && values.size() == 25)))
+        return false;
+    auto number = [&values](int index, int low, int high) {
+        return qBound(low, values.at(index).toInt(), high);
+    };
+    PaneroEditRecipe decoded;
+    int next = 1;
+    if (version == 1) {
+        decoded.tone.exposure = number(1, -40, 40) * 10;
+        decoded.tone.contrast = number(2, -100, 100);
+        decoded.tone.saturation = number(3, -100, 100);
+        decoded.tone.temperature = number(4, -100, 100);
+        decoded.tone.tint = number(5, -100, 100);
+        decoded.tone.blacks = -qBound(0, number(6, 0, 98) * 5, 100);
+        decoded.tone.whites = qBound(0, (100 - number(8, 2, 100)) * 5, 100);
+        next = 9;
+    } else {
+        int *fields[] = {&decoded.tone.exposure, &decoded.tone.contrast, &decoded.tone.highlights, &decoded.tone.shadows,
+                         &decoded.tone.whites, &decoded.tone.blacks, &decoded.tone.temperature, &decoded.tone.tint,
+                         &decoded.tone.vibrance, &decoded.tone.saturation};
+        for (int *field : fields) {
+            *field = number(next, field == &decoded.tone.exposure ? -400 : -100, field == &decoded.tone.exposure ? 400 : 100);
+            ++next;
+        }
+    }
+    decoded.turns = number(next, 0, 3);
+    decoded.flipHorizontal = values.at(next + 1).toBool();
+    decoded.flipVertical = values.at(next + 2).toBool();
+    decoded.straighten = number(next + 3, -450, 450);
+    decoded.crop = QRectF(values.at(next + 4).toDouble(), values.at(next + 5).toDouble(),
+                         values.at(next + 6).toDouble(), values.at(next + 7).toDouble());
+    // A straightened frame may reach beyond 0…1, never by a whole photo.
+    decoded.crop &= QRectF(-1, -1, 3, 3);
+    if (decoded.crop.isEmpty())
+        return false;
+    // Version 1 stored a fixed width and height (the crop had their ratio).
+    decoded.resizeWidth = number(next + 8, 0, 32768);
+    decoded.dpi = number(version == 1 ? 19 : next + 9, 0, 2400);
+    if (version >= 4)
+        decoded.sharpen = number(next + 10, 0, 100);
+    if (version >= 5) {
+        decoded.noise = number(next + 11, 0, 100);
+        decoded.colourNoise = number(next + 12, 0, 100);
+    }
+    if (version >= 6)
+        decoded.markup = PaneroMarkupOps::fromJson(values.at(next + 13).toString());
+    recipe = decoded;
+    return true;
+}
+
 bool readRecipe(const QString &path, PaneroEditRecipe &recipe)
 {
 #ifdef PANERO_HAVE_EXIV2
@@ -513,65 +679,7 @@ bool readRecipe(const QString &path, PaneroEditRecipe &recipe)
         const auto item = data.findKey(Exiv2::XmpKey(recipeKey));
         if (item == data.end())
             return false;
-        const auto values = QJsonDocument::fromJson(QByteArray::fromStdString(item->toString())).array();
-        const int version = values.at(0).toInt();
-        // Version 1 (0.3.0~dev.1) had levels instead of Whites and Blacks.
-        // Version 3 (0.3.0~dev.3) has the layout of 2; its crop is in units
-        // of the turned photo, where 1 and 2 measured it in the largest level
-        // frame of a straightened photo. Such old frames are made to fit when
-        // used (PaneroImageOps::cropArea); only test builds wrote them.
-        // Version 4 (0.3.0~dev.4) adds Sharpen at the end, version 5
-        // (0.3.0~dev.5) Noise Reduction and Colour Noise, version 6
-        // (0.9.0~dev) the markup (PH-5) as a JSON text at the end.
-        if (!((version == 1 && values.size() == 20) || ((version == 2 || version == 3) && values.size() == 21)
-              || (version == 4 && values.size() == 22) || (version == 5 && values.size() == 24) || (version == 6 && values.size() == 25)))
-            return false;
-        auto number = [&values](int index, int low, int high) {
-            return qBound(low, values.at(index).toInt(), high);
-        };
-        PaneroEditRecipe decoded;
-        int next = 1;
-        if (version == 1) {
-            decoded.tone.exposure = number(1, -40, 40) * 10;
-            decoded.tone.contrast = number(2, -100, 100);
-            decoded.tone.saturation = number(3, -100, 100);
-            decoded.tone.temperature = number(4, -100, 100);
-            decoded.tone.tint = number(5, -100, 100);
-            decoded.tone.blacks = -qBound(0, number(6, 0, 98) * 5, 100);
-            decoded.tone.whites = qBound(0, (100 - number(8, 2, 100)) * 5, 100);
-            next = 9;
-        } else {
-            int *fields[] = {&decoded.tone.exposure, &decoded.tone.contrast, &decoded.tone.highlights, &decoded.tone.shadows,
-                             &decoded.tone.whites, &decoded.tone.blacks, &decoded.tone.temperature, &decoded.tone.tint,
-                             &decoded.tone.vibrance, &decoded.tone.saturation};
-            for (int *field : fields) {
-                *field = number(next, field == &decoded.tone.exposure ? -400 : -100, field == &decoded.tone.exposure ? 400 : 100);
-                ++next;
-            }
-        }
-        decoded.turns = number(next, 0, 3);
-        decoded.flipHorizontal = values.at(next + 1).toBool();
-        decoded.flipVertical = values.at(next + 2).toBool();
-        decoded.straighten = number(next + 3, -450, 450);
-        decoded.crop = QRectF(values.at(next + 4).toDouble(), values.at(next + 5).toDouble(),
-                             values.at(next + 6).toDouble(), values.at(next + 7).toDouble());
-        // A straightened frame may reach beyond 0…1, never by a whole photo.
-        decoded.crop &= QRectF(-1, -1, 3, 3);
-        if (decoded.crop.isEmpty())
-            return false;
-        // Version 1 stored a fixed width and height (the crop had their ratio).
-        decoded.resizeWidth = number(next + 8, 0, 32768);
-        decoded.dpi = number(version == 1 ? 19 : next + 9, 0, 2400);
-        if (version >= 4)
-            decoded.sharpen = number(next + 10, 0, 100);
-        if (version >= 5) {
-            decoded.noise = number(next + 11, 0, 100);
-            decoded.colourNoise = number(next + 12, 0, 100);
-        }
-        if (version >= 6)
-            decoded.markup = PaneroMarkupOps::fromJson(values.at(next + 13).toString());
-        recipe = decoded;
-        return true;
+        return recipeFromText(QByteArray::fromStdString(item->toString()), recipe);
     } catch (const std::exception &) {
         return false;
     }
@@ -590,14 +698,7 @@ bool writeRecipe(const QString &path, const PaneroEditRecipe &recipe)
         Exiv2::XmpData data;
         if (QFileInfo::exists(path) && !readXmp(path, data))
             return false;
-        const auto &tone = recipe.tone;
-        const QJsonArray values{6, tone.exposure, tone.contrast, tone.highlights, tone.shadows, tone.whites, tone.blacks,
-                               tone.temperature, tone.tint, tone.vibrance, tone.saturation,
-                               recipe.turns, recipe.flipHorizontal, recipe.flipVertical, recipe.straighten,
-                               recipe.crop.x(), recipe.crop.y(), recipe.crop.width(), recipe.crop.height(),
-                               recipe.resizeWidth, recipe.dpi, recipe.sharpen, recipe.noise, recipe.colourNoise,
-                               PaneroMarkupOps::toJson(recipe.markup)};
-        data[recipeKey] = QJsonDocument(values).toJson(QJsonDocument::Compact).toStdString();
+        data[recipeKey] = recipeAsText(recipe).toStdString();
         std::string encoded;
         if (Exiv2::XmpParser::encode(encoded, data) != 0)
             return false;

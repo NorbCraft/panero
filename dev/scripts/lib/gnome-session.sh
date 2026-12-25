@@ -17,7 +17,11 @@
 #   gs_eval JS                 the shell's Eval; prints the result
 #   gs_shot FILE               a screenshot of the whole screen
 #   gs_key KEY...              keys by Clutter name: Right, space, Control_L+q
+#   gs_type TEXT               a text, character by character (no quote signs)
+#   gs_wait_window TITLE [S]   until a window whose title has TITLE is there
+#   gs_windows                 every window: title,app,FOCUS,minimized,child of TITLE
 #   gs_click X Y [BUTTON]      gs_drag X1 Y1 X2 Y2 [BUTTON]
+#   gs_move X Y                the pointer goes there, without a click
 #   gs_window_rect TITLE       "x y w h" of the first window whose title has TITLE
 #   gs_window_app TITLE        the app ID the shell gives that window (the taskbar's)
 #   gs_icon_loads NAME         the icon NAME loads as the taskbar would load it
@@ -49,11 +53,16 @@ echo "$DBUS_SESSION_BUS_ADDRESS" > "$GS_DIR/bus"
 list=$(gsettings get org.gnome.shell enabled-extensions)
 case "$list" in *"[]"*|"@as []") list="['panero-test@local']" ;; *) list="${list%]*}, 'panero-test@local']" ;; esac
 gsettings set org.gnome.shell enabled-extensions "$list"
+# Desktop icons (DING, also Zorin's and Ubuntu's copies) end every other DING process
+# they find in /proc when they start, the user's own session's too: never in a test
+icons=$(cd /usr/share/gnome-shell/extensions 2>/dev/null && ls -d *desktop-icons* ding@* 2>/dev/null | sed "s/.*/'&'/" | paste -sd,)
+gsettings set org.gnome.shell disabled-extensions "[${icons}]"
 gsettings set org.gnome.desktop.interface enable-animations false
 exec gnome-shell --headless --wayland --no-x11 --wayland-display=wl-panero-test --virtual-monitor 1920x1080
 SH
   chmod +x "$GS_DIR/inner.sh"
-  env -i PATH=/usr/bin:/bin HOME="$GS_DIR/home" GS_DIR="$GS_DIR" XDG_RUNTIME_DIR="$GS_DIR/run" \
+  test_system_bus "$GS_DIR/run"
+  env -i PATH="${PATH%%:*}:/usr/bin:/bin" PANERO_TEST_RUN="$PANERO_TEST_RUN" DBUS_SYSTEM_BUS_ADDRESS="$DBUS_SYSTEM_BUS_ADDRESS" HOME="$GS_DIR/home" GS_DIR="$GS_DIR" XDG_RUNTIME_DIR="$GS_DIR/run" \
     XDG_CONFIG_HOME="$GS_DIR/home/.config" XDG_DATA_HOME="$GS_DIR/home/.local/share" XDG_CACHE_HOME="$GS_DIR/home/.cache" \
     XDG_DATA_DIRS="$data_dirs" XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP="${GS_DESKTOP:-zorin:GNOME}" LANG=en_US.UTF-8 \
     setsid dbus-run-session -- "$GS_DIR/inner.sh" > "$GS_DIR/shell.log" 2>&1 &
@@ -103,11 +112,38 @@ gs_key() {
   done
 }
 
+gs_type() { # text
+  gs_eval "const C = imports.gi.Clutter; const d = $(_gs_device KEYBOARD); let t = imports.gi.GLib.get_monotonic_time();
+    for (const c of '$1') { const k = C.unicode_to_keysym(c.codePointAt(0));
+      d.notify_keyval(t++, k, C.KeyState.PRESSED); d.notify_keyval(t++, k, C.KeyState.RELEASED); } true" >/dev/null
+  sleep 0.6
+}
+
+gs_wait_window() { # title part [seconds]
+  local i
+  for ((i = 0; i < ${2:-15} * 4; i++)); do
+    [ -n "$(gs_window_rect "$1")" ] && return 0
+    sleep 0.25
+  done
+  return 1
+}
+
+gs_windows() {
+  gs_eval "global.get_window_actors().map(a => a.meta_window).map(w => [w.get_title(), w.get_wm_class(), w.has_focus() ? 'FOCUS' : '',
+    w.minimized ? 'minimized' : '', w.get_transient_for() ? 'child of ' + w.get_transient_for().get_title() : ''].join(',')).join(' | ')"
+}
+
 gs_click() { # x y [button]
   gs_eval "const C = imports.gi.Clutter; const d = $(_gs_device POINTER); let t = imports.gi.GLib.get_monotonic_time();
     d.notify_absolute_motion(t, $1, $2); d.notify_button(t + 20000, ${3:-1}, C.ButtonState.PRESSED);
     d.notify_button(t + 60000, ${3:-1}, C.ButtonState.RELEASED); true" >/dev/null
   sleep 0.4
+}
+
+gs_move() { # x y: the pointer goes there, as a hand does (a submenu opens under it)
+  gs_eval "const d = $(_gs_device POINTER); const t = imports.gi.GLib.get_monotonic_time();
+    for (let i = 8; i >= 0; i--) d.notify_absolute_motion(t + (8 - i) * 15000, $1 - i * 2, $2 - (i > 4 ? 1 : 0)); true" >/dev/null
+  sleep 0.3
 }
 
 gs_drag() { # x1 y1 x2 y2 [button]

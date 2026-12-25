@@ -86,6 +86,33 @@ private Q_SLOTS:
 #endif
     }
 
+    /// 1-17: a file in the Trash is no copy; it is gone when the Trash is emptied
+    void theTrashIsNoCopy()
+    {
+        QTemporaryDir home;
+        const auto put = [&home](const QString &name) {
+            QDir().mkpath(QFileInfo(home.filePath(name)).path());
+            QFile f(home.filePath(name));
+            return f.open(QIODevice::WriteOnly) && f.write("photo") == 5;
+        };
+        QVERIFY(put(QStringLiteral("Documents/photo.jpg")));
+        QVERIFY(put(QStringLiteral("data/Trash/files/photo.jpg")));
+        QVERIFY(put(QStringLiteral("drive/.Trash-1000/files/photo.jpg")));
+        QVERIFY(put(QStringLiteral("drive/.Trash/1000/files/photo.jpg")));
+        const QByteArray before = qgetenv("XDG_DATA_HOME");
+        qputenv("XDG_DATA_HOME", QFile::encodeName(home.filePath(QStringLiteral("data"))));
+        PaneroDuplicates::Options options;
+        options.roots = QStringList{home.path()};
+        options.hidden = true;
+        const PaneroDuplicates::Result result = PaneroDuplicates::find(options, nullptr, nullptr);
+        options.roots = QStringList{home.path() + QStringLiteral("/data/Trash/files"), home.path() + QStringLiteral("/drive/.Trash-1000")};
+        const PaneroDuplicates::Result inside = PaneroDuplicates::find(options, nullptr, nullptr);
+        before.isNull() ? qunsetenv("XDG_DATA_HOME") : qputenv("XDG_DATA_HOME", before);
+        QCOMPARE(result.files, 1);
+        QVERIFY(result.groups.isEmpty());
+        QCOMPARE(inside.files, 0);
+    }
+
     void findsTheGroupsLargestSavingFirst()
     {
         PaneroDuplicates::Options options;

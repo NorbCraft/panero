@@ -10,6 +10,7 @@
 #include "FileSystem/paneroslowpaths.h"
 #include "ImageViewer/paneroimageviewer.h"
 #include "ToolKit/panerofilesession.h"
+#include "Tools/panerowindowfront.h"
 #include "JobMan/jobman.h"
 #include "JobMan/krjob.h"
 #include "JobMan/paneroundo.h"
@@ -23,11 +24,8 @@
 #include "panerophotoeditpaste.h"
 
 #include <KLocalizedString>
-#include <KStartupInfo>
-#include <KWindowSystem>
 #include <QAction>
 #include <QGuiApplication>
-#include <QWindow>
 #include <QCoreApplication>
 #include <QFileInfo>
 
@@ -40,14 +38,7 @@ PaneroViewerController *PaneroViewerController::open(const QStringList &paths, i
     // The window comes to the front and takes the focus (H8). A launch from
     // another process passes its token, so focus-stealing prevention lets
     // the window through as the answer to the user's click.
-    if (!activationToken.isEmpty()) {
-        if (QGuiApplication::platformName() == QLatin1String("wayland"))
-            KWindowSystem::setCurrentXdgActivationToken(activationToken);
-        else if (QGuiApplication::platformName() == QLatin1String("xcb"))
-            KStartupInfo::setNewStartupId(window->windowHandle(), activationToken.toUtf8());
-    }
-    window->raise();
-    window->activateWindow();
+    PaneroWindowFront::bring(window, activationToken);
     return controller;
 }
 
@@ -75,6 +66,10 @@ PaneroViewerController::PaneroViewerController(const QStringList &paths, int sta
         PaneroUndo::self()->recordCommand(i18nc("@action undo", "Und&o: Rotate %1", QFileInfo(path).fileName()),
                                           [after, turns]() { PaneroImageViewer::undoRotation(after, turns); });
     });
+    connect(m_window, &PaneroImageViewer::photoRated, this, [](const QString &path, int, int before) {
+        PaneroUndo::self()->recordCommand(i18nc("@action undo", "Und&o: Rate %1", QFileInfo(path).fileName()),
+                                          [path, before]() { PaneroImageViewer::undoRating(path, before); });
+    });
     // Paste Edit to Marked Photos (PH-9): the program asks and does the work
     connect(m_window, &PaneroImageViewer::pasteEditRequested, this,
             [this](const QStringList &paths, const PaneroEditRecipe &recipe, const QSize &recipeSize, const QString &fromName,
@@ -91,20 +86,37 @@ void PaneroViewerController::connectPanel(ListPanel *source)
 {
     m_source = source;
     // the files Print saved (the window stays; Panero comes forward)
-    connect(m_window, &PaneroImageViewer::showInManager, this, &PaneroViewerController::reveal);
+    connect(m_window, &PaneroImageViewer::showInManager, this,
+            [](const QString &path, const QSet<QString> &marks) { reveal(path, marks, Where::NewTab); });
     m_folder = source->virtualPath();
     syncMarksFromPanel();
     connect(source->view->op(), &KrViewOperator::selectionChanged, this, &PaneroViewerController::syncMarksFromPanel);
     connect(m_window, &PaneroImageViewer::markChanged, this, &PaneroViewerController::markInPanel);
+    connect(m_window, &PaneroImageViewer::goingBack, this, []() { PaneroWindowFront::bring(krMainWindow); });
     connect(m_window, &PaneroImageViewer::finished, this, &PaneroViewerController::returnToPanel);
 }
 
-void PaneroViewerController::reveal(const QString &path, const QSet<QString> &marks)
+void PaneroViewerController::reveal(const QString &path, const QSet<QString> &marks, Where where)
 {
     if (!MAIN_VIEW)
         return;
     const QUrl photo = QUrl::fromLocalFile(path);
     const QUrl folder = QUrl::fromLocalFile(QFileInfo(path).path());
+    // The tabs that are open stay as they are (owner, 0.12.0~dev.1): the folder shows in a
+    // tab that has it already, or in a new one.
+    if (where == Where::NewTab) {
+        PanelManager *manager = LEFT_MNG->isHidden() ? RIGHT_MNG : LEFT_MNG;
+        int tab = manager->findTab(folder);
+        if (tab < 0 && manager == LEFT_MNG && !RIGHT_MNG->isHidden() && (tab = RIGHT_MNG->findTab(folder)) >= 0)
+            manager = RIGHT_MNG;
+        if (tab >= 0)
+            manager->setActiveTab(tab);
+        else
+            manager->slotNewTab(folder);
+        manager->currentPanel()->gui->slotFocusOnMe();
+        if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+            fprintf(stderr, "ui: reveal tab=%s\n", tab >= 0 ? "open" : "new");
+    }
     ListPanel *panel = MAIN_VIEW->activePanel()->gui;
     if (panel->isLocked() && !panel->virtualPath().matches(folder, QUrl::StripTrailingSlash)) {
         panel->manager()->newTab(folder);
@@ -121,8 +133,8 @@ void PaneroViewerController::reveal(const QString &path, const QSet<QString> &ma
         panel->slotFocusOnMe();
         panel->view->widget()->setFocus();
         if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
-            fprintf(stderr, "ui: reveal folder=%s current=%s selected=%d\n", qPrintable(panel->virtualPath().toLocalFile()),
-                    qPrintable(panel->view->getCurrentItem()), int(panel->view->numSelected()));
+            fprintf(stderr, "ui: reveal folder=%s current=%s selected=%d side=%s\n", qPrintable(panel->virtualPath().toLocalFile()),
+                    qPrintable(panel->view->getCurrentItem()), int(panel->view->numSelected()), panel->manager()->isLeft() ? "left" : "right");
     };
     if (panel->virtualPath().matches(folder, QUrl::StripTrailingSlash)) {
         selectPhoto();
@@ -136,9 +148,7 @@ void PaneroViewerController::reveal(const QString &path, const QSet<QString> &ma
         });
         panel->func->openUrl(folder, photo.fileName());
     }
-    krMainWindow->show();
-    krMainWindow->raise();
-    krMainWindow->activateWindow();
+    PaneroWindowFront::bring(krMainWindow);
 }
 
 void PaneroViewerController::connectStandalone()
@@ -243,8 +253,5 @@ void PaneroViewerController::returnToPanel()
     target->slotFocusOnMe();
     target->view->widget()->setFocus();
     // Closing the viewer (Esc or a double-click) goes back to Panero.
-    if (krMainWindow) {
-        krMainWindow->raise();
-        krMainWindow->activateWindow();
-    }
+    PaneroWindowFront::bring(krMainWindow);
 }

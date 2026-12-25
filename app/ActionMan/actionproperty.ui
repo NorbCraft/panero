@@ -42,7 +42,7 @@
        <item row="8" column="3">
         <widget class="QToolButton" name="ButtonAddStartpath">
          <property name="text">
-          <string>...</string>
+          <string>…</string>
          </property>
         </widget>
        </item>
@@ -520,7 +520,7 @@ Please consult the handbook to learn more about the syntax.</string>
                  </size>
                 </property>
                 <property name="text">
-                 <string comment="New protocol">&amp;New...</string>
+                 <string comment="New protocol">&amp;New…</string>
                 </property>
                </widget>
               </item>
@@ -545,7 +545,7 @@ Please consult the handbook to learn more about the syntax.</string>
                  </size>
                 </property>
                 <property name="text">
-                 <string>Chan&amp;ge...</string>
+                 <string>Chan&amp;ge…</string>
                 </property>
                </widget>
               </item>
@@ -632,7 +632,7 @@ Please consult the handbook to learn more about the syntax.</string>
                  </size>
                 </property>
                 <property name="text">
-                 <string comment="New path">&amp;New...</string>
+                 <string comment="New path">&amp;New…</string>
                 </property>
                </widget>
               </item>
@@ -657,7 +657,7 @@ Please consult the handbook to learn more about the syntax.</string>
                  </size>
                 </property>
                 <property name="text">
-                 <string>Chan&amp;ge...</string>
+                 <string>Chan&amp;ge…</string>
                 </property>
                </widget>
               </item>
@@ -737,7 +737,7 @@ Please consult the handbook to learn more about the syntax.</string>
                  </size>
                 </property>
                 <property name="text">
-                 <string comment="New MIME">&amp;New...</string>
+                 <string comment="New MIME">&amp;New…</string>
                 </property>
                </widget>
               </item>
@@ -762,7 +762,7 @@ Please consult the handbook to learn more about the syntax.</string>
                  </size>
                 </property>
                 <property name="text">
-                 <string>Chan&amp;ge...</string>
+                 <string>Chan&amp;ge…</string>
                 </property>
                </widget>
               </item>
@@ -842,7 +842,7 @@ Please consult the handbook to learn more about the syntax.</string>
                  </size>
                 </property>
                 <property name="text">
-                 <string comment="New file">&amp;New...</string>
+                 <string comment="New file">&amp;New…</string>
                 </property>
                </widget>
               </item>
@@ -867,7 +867,7 @@ Please consult the handbook to learn more about the syntax.</string>
                  </size>
                 </property>
                 <property name="text">
-                 <string>Chan&amp;ge...</string>
+                 <string>Chan&amp;ge…</string>
                 </property>
                </widget>
               </item>

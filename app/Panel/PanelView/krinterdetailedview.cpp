@@ -34,7 +34,6 @@
 #include "krmousehandler.h"
 #include "../krcolorcache.h"
 #include "../GUI/krstyleproxy.h"
-#include "../compat.h"
 #include "../../FileSystem/panerofilefacts.h"
 
 #include <QScrollBar>
@@ -145,6 +144,7 @@ KrInterDetailedView::KrInterDetailedView(QWidget *parent, KrViewInstance &instan
     connect(verticalScrollBar(), &QScrollBar::rangeChanged, _visibleRowsTimer, QOverload<>::of(&QTimer::start));
     connect(_model, &QAbstractItemModel::layoutChanged, _visibleRowsTimer, QOverload<>::of(&QTimer::start));
     connect(_model, &QAbstractItemModel::layoutChanged, this, &KrInterDetailedView::updatePlacesColumn);
+    connect(_model, &QAbstractItemModel::layoutChanged, this, &KrInterDetailedView::shrinkToNames);
 }
 
 void KrInterDetailedView::updatePlacesColumn()
@@ -427,9 +427,10 @@ bool KrInterDetailedView::eventFilter(QObject *object, QEvent *event)
         }
     } else if (object == header()->viewport()) {
         // the header's mouse events arrive at its viewport
-        if (event->type() == QEvent::MouseButtonPress)
+        if (event->type() == QEvent::MouseButtonPress) {
             _headerPressed = true;
-        else if (event->type() == QEvent::MouseButtonRelease)
+            _textWidths.clear();
+        } else if (event->type() == QEvent::MouseButtonRelease)
             _headerPressed = false;
     }
     return false;
@@ -556,24 +557,58 @@ void KrInterDetailedView::tradeWithNeighbour(int column, int delta)
     if (right.isEmpty())
         return; // the last column: the Name column takes the difference (recalculateColumnSizes)
     _adjusting = true;
-    // wider: the next column gives what it can above its minimum, then the one after it;
+    // wider: the next column gives the room its texts do not need, then the one after it;
     // narrower: the next column takes all of it
     int remaining = delta;
     for (int logical : qAsConst(right)) {
         const int size = h->sectionSize(logical);
-        const int wanted = qMax(h->minimumSectionSize(), size - remaining);
+        const int least = qMin(size, qMax(h->minimumSectionSize(), textWidth(logical)));
+        const int wanted = qMax(least, size - remaining);
         h->resizeSection(logical, wanted);
         remaining -= size - wanted;
         if (remaining <= 0)
             break;
     }
-    // every column on the right is at its minimum: the dragged column grows past the
-    // panel's edge and the list scrolls sideways (owner, 0.11.0~dev.1: a long name in
-    // Find's results could not be read, the Name column would not get wider); the
-    // columns fit the panel again when it changes its width
-    if (remaining > 0)
-        _overflowWidth = h->width();
+    // the columns on the right have nothing left to give: the dragged column grows past the
+    // panel's edge and the list scrolls sideways, but only as far as its longest text needs
+    // (owner: 0.11.0~dev.1 "not possible to increase", 0.12.0~dev.1 "should not be overly
+    // dimensioned"); it is back in the panel when the panel changes its width
+    if (remaining > 0) {
+        const int size = h->sectionSize(column);
+        const int allowed = qMax(size - remaining, qMin(size, textWidth(column)));
+        if (allowed != size)
+            h->resizeSection(column, allowed);
+        if (allowed > size - remaining)
+            _overflowWidth = h->width();
+    }
     _adjusting = false;
+}
+
+int KrInterDetailedView::textWidth(int column) const
+{
+    // measured once per drag or listing: it goes through the rows
+    const auto known = _textWidths.constFind(column);
+    if (known != _textWidths.constEnd())
+        return *known;
+    const int title = header()->fontMetrics().horizontalAdvance(_model->headerData(column, Qt::Horizontal).toString()) + 16;
+    return *_textWidths.insert(column, qMax(title, sizeHintForColumn(column) + 4));
+}
+
+void KrInterDetailedView::shrinkToNames()
+{
+    // another folder with shorter names: the Name column is not kept wider than they need
+    _textWidths.clear();
+    if (_overflowWidth <= 0 || _headerPressed || !_model->ready() || _model->rowCount() == 0)
+        return;
+    const int size = header()->sectionSize(KrViewProperties::Name);
+    const int needed = textWidth(KrViewProperties::Name);
+    if (needed < size) {
+        _adjusting = true;
+        header()->resizeSection(KrViewProperties::Name, needed);
+        _adjusting = false;
+        recalculateColumnSizes(); // the panel's width again when that is all it takes
+        traceColumns();
+    }
 }
 
 void KrInterDetailedView::sectionMoved(int /*logicalIndex*/, int /*oldVisualIndex*/, int /*newVisualIndex*/)

@@ -297,15 +297,12 @@ public:
         m_size = totalSize;
     }
 
-    enum UnitPrefix { kilo, mega, giga, tera };
 
-    static const FileSize DENOMINATOR[4];
-    static const char PREFIX[5][2];
 
     QString fullPath(const Directory* = nullptr) const;
-    QString humanReadableSize(UnitPrefix key = mega) const;
+    QString humanReadableSize() const;
 
-    static QString humanReadableSize(FileSize size, UnitPrefix Key = mega);
+    static QString humanReadableSize(FileSize size);
 
     friend class Directory;
 };

@@ -14,6 +14,7 @@ set(GUI_SRCS
     panerodialogplacement.cpp
     paneroresizeband.cpp
     panerodriveactions.cpp
+    panerovolumes.cpp
     kcmdmodebutton.cpp
     recentlyclosedtabsmenu.cpp
     terminaldock.cpp)
@@ -22,6 +23,7 @@ add_library(GUI STATIC ${GUI_SRCS})
 
 target_link_libraries(GUI
     PaneroSlowPaths
+    ToolKit
     KF5::ConfigCore
     KF5::CoreAddons
     KF5::I18n

@@ -18,6 +18,7 @@
 
 class QButtonGroup;
 class QHBoxLayout;
+class QComboBox;
 class QLabel;
 class QLineEdit;
 class QPushButton;
@@ -41,6 +42,8 @@ QString fieldSheet();
 /// menu delegate, which made a tiny list of cut-off rows (the owner's note on
 /// 0.10.0~dev.1, D-066). Font combo boxes keep their own rows.
 void styleComboLists(QWidget *root);
+/// @p combo as wide as its longest text; again when it is shown, its texts may come later.
+void roomForText(QComboBox *combo);
 /// The colour of greyed text that still reads on light and dark windows.
 QColor dimmedText();
 /// A dimmed, wrapping line of text (a hint, a result, the label of chips).
@@ -156,6 +159,8 @@ public:
     /// Returns the problem with a text ("" when it can be used). Without it, any text
     /// that is not empty can be used.
     void setCheck(const std::function<QString(const QString &)> &problem);
+    /// A password: dots, with a button in the field that shows it.
+    void setPassword();
     /// The text may be empty (a password, a value to clear).
     void setEmptyAllowed(bool allowed);
     /// Selects the name without its extension when the pop-up opens ("notes|.txt").

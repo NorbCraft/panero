@@ -9,11 +9,14 @@
 
 #include "paneropdfdocument.h"
 #include "paneropdfpageedit.h"
+#include "paneropdfsigned.h"
 
 #include "../ToolKit/panerosafewriter.h"
+#include "../ToolKit/panerounsaved.h"
 
 #include <QAbstractListModel>
 #include <QHash>
+#include <QJsonObject>
 #include <QListView>
 #include <QPixmap>
 #include <QPointer>
@@ -95,7 +98,7 @@ public:
     QWidget *page() const { return m_grid; }
     PaneroModeBar *bar() const { return m_bar; }
 
-    void begin(const QString &path, const std::shared_ptr<PaneroPdfDocument> &document, int currentPage);
+    void begin(const QString &path, const PaneroSafeWriter::Original &original, const std::shared_ptr<PaneroPdfDocument> &document, int currentPage);
     void end();
     bool isActive() const { return m_active; }
     bool isBusy() const { return m_busy; }
@@ -108,8 +111,12 @@ public:
 
 Q_SIGNALS:
     void leaveRequested();
+    /// Something to tell the user in passing.
+    void message(const QString &text);
     /// The new file is in place: the window opens it again at @p page.
     void saved(const QString &path, int page, const QString &message);
+    /// The pages are in a new file, @p path; the PDF itself stayed as it is.
+    void savedCopy(const QString &path, int page, const QString &message);
     void factsChanged(const QString &facts);
     /// New PDFs were written (Extract, Split); @p message says so.
     void created(const QStringList &files, const QString &message);
@@ -122,6 +129,11 @@ private:
     void removeSelected();
     void moveSelected(int step);
     void moveTo(const QList<int> &rows, int before);
+    /// The folder for photos written as pages; empty when there is none.
+    QString photoFolder();
+    /// What is kept while the pages are not saved, and the way back from it (review 3-8).
+    QJsonObject state() const;
+    void restore(const QJsonObject &state);
     void insertFiles(const QStringList &paths, int before);
     /// Insert…: PDFs chosen in Panero's file chooser go after the selected pages.
     void chooseInsert();
@@ -131,12 +143,17 @@ private:
     void splitPages();
     /// Writes new PDFs from the pages as they are shown (Extract, Split).
     void writeNew(const QList<QList<int>> &parts, const QString &title, const QString &action, const QString &name, const QString &what);
+    void askAndWriteNew(const QList<QList<int>> &parts, const QString &title, const QString &action, const QString &name, const QString &what);
     void written(int exitCode, const QString &errors);
     void verified(bool ok, const QString &detail);
     void trashed(const QUrl &copy);
     void committed(const PaneroSafeWriter::Commit &commit);
+    void notSaved(const QString &text, const QString &detail); ///< ends a save; the Activity names the reason
     void fail(const QString &text, const QString &detail = QString());
     void setBusy(bool busy);
+    /// Into the PDF itself, or into @p to's copy.
+    void write(const PaneroSafeWriter::State &state);
+    void writeCopy(const PaneroPdfSigned::Answer &to, const PaneroSafeWriter::State &state);
     void trace(const QString &text) const;
 
     QPointer<QMainWindow> m_window;
@@ -166,7 +183,16 @@ private:
     int m_currentPage = 0;
     bool m_active = false;
     bool m_busy = false;
+    quint64 m_session = 0; ///< begin() and end(): a late answer of a worker is for another one
+    int m_inserting = 0; ///< files whose pages are still being read
+    bool m_saveWhenInserted = false; ///< Save was pressed meanwhile
     PaneroSafeWriter::Original m_original;
+    PaneroUnsaved *m_unsaved;
+    struct PhotoPage {
+        QString photo;
+        QSizeF size;
+    };
+    QHash<QString, PhotoPage> m_photoOf; ///< a photo's page (a PDF in m_photoPages) → the photo and the page's size
     QSharedPointer<QTemporaryFile> m_staged;
     QProcess *m_process = nullptr;
     bool m_stopped = false;

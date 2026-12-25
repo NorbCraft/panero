@@ -5,6 +5,7 @@
 */
 
 #include "paneroreportproblem.h"
+#include "../Dialogs/panerofit.h"
 
 #include "../krservices.h"
 #include "krusaderversion.h"
@@ -228,7 +229,7 @@ void show(QWidget *parent)
         QDesktopServices::openUrl(QUrl(issueUrl()));
     });
 
-    dialog->resize(760, 620);
+    dialog->resize(PaneroFit::onScreen(dialog, QSize(760, 620)));
     dialog->show();
     dialog->raise();
     dialog->activateWindow();

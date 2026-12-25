@@ -23,6 +23,7 @@ public:
     int activeSubPage() override;
     void showSubPage(const QString &name) override;
     bool apply() override;
+    void loadInitialValues() override;
 
 protected:
     KonfiguratorCheckBoxGroup *panelToolbarButtonsCheckboxes;
@@ -37,6 +38,8 @@ protected slots:
     void slotMouseCheckBoxChanged();
 
 private:
+    /// The boxes show the selection mode in use; that is not a change of the user's.
+    void showSelectionMode();
     void setupGeneralTab();
     void setupPanelTab();
     void setupButtonsTab();

@@ -15,9 +15,10 @@ class QWidget;
  * Copy Share Link (FM-9, TOOLS-SPEC §5.6): a link to a file or folder on a
  * connected OneDrive, Google Drive or Dropbox, made by the service through
  * `rclone link`, goes to the clipboard with a notice "Link copied · anyone
- * with the link can view". Where the service takes an expiry (OneDrive,
- * Dropbox), a small popup offers one first; a service that refuses it (a
- * plan without expiring links) is offered the link without one.
+ * with the link can view". A small pop-up asks first, on every service (D-070
+ * Q4). Where the service takes an expiry (OneDrive, Dropbox), it offers one; a
+ * service that refuses it (a plan without expiring links) is offered the link
+ * without one.
  *
  * rclone runs as its own process (never in the GUI thread), with Panero's
  * configuration (PaneroRclone::prepare). The link itself is never written
@@ -27,7 +28,7 @@ namespace PaneroShareLink
 {
 enum class Kind {
     None, ///< not on a drive whose service makes links
-    Plain, ///< a link without expiry (Google Drive): copied at once
+    Plain, ///< a link without expiry (Google Drive)
     WithExpiry, ///< an expiry can be chosen first (OneDrive, Dropbox)
 };
 
@@ -35,7 +36,7 @@ enum class Kind {
 /// Cheap: compares with the mount folders, reads no file.
 Kind kind(const QString &localPath);
 
-/// Makes the link and copies it (asks for the expiry first for WithExpiry).
+/// Asks (with the expiry for WithExpiry), then makes the link and copies it.
 void copy(QWidget *window, const QString &localPath);
 }
 

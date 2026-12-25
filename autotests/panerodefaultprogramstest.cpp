@@ -129,6 +129,45 @@ private Q_SLOTS:
         QCOMPARE(value(file, "Default Applications", QStringLiteral("image/jpeg")), QStringLiteral("org.gnome.Loupe.desktop"));
         PaneroDefaultPrograms::makeToolsDefaultOnce();
         QCOMPARE(value(file, "Default Applications", QStringLiteral("image/jpeg")), QStringLiteral("org.gnome.Loupe.desktop"));
+
+        // the switch says what is true (review 4-14): another PDF program chosen in the
+        // desktop's settings turns it off, and it can be turned on again
+        const QString pdf = QStringLiteral("io.github.norbcraft.panero.pdf.desktop");
+        QVERIFY(PaneroDefaultPrograms::setEnabled(QStringLiteral("pdf"), true).isEmpty());
+        QVERIFY(PaneroDefaultPrograms::isEnabled(QStringLiteral("pdf")));
+        {
+            KConfig apps(file, KConfig::SimpleConfig);
+            KConfigGroup(&apps, "Default Applications").writeEntry(QStringLiteral("application/pdf"), QStringLiteral("okular.desktop"));
+        }
+        QVERIFY(!PaneroDefaultPrograms::isEnabled(QStringLiteral("pdf")));
+        QVERIFY(PaneroDefaultPrograms::setEnabled(QStringLiteral("pdf"), true).isEmpty());
+        QCOMPARE(value(file, "Default Applications", QStringLiteral("application/pdf")), pdf);
+        QVERIFY(PaneroDefaultPrograms::isEnabled(QStringLiteral("pdf")));
+        // … and Panero chosen there turns it on
+        QVERIFY(!PaneroDefaultPrograms::isEnabled(QStringLiteral("photos")));
+        {
+            KConfig apps(file, KConfig::SimpleConfig);
+            for (const char *type : {"image/jpeg", "image/png"})
+                KConfigGroup(&apps, "Default Applications").writeEntry(type, photos);
+        }
+        QVERIFY(PaneroDefaultPrograms::isEnabled(QStringLiteral("photos")));
+    }
+
+    void oneKindOfFileElsewhereLeavesTheSwitchOn()
+    {
+        QTemporaryDir dir;
+        const QString file = dir.filePath(QStringLiteral("mimeapps.list"));
+        const QString panero = QStringLiteral("io.github.norbcraft.panero.imageviewer.desktop");
+        const QStringList types{QStringLiteral("image/jpeg"), QStringLiteral("image/png"), QStringLiteral("image/svg+xml")};
+        write(file,
+              "[Default Applications]\nimage/jpeg=io.github.norbcraft.panero.imageviewer.desktop\n"
+              "image/png=io.github.norbcraft.panero.imageviewer.desktop;gimp.desktop\nimage/svg+xml=org.inkscape.Inkscape.desktop\n");
+        QVERIFY(PaneroDefaultPrograms::isDefault(file, panero, types));
+        write(file,
+              "[Default Applications]\nimage/jpeg=org.gnome.Loupe.desktop\nimage/png=io.github.norbcraft.panero.imageviewer.desktop\n"
+              "image/svg+xml=io.github.norbcraft.panero.imageviewer.desktop\n");
+        QVERIFY(!PaneroDefaultPrograms::isDefault(file, panero, types));
+        QVERIFY(!PaneroDefaultPrograms::isDefault(dir.filePath(QStringLiteral("none")), panero, types));
     }
 };
 

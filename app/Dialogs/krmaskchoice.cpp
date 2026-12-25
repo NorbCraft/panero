@@ -23,7 +23,6 @@
 #include <KI18n/KLocalizedString>
 
 #include "../GUI/krlistwidget.h"
-#include "../compat.h"
 
 /**
  * Constructs a KrMaskChoice which is a child of 'parent', with the
@@ -50,7 +49,7 @@ KrMaskChoice::KrMaskChoice(QWidget* parent)
     HeaderLayout->addWidget(PixmapLabel1);
 
     label = new QLabel(this);
-    label->setText(i18n("Select the following files:"));
+    label->setText(i18n("Mark these files:"));
     HeaderLayout->addWidget(label);
 
     selection = new KComboBox(this);
@@ -60,7 +59,7 @@ KrMaskChoice::KrMaskChoice(QWidget* parent)
     MainLayout->addWidget(selection);
 
     auto* GroupBox1 = new QGroupBox(this);
-    GroupBox1->setTitle(i18n("Predefined Selections"));
+    GroupBox1->setTitle(i18n("Saved Patterns"));
     MainLayout->addWidget(GroupBox1);
 
     auto* gbLayout = new QHBoxLayout(GroupBox1);
@@ -98,7 +97,7 @@ KrMaskChoice::KrMaskChoice(QWidget* parent)
     connect(PushButton7, &QPushButton::clicked, this, &KrMaskChoice::addSelection);
     connect(PushButton7_2, &QPushButton::clicked, this, &KrMaskChoice::deleteSelection);
     connect(PushButton7_3, &QPushButton::clicked, this, &KrMaskChoice::clearSelections);
-    connect(selection, QOverload<const QString &>::of(&KComboBox::QCOMBOBOX_ACTIVATED), selection, &KComboBox::setEditText);
+    connect(selection, QOverload<const QString &>::of(&KComboBox::textActivated), selection, &KComboBox::setEditText);
     connect(selection->lineEdit(), &QLineEdit::returnPressed, this, &KrMaskChoice::accept);
     connect(preSelections, &KrListWidget::currentItemChanged, this, &KrMaskChoice::currentItemChanged);
     connect(preSelections, &KrListWidget::itemActivated, this, &KrMaskChoice::acceptFromList);

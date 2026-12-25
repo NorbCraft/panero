@@ -18,16 +18,16 @@
 #   DESTDIR=build/stage ninja -C build install && dev/scripts/gui-look-test.sh
 #   PHASES="2 3" dev/scripts/gui-look-test.sh   (only some parts)
 set -uo pipefail
+source "$(dirname "$0")/lib/test-env.sh"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 DEVHOME="$ROOT/build/dev-look"
 DATA="$ROOT/build/dev-look-data"
 SHOTS="$ROOT/build/look-shots"
-STAGE="$ROOT/build/stage"
+STAGE="${PANERO_TEST_STAGE:-$ROOT/build/stage}"
 LOG="$ROOT/build/look-test.log"
 RUNLOG="$DEVHOME/run.log"
-PASS=0; FAIL=0; SKIP=0
-check() { local name="$1"; shift
-  if "$@"; then echo "PASS  $name" | tee -a "$LOG"; PASS=$((PASS+1)); else echo "FAIL  $name" | tee -a "$LOG"; FAIL=$((FAIL+1)); fi; }
+SKIP=0
+CHECK_LOG="$LOG" # (check: lib/test-env.sh)
 skip() { echo "SKIP  $1" | tee -a "$LOG"; SKIP=$((SKIP+1)); }
 shot() { import -window root "$SHOTS/$1.png" 2>/dev/null; }
 k() { xdotool key --clearmodifiers "$@"; sleep 0.7; }
@@ -89,7 +89,7 @@ stop() {
   fi
   wait "$APID" 2>/dev/null; APID=""
 }
-trap 'stop; kill $XPID 2>/dev/null; rm -rf "$RUNDIR"' EXIT
+test_on_exit 'stop; kill $XPID 2>/dev/null; test_remove "$RUNDIR"'
 # positions inside the window (Xvfb without a window manager, 1260x765 window)
 TAB_Y=69          # tab strip
 LEFT_FREE_X=450   # free space right of the left panel's "+"
@@ -100,6 +100,22 @@ LEFT_ROW_X=420
 OTHER_BTN_Y=104   # path bar with no tab strip (below the drive buttons row)
 LEFT_OTHER_X=690  # the left panel's other-panel button (icon part)
 want() { case " ${PHASES:-1 2 3 4 5} " in *" $1 "*) return 0 ;; esac; return 1; }
+# the path of the panel that is not the active one can be read (review 10-6): the strongest ink of the path row
+path_readable() { # picture
+  python3 -I - "$SHOTS/$1.png" "$1" <<'PY'
+import sys
+from PIL import Image
+im = Image.open(sys.argv[1]).convert('RGB')
+def lum(c):
+    return sum(f * (v / 12.92 if v <= .03928 else ((v + .055) / 1.055) ** 2.4) for f, v in zip((.2126, .7152, .0722), (x / 255 for x in c)))
+from collections import Counter
+row = im.crop((470, 161, 625, 182)) # the left panel's path; the right one is active at the start
+ground = lum(Counter(row.getdata()).most_common(1)[0][0])
+best = max((max(l, ground) + .05) / (min(l, ground) + .05) for l in map(lum, set(row.getdata())))
+print('      path of the other panel: contrast %.1f' % best)
+sys.exit(0 if 4.3 <= best < 9 else 1)
+PY
+}
 click() { xdotool mousemove $((X+$1)) $((Y+$2)) click "${3:-1}"; sleep 0.7; }
 
 LOOK='Theme=1
@@ -110,6 +126,7 @@ if want 1; then
 seed "$LOOK"
 start "$DATA/L" "$DATA/R"
 shot 01-light
+check "light: the other panel's path can be read, and is quieter" path_readable 01-light
 if [ $HAVE_PAPIRUS = 1 ]; then
   check "Papirus file icons by default (light)" logged 'Panero appearance: dark = false icon theme = "panero-line-light-panero-files-Papirus-'
 else skip "Papirus not in the staged build (-DPANERO_ICON_THEMES_DIR)"; fi
@@ -161,11 +178,15 @@ check "back on L" title_is L
 k Tab
 check "Tab: the right panel (still on R) is active" title_is R
 k Tab
-k ctrl+shift+equal
-shot 06a-sent
+k ctrl+shift+equal; sleep 0.8                       # on this (US) keyboard it is Ctrl++
+shot 06a-pattern
+check "Ctrl++ asks for the pattern to mark, also on a US keyboard" bash -c "[ -n \"\$(xdotool search --onlyvisible --name 'Mark by Pattern' 2>/dev/null)\" ]"
+k Escape; sleep 0.3
+click "$LEFT_ROW_X" "$ROW_Y0"                       # (no window manager here: back into the window)
+k alt+shift+o
+shot 06b-sent
 k Tab
-check "Ctrl+Shift+= shows this folder in the other panel (US layout: also Ctrl++)" title_is L
-check "Select Group did not open instead" bash -c "[ -z \"\$(xdotool search --onlyvisible --name 'Select' 2>/dev/null)\" ]"
+check "Alt+Shift+O shows this folder in the other panel" title_is L
 k Tab
 k Home; k Down; k Down                              # .., .hiddendir, Documents
 k ctrl+Right
@@ -246,6 +267,7 @@ seed "${LOOK/Theme=1/Theme=2}
 Show Drive Buttons=true"
 start "$DATA/L" "$DATA/R"
 shot 08-dark
+check "dark: the other panel's path can be read, and is quieter" path_readable 08-dark
 if [ $HAVE_PAPIRUS = 1 ]; then
   check "Papirus-Dark with the dark look" logged 'icon theme = "panero-line-dark-panero-files-Papirus-Dark-'
 fi

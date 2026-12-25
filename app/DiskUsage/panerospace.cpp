@@ -5,7 +5,9 @@
 */
 
 #include "panerospace.h"
+#include "../FileSystem/panerotrashfolders.h"
 
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -29,17 +31,24 @@ namespace
 struct Pending {
     Directory *dir;
     QString path;
+    bool trash; ///< part of the Trash, which @p dir stands for as a whole
 };
 
 /// Sets every folder's size below @p dir (files only; a folder's own entry is not counted).
-FileSize total(Directory *dir)
+/// @p trash: the sizes of the Trash folders, which have nothing below them in the tree.
+FileSize total(Directory *dir, const QHash<const Directory *, FileSize> &trash)
 {
+    const auto whole = trash.constFind(dir);
+    if (whole != trash.constEnd()) {
+        dir->setSizes(whole.value(), whole.value());
+        return whole.value();
+    }
     FileSize own = 0;
     FileSize all = 0;
     for (Iterator<File> it = dir->iterator(); it != dir->end(); ++it) {
         File *file = *it;
         if (file->isDir()) {
-            all += total(static_cast<Directory *>(file));
+            all += total(static_cast<Directory *>(file), trash);
         } else {
             own += file->size();
             all += file->size();
@@ -102,7 +111,18 @@ Result count(const QString &folder, const Options &options, const std::atomic<bo
 #endif
 
     QVector<Pending> pending;
-    pending.append({root, rootPath});
+    pending.append({root, rootPath, false});
+    QHash<const Directory *, FileSize> trash;
+    // the entries of the Trash are not part of the tree
+    const auto addFile = [&](const Pending &at, const QString &entryName, FileSize size, int mode, time_t time) {
+        if (at.trash)
+            trash[at.dir] += size;
+        else
+            at.dir->append(new File(at.dir, entryName, QString(), size, mode, QString(), QString(), QString(), time, false, QString()));
+        ++result.files;
+        ++state.files;
+        state.bytes += size;
+    };
     const QString noDir; // the folder of an entry below the root: unused (fullPath walks the parents)
     const QString noText;
     while (!pending.isEmpty()) {
@@ -131,15 +151,25 @@ Result count(const QString &folder, const Options &options, const std::atomic<bo
             const QString entryName = QFile::decodeName(raw);
             if (S_ISDIR(st.st_mode)) {
                 const QString path = prefix + entryName;
+                if (current.trash) {
+                    if (st.st_dev == device)
+                        pending.append({current.dir, path, true});
+                    continue;
+                }
                 auto *sub = new Directory(current.dir, entryName, noDir, 0, st.st_mode, noText, noText, noText, st.st_mtime, false, noText);
                 current.dir->append(sub);
                 Skip skip = options.skip ? options.skip(path) : Skip::None;
                 if (skip == Skip::None && st.st_dev != device)
                     skip = systemFolder(path);
+                const bool isTrash = skip == Skip::None && PaneroTrashFolders::isTrash(path);
+                if (isTrash) {
+                    skip = Skip::Trash;
+                    trash.insert(sub, 0);
+                }
                 if (skip != Skip::None)
                     result.skipped.insert(sub, skip);
-                else
-                    pending.append({sub, path});
+                if (skip == Skip::None || isTrash)
+                    pending.append({sub, path, isTrash});
             } else if (S_ISREG(st.st_mode)) {
                 FileSize size = FileSize(st.st_size);
                 if (st.st_nlink > 1) {
@@ -149,10 +179,7 @@ Result count(const QString &folder, const Options &options, const std::atomic<bo
                     else
                         linked.insert(id);
                 }
-                current.dir->append(new File(current.dir, entryName, noDir, size, st.st_mode, noText, noText, noText, st.st_mtime, false, noText));
-                ++result.files;
-                ++state.files;
-                state.bytes += size;
+                addFile(current, entryName, size, int(st.st_mode), st.st_mtime);
                 if (state.files % 512 == 0) {
                     report();
                     if (stopped())
@@ -175,19 +202,24 @@ Result count(const QString &folder, const Options &options, const std::atomic<bo
                 continue;
             const qint64 time = info.lastModified().toSecsSinceEpoch();
             if (info.isDir()) {
+                if (current.trash) {
+                    pending.append({current.dir, info.filePath(), true});
+                    continue;
+                }
                 auto *sub = new Directory(current.dir, info.fileName(), noDir, 0, 0, noText, noText, noText, time_t(time), false, noText);
                 current.dir->append(sub);
-                const Skip skip = options.skip ? options.skip(info.filePath()) : Skip::None;
+                Skip skip = options.skip ? options.skip(info.filePath()) : Skip::None;
+                const bool isTrash = skip == Skip::None && PaneroTrashFolders::isTrash(info.filePath());
+                if (isTrash) {
+                    skip = Skip::Trash;
+                    trash.insert(sub, 0);
+                }
                 if (skip != Skip::None)
                     result.skipped.insert(sub, skip);
-                else
-                    pending.append({sub, info.filePath()});
+                if (skip == Skip::None || isTrash)
+                    pending.append({sub, info.filePath(), isTrash});
             } else if (info.isFile()) {
-                const FileSize size = FileSize(info.size());
-                current.dir->append(new File(current.dir, info.fileName(), noDir, size, 0, noText, noText, noText, time_t(time), false, noText));
-                ++result.files;
-                ++state.files;
-                state.bytes += size;
+                addFile(current, info.fileName(), FileSize(info.size()), 0, time_t(time));
                 if (state.files % 512 == 0) {
                     report();
                     if (stopped())
@@ -198,7 +230,7 @@ Result count(const QString &folder, const Options &options, const std::atomic<bo
 #endif
         report();
     }
-    total(root);
+    total(root, trash);
     result.root = root;
     return result;
 }

@@ -14,10 +14,14 @@
 #include "../Dialogs/paneropopup.h"
 #include "../ToolKit/panerofilechooser.h"
 #include "../ToolKit/paneromodebar.h"
+#include "../ToolKit/panerostartpage.h"
 #include "../ToolKit/panerotoolchrome.h"
 #include "../ToolKit/panerotoolheader.h"
 #include "../ToolKit/panerotoolicons.h"
+#include "../ToolKit/panerounsaved.h"
+#include "../ToolKit/panerowork.h"
 #include "../Tools/panerotoolhost.h"
+#include "../Tools/panerowindowfront.h"
 
 #include <KAcceleratorManager>
 #include <KConfigGroup>
@@ -83,6 +87,9 @@ QString pageKey(const QString &path)
 struct Opened {
     std::shared_ptr<PaneroPdfDocument> document;
     PaneroPdfDocument::Status status = PaneroPdfDocument::Status::Damaged;
+    PaneroSafeWriter::Original original;
+    QByteArray password; ///< the bytes that opened it
+    QString problem; ///< why it did not open
     qint64 milliseconds = 0;
 };
 
@@ -336,6 +343,11 @@ void PaneroPdfWindow::buildHeader()
                                QStringLiteral("hand"), QStringLiteral("zoom"),
                                QStringLiteral("rotate-view-left"), QStringLiteral("rotate-view-right"), QStringLiteral("presentation"),
                                QStringLiteral("pages"), QStringLiteral("fill-sign"), QStringLiteral("print"), QStringLiteral("properties")});
+    // what goes into the "…" menu of a narrow window, the first one first
+    m_header->setOverflowOrder({QStringLiteral("rotate-view-left"), QStringLiteral("rotate-view-right"), QStringLiteral("presentation"),
+                                QStringLiteral("properties"), QStringLiteral("select-text"), QStringLiteral("hand"),
+                                QStringLiteral("previous-page"), QStringLiteral("next-page"), QStringLiteral("page-column"),
+                                QStringLiteral("zoom"), QStringLiteral("open"), QStringLiteral("print")});
     addToolBar(Qt::TopToolBarArea, m_header);
     auto icon = [](const char *name) {
         return PaneroToolIcons::icon(QString::fromLatin1(name));
@@ -347,10 +359,7 @@ void PaneroPdfWindow::buildHeader()
     m_open->setShortcut(QKeySequence::Open);
     m_open->setToolTip(i18n("Open a PDF (Ctrl+O)"));
     connect(m_open, &QAction::triggered, this, &PaneroPdfWindow::chooseFile);
-    if (auto *openButton = m_startPage->findChild<PaneroHeaderButton *>(QStringLiteral("pdfOpenButton"))) {
-        openButton->setDefaultAction(m_open);
-        openButton->setText(i18n("Open…"));
-    }
+    m_startPage->setOpenAction(m_open);
 
     m_sideToggle = m_header->addCommand(QStringLiteral("page-column"), Group::Navigate, icon("panero-sidebar"), i18n("Page Column"));
     m_sideToggle->setCheckable(true);
@@ -410,7 +419,9 @@ void PaneroPdfWindow::buildHeader()
     m_searchField->setPlaceholderText(i18n("Search"));
     m_searchField->setClearButtonEnabled(true);
     m_searchField->addAction(icon("edit-find"), QLineEdit::LeadingPosition);
-    m_searchField->setFixedWidth(180);
+    m_searchField->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+    m_searchField->setMinimumWidth(110); // in a narrow window
+    m_searchField->setMaximumWidth(180);
     connect(m_searchField, &QLineEdit::textChanged, this, [this]() {
         m_searchDelay.start();
     });
@@ -569,9 +580,7 @@ void PaneroPdfWindow::buildHeader()
     if (tracing()) {
         QTimer::singleShot(1500, fillButton, [this, fillButton]() {
             const QPoint centre = fillButton->mapToGlobal(fillButton->rect().center());
-            // the toolbar's » button shows when commands do not fit
-            const auto *more = m_header->findChild<QWidget *>(QStringLiteral("qt_toolbarext_button"));
-            qInfo("ui: pdf header fill=%d,%d overflow=%d", centre.x(), centre.y(), more && more->isVisible() ? 1 : 0);
+            qInfo("ui: pdf header fill=%d,%d overflow=%d", centre.x(), centre.y(), m_header->overflowing().size());
         });
     }
 
@@ -587,7 +596,7 @@ void PaneroPdfWindow::buildHeader()
             beginPrint();
     });
 
-    QAction *properties = m_header->addCommand(QStringLiteral("properties"), Group::Details, icon("dialog-information"), i18n("Properties"));
+    QAction *properties = m_header->addCommand(QStringLiteral("properties"), Group::Details, icon("dialog-information"), i18n("Info"));
     properties->setShortcut(QKeySequence(Qt::Key_I));
     connect(properties, &QAction::triggered, this, &PaneroPdfWindow::showProperties);
 
@@ -644,99 +653,29 @@ void PaneroPdfWindow::buildSideColumn()
 
 void PaneroPdfWindow::buildStartPage()
 {
-    m_startPage = new QWidget(m_stack);
-    m_startPage->setObjectName(QStringLiteral("pdfStartPage"));
-    auto *outer = new QVBoxLayout(m_startPage);
-    outer->setContentsMargins(40, 40, 40, 40);
-    outer->setSpacing(10);
-    outer->addStretch(1);
-    auto *title = new QLabel(i18n("Panero PDF"), m_startPage);
-    QFont big = title->font();
-    big.setPointSizeF(big.pointSizeF() * 1.6);
-    big.setBold(true);
-    title->setFont(big);
-    title->setAlignment(Qt::AlignCenter);
-    outer->addWidget(title);
-    // Open…: Panero's file chooser in this window (TOOLS-SPEC §1.5)
-    // (its action is the header's command "open", made in buildHeader())
-    auto *openButton = new PaneroHeaderButton(PaneroHeaderButton::Kind::Accent, m_startPage);
-    openButton->setObjectName(QStringLiteral("pdfOpenButton"));
-    openButton->setToolButtonStyle(Qt::ToolButtonTextOnly);
-    outer->addSpacing(6);
-    outer->addWidget(openButton, 0, Qt::AlignHCenter);
-    outer->addSpacing(10);
-    m_recentHint = new QLabel(m_startPage);
-    m_recentHint->setAlignment(Qt::AlignCenter);
-    m_recentHint->setWordWrap(true);
-    m_recentHint->setForegroundRole(QPalette::PlaceholderText);
-    outer->addWidget(m_recentHint);
-    m_recent = new QListWidget(m_startPage);
-    m_recent->setObjectName(QStringLiteral("pdfRecentFiles"));
-    m_recent->setFrameShape(QFrame::NoFrame);
-    m_recent->setMaximumWidth(560);
-    m_recent->setIconSize(QSize(22, 22));
-    outer->addWidget(m_recent, 0, Qt::AlignHCenter);
-    // the tool's own history, which the user can clear (TOOLS-SPEC §1.5)
-    auto *clear = new QPushButton(i18n("Clear the List"), m_startPage);
-    clear->setObjectName(QStringLiteral("pdfClearRecent"));
-    clear->setFlat(true);
-    clear->setCursor(Qt::PointingHandCursor);
-    clear->setToolTip(i18n("Forget the recent files and the pages they were left at; the files stay"));
-    m_clearRecent = clear;
-    outer->addWidget(clear, 0, Qt::AlignHCenter);
-    outer->addStretch(2);
+    PaneroStartPage::Setup setup;
+    setup.id = QStringLiteral("pdf");
+    setup.title = i18n("Panero PDF");
+    setup.hint = i18n("Or select a PDF in Panero and press F3.");
+    setup.clearTip = i18n("Forget the recent files and the pages they were left at; the files stay");
+    setup.files = &PaneroPdfWindow::recentFiles;
+    setup.icon = [](const QString &) { return QIcon::fromTheme(QStringLiteral("application-pdf")); };
+    m_startPage = new PaneroStartPage(setup, m_stack);
     m_stack->addWidget(m_startPage);
-
-    connect(clear, &QPushButton::clicked, this, [this]() {
+    connect(m_startPage, &PaneroStartPage::clearRequested, this, []() {
         KConfigGroup settings = pdfSettings();
         settings.deleteEntry("Recent Files");
         settings.deleteEntry("Chooser Folders");
         pageSettings().deleteGroup();
         pdfSettings().sync();
-        if (tracing())
-            qInfo("ui: pdf recent cleared");
-        fillRecent();
     });
     // through the plugin: a file another tab shows is shown there, else it opens here
-    const auto openRecent = [this](QListWidgetItem *item) {
-        const QString file = item->data(Qt::UserRole).toString();
+    connect(m_startPage, &PaneroStartPage::fileChosen, this, [this](const QString &file) {
         if (s_opener)
             s_opener(file);
         else
             openFile(file);
-    };
-    connect(m_recent, &QListWidget::itemActivated, this, openRecent);
-    connect(m_recent, &QListWidget::itemClicked, this, openRecent);
-    fillRecent();
-    if (tracing()) {
-        QTimer::singleShot(1500, openButton, [openButton, clear]() {
-            if (!openButton->isVisible())
-                return;
-            const QPoint open = openButton->mapToGlobal(openButton->rect().center());
-            const QPoint forget = clear->mapToGlobal(clear->rect().center());
-            qInfo("ui: pdf start open=%d,%d clear=%d,%d", open.x(), open.y(), forget.x(), forget.y());
-        });
-    }
-}
-
-void PaneroPdfWindow::fillRecent()
-{
-    m_recent->clear();
-    int shown = 0;
-    for (const QString &file : recentFiles()) {
-        if (shown == 12)
-            break;
-        if (!QFileInfo(file).isFile())
-            continue;
-        auto *item = new QListWidgetItem(QIcon::fromTheme(QStringLiteral("application-pdf")), QFileInfo(file).fileName(), m_recent);
-        item->setToolTip(file);
-        item->setData(Qt::UserRole, file);
-        ++shown;
-    }
-    m_recent->setVisible(shown > 0);
-    m_clearRecent->setVisible(shown > 0);
-    m_recent->setFixedHeight(qMin(shown, 12) * (m_recent->sizeHintForRow(0) + 2) + 8);
-    m_recentHint->setText(shown > 0 ? i18n("Recent files:") : i18n("Or select a PDF in Panero and press F3."));
+    });
 }
 
 void PaneroPdfWindow::chooseFile()
@@ -778,7 +717,8 @@ void PaneroPdfWindow::openFile(const QString &path, int page, bool print)
     endFill();
     rememberPage();
     stopSearch();
-    m_printWhenOpen = print;
+    m_whenOpen = print ? After::Print : After::Nothing;
+    m_readAgain = false;
     load(QFileInfo(path).absoluteFilePath(), QByteArray(), page);
 }
 
@@ -793,7 +733,7 @@ void PaneroPdfWindow::load(const QString &path, const QByteArray &password, int 
     m_status->nameLabel()->setText(QFileInfo(path).fileName());
     m_status->factsLabel()->setText(i18n("Opening…"));
     auto *watcher = new QFutureWatcher<Opened>(this);
-    connect(watcher, &QFutureWatcher<Opened>::finished, this, [this, watcher, generation, path, password, page]() {
+    connect(watcher, &QFutureWatcher<Opened>::finished, this, [this, watcher, generation, path, page]() {
         watcher->deleteLater();
         if (generation != m_loadGeneration)
             return;
@@ -802,29 +742,32 @@ void PaneroPdfWindow::load(const QString &path, const QByteArray &password, int 
             qInfo("ui: pdf opened %s status=%d pages=%d outline=%d in %lld ms", qPrintable(QFileInfo(path).fileName()), int(opened.status),
                   opened.document ? opened.document->pageCount() : 0, opened.document ? int(opened.document->outline().size()) : 0,
                   static_cast<long long>(opened.milliseconds));
-        loaded(opened.document, opened.status, path, password, page);
+        loaded(opened.document, opened.status, opened.original, path, opened.password, page, opened.problem);
     });
     watcher->setFuture(QtConcurrent::run([path, password]() {
         QElapsedTimer timer;
         timer.start();
         Opened opened;
-        opened.document = PaneroPdfDocument::open(path, password, &opened.status);
+        opened.original = PaneroSafeWriter::snapshot(path); // before it is read: a later version is noticed (3-5)
+        opened.document = PaneroPdfDocument::open(path, password, &opened.status, &opened.password);
+        if (opened.status == PaneroPdfDocument::Status::Damaged)
+            opened.problem = PaneroPdfDocument::problem(path);
         opened.milliseconds = timer.elapsed();
         return opened;
     }));
 }
 
-void PaneroPdfWindow::loaded(const std::shared_ptr<PaneroPdfDocument> &document, PaneroPdfDocument::Status status, const QString &path,
-                             const QByteArray &password, int page)
+void PaneroPdfWindow::loaded(const std::shared_ptr<PaneroPdfDocument> &document, PaneroPdfDocument::Status status,
+                             const PaneroSafeWriter::Original &original, const QString &path, const QByteArray &password, int page, const QString &problem)
 {
     const QString name = QFileInfo(path).fileName();
-    m_opening.clear();
     if (status == PaneroPdfDocument::Status::NeedsPassword || status == PaneroPdfDocument::Status::WrongPassword) {
         // Panero's pop-up asks; the password is kept only for opening (never saved)
         const bool wrong = status == PaneroPdfDocument::Status::WrongPassword;
         PaneroPopup popup(this, wrong ? PaneroPopup::Warning : PaneroPopup::Question,
                           wrong ? i18n("Wrong password for “%1”", name) : i18n("“%1” is protected", name),
                           i18n("Enter its password to open it."));
+        popup.setBadgeIcon(PaneroToolIcons::icon(QStringLiteral("object-locked")));
         auto *field = new QLineEdit(&popup);
         field->setObjectName(QStringLiteral("pdfPasswordField"));
         field->setEchoMode(QLineEdit::Password);
@@ -834,26 +777,37 @@ void PaneroPdfWindow::loaded(const std::shared_ptr<PaneroPdfDocument> &document,
         popup.addButton(i18n("Open"), QIcon(), 1, PaneroPopup::Primary);
         popup.setDefaultResult(1);
         popup.setInitialFocus(field);
-        if (popup.run() == 1 && !field->text().isEmpty()) {
+        // m_opening stays while it asks: this tab is taken, another PDF gets its own
+        const quint64 generation = m_loadGeneration;
+        const bool open = popup.run() == 1;
+        if (generation != m_loadGeneration)
+            return; // another file came here meanwhile
+        if (open && !field->text().isEmpty()) {
             QByteArray typed = field->text().toUtf8();
             field->clear();
             load(path, typed, page);
             typed.fill('\0');
             return;
         }
+        m_opening.clear();
         m_message->setText(i18n("“%1” is protected with a password.", name));
         m_stack->setCurrentWidget(m_document ? m_reader : m_message);
         if (m_document) {
             setWindowFilePath(m_path);
             setWindowTitle(QFileInfo(m_path).fileName());
         }
+        if (!m_document)
+            m_status->factsLabel()->clear(); // (it said "Opening…")
         updateStatus();
         return;
     }
+    m_opening.clear();
     if (status != PaneroPdfDocument::Status::Ok || !document) {
-        m_printWhenOpen = false;
-        m_pagesWhenOpen = false;
-        m_message->setText(i18n("“%1” could not be opened. It is not a PDF file, or it is damaged.", name));
+        m_whenOpen = After::Nothing;
+        m_readAgain = false;
+        m_message->setText(i18nc("@info what happened, why", "%1 %2", i18n("“%1” could not be opened.", name), problem));
+        if (tracing())
+            qInfo("ui: pdf not opened: %s", qPrintable(problem));
         if (!m_document) {
             m_stack->setCurrentWidget(m_message);
             m_status->factsLabel()->clear();
@@ -861,7 +815,7 @@ void PaneroPdfWindow::loaded(const std::shared_ptr<PaneroPdfDocument> &document,
             setWindowFilePath(m_path);
             setWindowTitle(QFileInfo(m_path).fileName());
             PaneroPopup popup(this, PaneroPopup::Error, i18n("“%1” could not be opened", name),
-                              i18n("It is not a PDF file, or it is damaged."));
+                              problem);
             popup.addButton(i18n("Close"), QIcon(), 2, PaneroPopup::Cancel);
             popup.run();
             updateStatus();
@@ -870,6 +824,7 @@ void PaneroPdfWindow::loaded(const std::shared_ptr<PaneroPdfDocument> &document,
     }
 
     m_path = path;
+    m_original = original;
     m_document = document;
     m_password.fill('\0');
     m_password = password;
@@ -914,20 +869,99 @@ void PaneroPdfWindow::loaded(const std::shared_ptr<PaneroPdfDocument> &document,
     settings.sync();
     updateZoomButton();
     updateStatus();
-    if (m_printWhenOpen) {
-        m_printWhenOpen = false;
-        QTimer::singleShot(0, this, &PaneroPdfWindow::beginPrint);
+    const After after = m_whenOpen;
+    m_whenOpen = After::Nothing;
+    QTimer::singleShot(0, this, [this, after]() {
+        switch (after) {
+        case After::Nothing:
+            break;
+        case After::Print:
+            beginPrint();
+            break;
+        case After::Pages:
+            beginPages();
+            break;
+        case After::Fill:
+            beginFill();
+            break;
+        }
+        if (m_readAgain)
+            m_notice->showMessage(i18n("“%1” was changed by another program, so it was read again.", QFileInfo(m_path).fileName()));
+        else if (after == After::Nothing)
+            offerUnsaved();
+        m_readAgain = false;
+    });
+}
+
+void PaneroPdfWindow::offerUnsaved()
+{
+    const bool pages = !PaneroUnsaved::find(QStringLiteral("pdf-pages"), m_original).isEmpty();
+    if (!m_password.isEmpty() || (!pages && PaneroUnsaved::find(QStringLiteral("pdf-fill"), m_original).isEmpty()))
+        return;
+    m_notice->showMessage(i18n("Your changes to “%1” were not saved when Panero ended.", QFileInfo(m_path).fileName()), i18n("Continue"), [this, pages]() {
+        if (pages)
+            beginPages();
+        else
+            beginFill();
+    });
+}
+
+bool PaneroPdfWindow::canBegin(After after) const
+{
+    if (!m_document || (m_pagesMode && m_pagesMode->isActive()) || (m_fillMode && m_fillMode->isActive()))
+        return false;
+    return after == After::Print ? !m_printMode || !m_printMode->isActive() : m_password.isEmpty();
+}
+
+void PaneroPdfWindow::begin(After after)
+{
+    if (m_looking || !canBegin(after))
+        return;
+    const auto start = [this, after]() {
+        if (after == After::Print)
+            startPrint();
+        else if (after == After::Pages)
+            startPages();
+        else if (after == After::Fill)
+            startFill();
+    };
+    if (m_readAgain) { // (just read: Save looks once more)
+        start();
+        return;
     }
-    if (m_pagesWhenOpen) {
-        m_pagesWhenOpen = false;
-        QTimer::singleShot(0, this, &PaneroPdfWindow::beginPages);
-    }
+    m_looking = true;
+    const PaneroSafeWriter::Original original = m_original;
+    const quint64 generation = m_loadGeneration;
+    PaneroWork::run(this, [original]() { return PaneroSafeWriter::look(original); }, [this, after, start, generation](const PaneroSafeWriter::State &state) {
+        m_looking = false;
+        if (generation != m_loadGeneration || !canBegin(after))
+            return; // another file meanwhile
+        m_readOnly = state.readOnly;
+        if (!state.changed) {
+            start();
+            return;
+        }
+        const QString name = QFileInfo(m_path).fileName();
+        if (!state.there) {
+            if (tracing())
+                qInfo("ui: pdf file gone %s", qPrintable(name));
+            PaneroPopup popup(this, PaneroPopup::Error, i18n("“%1” is no longer there", name), i18n("Another program moved, renamed or deleted it."));
+            popup.addButton(i18n("Close"), QIcon(), 2, PaneroPopup::Cancel);
+            popup.run();
+            return;
+        }
+        if (tracing())
+            qInfo("ui: pdf changed outside, read again %s", qPrintable(name));
+        m_whenOpen = after;
+        m_readAgain = true;
+        load(m_path, m_password, m_view->currentPage());
+    });
 }
 
 void PaneroPdfWindow::openInPages(const QString &path)
 {
     openFile(path, -1, false);
-    m_pagesWhenOpen = true;
+    m_whenOpen = After::Pages;
 }
 
 void PaneroPdfWindow::showOutline()
@@ -1066,9 +1100,11 @@ void PaneroPdfWindow::closeEvent(QCloseEvent *event)
 
 void PaneroPdfWindow::beginPrint()
 {
-    if (!m_document || (m_printMode && m_printMode->isActive()) || (m_pagesMode && m_pagesMode->isActive())
-        || (m_fillMode && m_fillMode->isActive()))
-        return;
+    begin(After::Print);
+}
+
+void PaneroPdfWindow::startPrint()
+{
     if (!m_printMode) {
         m_printMode = new PaneroPdfPrintMode(this);
         m_reader->layout()->addWidget(m_printMode->panel());
@@ -1112,8 +1148,11 @@ void PaneroPdfWindow::setOpener(const std::function<void(const QString &)> &open
 
 void PaneroPdfWindow::beginPages()
 {
-    if (!m_document || !m_password.isEmpty() || (m_pagesMode && m_pagesMode->isActive()) || (m_fillMode && m_fillMode->isActive()))
-        return;
+    begin(After::Pages);
+}
+
+void PaneroPdfWindow::startPages()
+{
     endPrint();
     stopSearch();
     if (!m_pagesMode) {
@@ -1130,6 +1169,14 @@ void PaneroPdfWindow::beginPages()
                 if (s_opener)
                     s_opener(file);
             });
+        });
+        connect(m_pagesMode, &PaneroPdfPagesMode::message, this, [this](const QString &text) {
+            m_notice->showMessage(text);
+        });
+        connect(m_pagesMode, &PaneroPdfPagesMode::savedCopy, this, [this](const QString &path, int page, const QString &message) {
+            endPages();
+            openFile(path, page);
+            m_notice->showMessage(message);
         });
         connect(m_pagesMode, &PaneroPdfPagesMode::saved, this, [this](const QString &path, int page, const QString &message) {
             endPages();
@@ -1153,7 +1200,9 @@ void PaneroPdfWindow::beginPages()
         m_hostUndo->setShortcut(QKeySequence());
     m_stack->setCurrentWidget(m_pagesMode->page());
     m_status->nameLabel()->setText(i18nc("@info status line in the Pages mode", "%1 · Pages", QFileInfo(m_path).fileName()));
-    m_pagesMode->begin(m_path, m_document, m_view->currentPage());
+    m_pagesMode->begin(m_path, m_original, m_document, m_view->currentPage());
+    if (m_readOnly)
+        m_notice->showMessage(i18n("“%1” is read-only: Extract and Split work, changes cannot be saved in it.", QFileInfo(m_path).fileName()));
 }
 
 void PaneroPdfWindow::endPages()
@@ -1180,14 +1229,25 @@ void PaneroPdfWindow::endPages()
 
 void PaneroPdfWindow::beginFill()
 {
-    if (!m_document || !m_password.isEmpty() || (m_pagesMode && m_pagesMode->isActive()) || (m_fillMode && m_fillMode->isActive()))
-        return;
+    begin(After::Fill);
+}
+
+void PaneroPdfWindow::startFill()
+{
     endPrint();
     stopSearch();
     if (!m_fillMode) {
         m_fillMode = new PaneroPdfFillMode(this, m_view, s_host);
         m_reader->layout()->addWidget(m_fillMode->panel());
         connect(m_fillMode, &PaneroPdfFillMode::leaveRequested, this, &PaneroPdfWindow::endFill);
+        connect(m_fillMode, &PaneroPdfFillMode::message, this, [this](const QString &text) {
+            m_notice->showMessage(text);
+        });
+        connect(m_fillMode, &PaneroPdfFillMode::savedCopy, this, [this](const QString &path, int page, const QString &message) {
+            endFill();
+            openFile(path, page);
+            m_notice->showMessage(message);
+        });
         connect(m_fillMode, &PaneroPdfFillMode::saved, this, [this](const QString &path, int page, const QString &message) {
             endFill();
             openFile(path, page);
@@ -1215,7 +1275,9 @@ void PaneroPdfWindow::beginFill()
         m_view->rotateView(-m_rotationBeforeFill);
     m_view->clearSelection();
     m_status->nameLabel()->setText(i18nc("@info status line in the Fill & Sign mode", "%1 · Fill & Sign", QFileInfo(m_path).fileName()));
-    m_fillMode->begin(m_path, m_document);
+    m_fillMode->begin(m_path, m_original, m_document);
+    if (m_readOnly)
+        m_notice->showMessage(i18n("“%1” is read-only: changes cannot be saved in it.", QFileInfo(m_path).fileName()));
     m_view->setFocus();
 }
 
@@ -1297,7 +1359,7 @@ void PaneroPdfWindow::showProperties()
     lines << i18n("Size: %1", KFormat().formatByteSize(double(file.size())));
     if (m_document->isEncrypted())
         lines << i18n("Protected with a password");
-    popup.setItems(lines);
+    popup.setFacts(lines);
     popup.addButton(i18n("Close"), QIcon(), 2, PaneroPopup::Cancel);
     popup.run();
 }
@@ -1317,9 +1379,11 @@ void PaneroPdfWindow::askToOpenLink(const QString &url)
         popup.run();
         return;
     }
-    PaneroPopup popup(this, PaneroPopup::Question, i18n("Open this link in your browser?"), target.toDisplayString());
+    const bool mail = target.scheme() == QLatin1String("mailto");
+    PaneroPopup popup(this, PaneroPopup::Question, mail ? i18n("Write an e-mail to this address?") : i18n("Open this link in your browser?"),
+                      mail ? target.path() : target.toDisplayString());
     popup.addButton(i18n("Cancel"), QIcon(), 2, PaneroPopup::Cancel); // never 0: PaneroPopup takes 0 for no answer
-    popup.addButton(i18n("Open Link"), QIcon(), 1, PaneroPopup::Primary);
+    popup.addButton(mail ? i18n("Write E-mail") : i18n("Open Link"), QIcon(), 1, PaneroPopup::Primary);
     popup.setDefaultResult(1);
     if (popup.run() == 1)
         QDesktopServices::openUrl(target);
@@ -1443,7 +1507,7 @@ void PaneroPdfWindow::presentation()
     auto *show = new Presentation(m_document, m_view->currentPage(), [self](int page) {
         if (self) {
             self->goToPage(page);
-            self->activateWindow();
+            PaneroWindowFront::bring(self);
         }
     });
     if (QScreen *screen = this->screen())

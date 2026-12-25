@@ -6,6 +6,7 @@
 #
 #   source "$(dirname "$0")/lib/tool-window-test.sh"
 #   tw_setup mytest                  # throwaway HOME, Xvfb, its own D-Bus, build/stage
+#                                    # (TW_SCREEN=1024x600 before it: another screen)
 #   tw_start --left="$TW_HOME"       # Panero in the background (PID in TW_PID)
 #   w=$(tw_wait_window 'Panero Test Tool' 10)
 #   tw_check "the window opened" test -n "$w"
@@ -18,13 +19,17 @@
 # 0,0 and are captured one by one with `import -window`; Esc closes them.
 
 TW_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+source "$TW_ROOT/dev/scripts/lib/test-env.sh"
 TW_STAGE="${PANERO_TEST_STAGE:-$TW_ROOT/build/stage}"
 TW_PASS=0
 TW_FAIL=0
 TW_PIDS=()
 
 tw_setup() {
-  local name="$1" libdir
+  # (PANERO_TEST_TAG: a home of its own, to run a test on two builds at the same time. One
+  # letter for the cloud tests: a socket's path has at most 107 characters, and without its
+  # socket a drive has no history)
+  local name="$1${PANERO_TEST_TAG:+-$PANERO_TEST_TAG}" libdir
   TW_NAME="$name"
   TW_HOME="$TW_ROOT/build/$name-home"
   TW_SHOTS="$TW_ROOT/build/$name-shots"
@@ -36,13 +41,15 @@ tw_setup() {
          XDG_DATA_DIRS="$TW_STAGE/usr/share:/usr/local/share:/usr/share" \
          PANERO_PLUGIN_DIR="$TW_STAGE/usr/lib/$libdir/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local GIO_USE_VOLUME_MONITOR=unix GVFS_DISABLE_FUSE=1 \
          LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 LANGUAGE=en
-  unset WAYLAND_DISPLAY DESKTOP_STARTUP_ID XDG_ACTIVATION_TOKEN
   mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"
-  local disp=":$((50 + RANDOM % 9))"
-  Xvfb "$disp" -screen 0 1600x1000x24 -nolisten tcp >/dev/null 2>&1 &
+  # Xvfb takes a free display and says which: several tests may run at the same time
+  local display="$XDG_RUNTIME_DIR/display" i
+  rm -f "$display"
+  Xvfb -displayfd 3 -screen 0 "${TW_SCREEN:-1600x1000}x24" -nolisten tcp >/dev/null 2>&1 3>"$display" &
   TW_PIDS+=($!)
-  export DISPLAY="$disp"
-  sleep 1
+  for i in $(seq 1 40); do [ -s "$display" ] && break; sleep 0.1; done
+  export DISPLAY=":$(tr -d '[:space:]' < "$display")"
+  sleep 0.5
   # a private session bus (dbus-daemon forks; its PID comes back on the second line)
   local out
   out=$(dbus-daemon --session --fork --print-address=1 --print-pid=1)
@@ -51,8 +58,8 @@ tw_setup() {
 }
 
 tw_check() {
-  local what="$1"; shift
-  if "$@"; then echo "PASS  $what"; TW_PASS=$((TW_PASS + 1)); else echo "FAIL  $what"; TW_FAIL=$((TW_FAIL + 1)); fi
+  if check_true "$@"; then echo "PASS  $1"; TW_PASS=$((TW_PASS + 1)); return 0; fi # (lib/test-env.sh)
+  echo "FAIL  $1$CHECK_WHY"; TW_FAIL=$((TW_FAIL + 1)); return 1 # (`|| return` where nothing after it can work)
 }
 
 # Panero in the background with the given arguments; its output in $TW_HOME/<n>.log
@@ -62,6 +69,17 @@ tw_start() {
   TW_PID=$!
   TW_PIDS+=("$TW_PID")
   TW_LOG="$log"
+}
+
+# tw_shim NAME: builds lib/shims/NAME.c and prints the library, for LD_PRELOAD="$(…)" tw_start
+tw_shim() {
+  gcc -shared -fPIC -O1 -o "$TW_HOME/$1.so" "$TW_ROOT/dev/scripts/lib/shims/$1.c" -ldl -lpthread && echo "$TW_HOME/$1.so"
+}
+
+# tw_watch_shim: the stand-in for file watching, only when this computer has none to spare
+# (Panero needs a few; without one KDE looks at every folder again and again)
+tw_watch_shim() {
+  python3 -I -c 'import ctypes, sys; c = ctypes.CDLL(None); sys.exit(any(c.inotify_init() < 0 for i in range(10)))' || tw_shim fakeinotify
 }
 
 # Panero in the foreground (a launch that hands over and ends); sets TW_RC and TW_OUT

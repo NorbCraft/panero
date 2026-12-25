@@ -38,6 +38,7 @@ h1 { font-size: 30px; line-height: 1.15; margin: 0; font-weight: 700; text-wrap:
 .fact { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: 13px; }
 .fact b { font-family: var(--font-mono); font-weight: 500; color: var(--rec); margin-right: 6px; }
 section.group { display: grid; gap: 12px; }
+#groups { display: grid; gap: 28px; }
 section.group > h2 { font-size: 13px; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); margin: 0; font-weight: 600; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px; display: grid; gap: 12px; min-width: 0; }
 .card > * { min-width: 0; } /* a long command scrolls inside its box; its Copy button stays in view */
@@ -85,6 +86,23 @@ dialog#zoom img { display: block; max-width: 96vw; max-height: 94vh; width: auto
 .opt .lbl { font-weight: 600; }
 .opt .det { display: block; color: var(--muted); font-size: 13.5px; margin-top: 2px; }
 .tag { display: inline-block; margin-left: 8px; font-size: 11.5px; font-weight: 600; color: var(--rec); background: var(--rec-soft); border-radius: 999px; padding: 0 8px; vertical-align: 1px; }
+.group-note { margin: 0; color: var(--muted); max-width: 75ch; }
+.row { display: grid; gap: 8px; padding: 16px 0; border-top: 1px solid var(--line); }
+.row:first-child { border-top: 0; padding-top: 0; }
+.row:last-child { padding-bottom: 0; }
+.row h3 { margin: 0; font-size: 16px; font-weight: 600; }
+.row p { margin: 0; max-width: 78ch; font-size: 14.5px; }
+.row p b { font-weight: 600; }
+.row details { font-size: 13.5px; color: var(--muted); }
+.row summary { cursor: pointer; width: fit-content; }
+.row details ul { margin: 6px 0 0; padding-left: 20px; }
+.choices { display: flex; flex-wrap: wrap; gap: 6px; }
+.choice { display: inline-flex; gap: 7px; align-items: center; border: 1px solid var(--line); border-radius: 8px; padding: 7px 12px; cursor: pointer; font-size: 14px; font-weight: 500; }
+.choice:hover { border-color: var(--accent); }
+.choice:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.choice input { margin: 0; width: 15px; height: 15px; accent-color: var(--accent); }
+.choice input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.choice .tag { margin-left: 0; }
 .note { width: 100%; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--fg); font: inherit; font-size: 14px; padding: 7px 10px; }
 .note::placeholder { color: var(--muted); }
 textarea { width: 100%; min-height: 90px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--fg); font: inherit; padding: 8px 10px; resize: vertical; }
@@ -120,7 +138,7 @@ code { font-family: var(--font-mono); font-size: 13px; }
   </header>
 {{SETUP}}
 {{GALLERY}}
-  <section class="group" aria-labelledby="checks-h">
+  <section class="group" id="checksSection" aria-labelledby="checks-h">
     <h2 id="checks-h">Try these <span class="count" id="checkCount"></span></h2>
     <div class="card" id="checks"></div>
   </section>
@@ -233,13 +251,49 @@ function updateCount() {
   document.getElementById("checkCount").textContent = "· " + done + " of " + ITEMS.length + " marked" + (problems ? ", " + problems + " with problems" : "");
 }
 
+// a short question: what happens, what changes, the items behind it, the choices in one line
+function renderRow(q) {
+  const row = el("div", "row");
+  row.setAttribute("role", "radiogroup"); row.setAttribute("aria-labelledby", q.id + "-title");
+  const head = el("div", "q-head");
+  const h3 = el("h3", null, q.title); h3.id = q.id + "-title";
+  head.appendChild(el("span", "qid", q.id)); head.appendChild(h3); row.appendChild(head);
+  row.appendChild(el("p", null, q.ctx));
+  if (q.fix) { const p = el("p"); p.appendChild(el("b", null, "What changes: ")); p.appendChild(document.createTextNode(q.fix)); row.appendChild(p); }
+  if (q.items && q.items.length) {
+    const d = el("details"), ul = el("ul");
+    d.appendChild(el("summary", null, q.items.length === 1 ? "1 finding" : q.items.length + " findings"));
+    q.items.forEach(t => ul.appendChild(el("li", null, t)));
+    d.appendChild(ul); row.appendChild(d);
+  }
+  const line = el("div", "choices");
+  q.options.forEach(o => {
+    const lab = el("label", "choice"), input = document.createElement("input");
+    input.type = "radio"; input.name = q.id; input.value = o.v; input.id = q.id + "-" + o.v; input.checked = !!o.rec && !q.ask;
+    input.addEventListener("change", scheduleSave);
+    lab.appendChild(input); lab.appendChild(el("span", null, o.label));
+    if (o.rec) lab.appendChild(el("span", "tag", "Recommended"));
+    line.appendChild(lab);
+  });
+  row.appendChild(line);
+  const note = document.createElement("input");
+  note.type = "text"; note.className = "note"; note.id = q.id + "-note"; note.placeholder = "Note (optional)";
+  note.setAttribute("aria-label", q.id + " note"); note.addEventListener("input", scheduleSave);
+  row.appendChild(note);
+  return row;
+}
+
 function renderQuestions() {
   const groupsEl = document.getElementById("groups");
   const byGroup = new Map();
   QUESTIONS.forEach(q => { if (!byGroup.has(q.group)) byGroup.set(q.group, []); byGroup.get(q.group).push(q); });
   for (const [name, qs] of byGroup) {
     const sec = el("section", "group"); sec.appendChild(el("h2", null, name));
+    if (GROUP_NOTES[name]) sec.appendChild(el("p", "group-note", GROUP_NOTES[name]));
+    const rows = el("div", "card"); // the group's short questions (q.row) share one card
+    if (qs.some(q => q.row)) sec.appendChild(rows);
     qs.forEach(q => {
+      if (q.row) { rows.appendChild(renderRow(q)); return; }
       const card = el("div", "q");
       card.setAttribute("role", "radiogroup"); card.setAttribute("aria-labelledby", q.id + "-title");
       const head = el("div", "q-head");
@@ -251,7 +305,7 @@ function renderQuestions() {
       q.options.forEach(o => {
         const lab = el("label", "opt");
         const input = document.createElement("input");
-        input.type = "radio"; input.name = q.id; input.value = o.v; input.id = q.id + "-" + o.v; input.checked = !!o.rec;
+        input.type = "radio"; input.name = q.id; input.value = o.v; input.id = q.id + "-" + o.v; input.checked = !!o.rec && !q.ask;
         input.addEventListener("change", scheduleSave);
         const txt = el("span");
         txt.appendChild(el("span", "lbl", o.label));
@@ -389,6 +443,7 @@ document.getElementById("copyBtn").addEventListener("click", () => {
   try { navigator.clipboard.writeText(text).then(() => { statusEl.textContent = "Summary copied. Paste it into the chat."; }, fallback); } catch (e) { fallback(); }
 });
 
+document.getElementById("checksSection").hidden = !ITEMS.length;
 renderChecks();
 renderQuestions();
 updateCount();
@@ -411,8 +466,8 @@ const saved = local(false); if (saved) apply(saved);
   // stay in this browser and leave as a file (Save results), whatever account is signed in
   document.getElementById("submitBtn").hidden = !docRef;
   document.getElementById("saveFileBtn").hidden = !!docRef;
-  if (!timedOut) statusEl.textContent = docRef ? "Mark each item as you try it. Changes save as a draft; press Submit when done."
-                                               : "Mark each item as you try it. Answers stay in this browser; press Save results when done.";
+  if (!timedOut) statusEl.textContent = (ITEMS.length ? "Mark each item as you try it. " : "Change the answers you see differently. ")
+    + (docRef ? "Changes save as a draft; press Submit when done." : "Answers stay in this browser; press Save results when done.");
 })();
 </script>
 </body>

@@ -93,9 +93,9 @@ tw_check "a photo's dimensions and camera" wait_for 'photo.jpg{400x300,camera=Ca
 tw_check "music: duration, artist and album" wait_for 'song.flac{duration=3,artist=Test Artist,album=Test Album}'
 tw_check "a video's dimensions and duration" wait_for 'clip.mkv{320x240,duration=2}'
 tw_check "a PDF's pages" wait_for 'doc.pdf{pages=3}'
-tw_check "nothing for a text file" bash -c "! grep -q 'notes.txt{' '$LOG'"
+tw_check "… nothing for a text file" bash -c "! grep -q 'notes.txt{' '$LOG'"
 sleep 2
-tw_check "nothing is read on a cloud drive" bash -c "! grep -q 'cloudpic.png' '$LOG' && ! grep -q 'ui: file facts read=[0-9]* rows=1 ' '$LOG'"
+tw_check "… nothing is read on a cloud drive" bash -c "! grep -q 'cloudpic.png' '$LOG' && ! grep -q 'ui: file facts read=[0-9]* rows=1 ' '$LOG'"
 left_panel
 tw_shot 01-columns
 
@@ -121,7 +121,7 @@ sleep 2
 first=$(grep 'rows=301 ' "$LOG" | head -1)
 read_first=$(grep 'rows=301 ' "$LOG" | sed 's/^.*read=\([0-9]*\) rows=301 .*$/\1/' | paste -sd+ | bc)
 echo "      read before scrolling: $read_first"
-tw_check "only the rows on screen and a page around them" bash -c "[ '$read_first' -lt 150 ] && ! grep 'rows=301 ' '$LOG' | grep -q 'img-300.png'"
+tw_check "… only the rows on screen and a page around them" bash -c "[ '$read_first' -lt 150 ] && ! grep 'rows=301 ' '$LOG' | grep -q 'img-300.png'"
 before=$(count 'img-300.png{64x48}')
 k End
 tw_check "End reads the end of the list" wait_more 'img-300.png{64x48}' "$before"

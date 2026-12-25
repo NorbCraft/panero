@@ -5,9 +5,11 @@
 */
 
 #include "paneroquickviewdata.h"
+#include "../ToolKit/paneroimagefile.h"
 
 #include "../ToolKit/paneromarkdown.h"
 #include "../compat/paneroqtcompat.h"
+#include "../paneroenglish.h"
 
 #include <QBuffer>
 #include <QDir>
@@ -20,18 +22,21 @@
 #include <QMimeType>
 #include <QProcess>
 #include <QRegularExpression>
+#include <QSet>
 #include <QStandardPaths>
 #include <QtEndian>
 
 #include <KArchive/K7Zip>
 #include <KArchive/KArchiveDirectory>
 #include <KArchive/KArchiveFile>
-#include <KArchive/KTar>
+#include <KArchive/KCompressionDevice>
 #include <KArchive/KZip>
+#include <karchive_version.h>
 #include <KCodecs/KEncodingProber>
 
 #include <algorithm>
 #include <cstring>
+#include <limits>
 #include <memory>
 
 namespace PaneroQuickViewData
@@ -111,16 +116,18 @@ quint32 rd32(const uchar *p, bool le)
     return le ? qFromLittleEndian<quint32>(p) : qFromBigEndian<quint32>(p);
 }
 
-/// reads an ASCII tag from an IFD inside the TIFF block @p t (size @p n)
+/// reads an ASCII tag from an IFD inside the TIFF block @p t (size @p n). The offsets and
+/// counts come from the file: their sums are made in 64 bits, so a damaged one cannot wrap
+/// round and pass the check.
 QString ifdAscii(const uchar *t, int n, quint32 ifd, quint16 wanted, bool le, quint32 *exifPointer = nullptr)
 {
-    if (ifd + 2 > quint32(n))
+    if (quint64(ifd) + 2 > quint64(n))
         return QString();
     const quint16 count = rd16(t + ifd, le);
     QString result;
     for (int e = 0; e < count; ++e) {
-        const quint32 off = ifd + 2 + 12 * e;
-        if (off + 12 > quint32(n))
+        const quint64 off = quint64(ifd) + 2 + 12 * e;
+        if (off + 12 > quint64(n))
             break;
         const quint16 tag = rd16(t + off, le);
         const quint16 type = rd16(t + off + 2, le);
@@ -128,8 +135,8 @@ QString ifdAscii(const uchar *t, int n, quint32 ifd, quint16 wanted, bool le, qu
         if (exifPointer && tag == 0x8769)
             *exifPointer = rd32(t + off + 8, le);
         if (tag == wanted && type == 2 && cnt > 0) {
-            const quint32 at = cnt <= 4 ? off + 8 : rd32(t + off + 8, le);
-            if (at + cnt <= quint32(n))
+            const quint64 at = cnt <= 4 ? off + 8 : rd32(t + off + 8, le);
+            if (at + cnt <= quint64(n))
                 result = QString::fromLatin1(reinterpret_cast<const char *>(t + at), int(cnt)).trimmed();
             result.remove(QChar(0));
         }
@@ -194,17 +201,21 @@ void addArchiveDir(const KArchiveDirectory *dir, const QString &prefix, ArchiveR
     }
 }
 
-bool runTool(const QString &program, const QStringList &args, QString *out, QString *error)
+bool runTool(const QString &program, const QStringList &args, QString *out, QString *error, const std::atomic<bool> *cancel)
 {
     QProcess p;
     p.setProcessChannelMode(QProcess::SeparateChannels);
+    p.setProcessEnvironment(paneroEnglishEnvironment()); // its lists are read here
     p.start(program, args, QIODevice::ReadOnly);
     if (!p.waitForStarted(5000)) {
         *error = p.errorString();
         return false;
     }
     p.closeWriteChannel();
-    if (!p.waitForFinished(20000)) {
+    QElapsedTimer clock;
+    clock.start();
+    while (!p.waitForFinished(100) && clock.elapsed() < 20000 && !(cancel && *cancel)) { }
+    if (p.state() != QProcess::NotRunning) {
         p.kill();
         p.waitForFinished(2000);
         *error = QStringLiteral("timeout");
@@ -363,7 +374,43 @@ TextResult loadText(const QString &path, qint64 limit)
             data.truncate(nl + 1);
     }
     r.text = decodeText(data, &r.encoding);
+    r.shown = breakLongLines(r.text, &r.breaks);
     return r;
+}
+
+QString breakLongLines(const QString &text, QVector<int> *breaks)
+{
+    breaks->clear();
+    QString shown;
+    int line = 0; // of what is shown
+    int from = 0; // what is not in `shown` yet
+    for (int start = 0; start < text.size();) {
+        int end = text.indexOf(QLatin1Char('\n'), start);
+        if (end < 0)
+            end = text.size();
+        while (end - start > LineLimit) {
+            // after a space, a comma or a bracket close to the limit, never inside a character
+            int cut = start + LineLimit;
+            for (int i = cut; i > cut - 200; --i) {
+                const QChar c = text.at(i - 1);
+                if (c.isSpace() || c == QLatin1Char(',') || c == QLatin1Char(';') || c == QLatin1Char('>') || c == QLatin1Char('}')) {
+                    cut = i;
+                    break;
+                }
+            }
+            if (text.at(cut).isLowSurrogate())
+                --cut;
+            shown += text.midRef(from, cut - from);
+            shown += QLatin1Char('\n');
+            breaks->append(++line);
+            from = start = cut;
+        }
+        start = end + 1;
+        ++line;
+    }
+    if (breaks->isEmpty())
+        return text;
+    return shown + text.midRef(from);
 }
 
 // ----- images -----
@@ -418,6 +465,7 @@ ImageResult loadImage(const QString &path, int maxSide)
 {
     ImageResult r;
     QImageReader reader(path);
+    paneroPrepareReader(reader, path);
     reader.setAutoTransform(true);
     r.format = reader.format();
     r.originalSize = reader.size();
@@ -599,7 +647,250 @@ QVector<ArchiveEntry> parse7zSlt(const QString &output)
     return result;
 }
 
-ArchiveResult listArchive(const QString &path, const QString &mimeName, int maxEntries)
+namespace
+{
+/// A tar archive's names, read from start to end: of a compressed one nothing is kept, of a
+/// plain one the contents are skipped. (KTar unpacks the whole archive into the temporary
+/// folder before it lists it.)
+class TarNames
+{
+public:
+    TarNames(QIODevice *device, bool canSkip, int maxEntries, const std::atomic<bool> *cancel, ArchiveResult *result)
+        : m_device(device)
+        , m_canSkip(canSkip)
+        , m_maxEntries(maxEntries)
+        , m_cancel(cancel)
+        , m_result(result)
+    {
+        m_clock.start();
+    }
+
+    /// False when it is not a tar archive.
+    bool read()
+    {
+        QString longName;
+        qint64 paxSize = -1;
+        bool any = false;
+        while (true) {
+            const QByteArray header = take(Block);
+            if (header.size() < Block || header.count('\0') == Block)
+                return any || (!header.isEmpty() && header.size() == Block) || stopped(); // the end, or cut off
+            if (!isHeader(header))
+                return any;
+            any = true;
+            qint64 size = number(header.mid(124, 12));
+            const char type = header.at(156);
+            if (type == 'L' || type == 'K' || type == 'x' || type == 'g') { // words about the next entry
+                const QByteArray text = size >= 0 && size <= MaxWords ? take(padded(size)).left(int(size)) : QByteArray();
+                if (text.isEmpty() && !skip(padded(size)))
+                    return true;
+                if (type == 'L')
+                    longName = QString::fromLocal8Bit(text.constData()); // (up to its first zero)
+                else if (type == 'x')
+                    readPax(text, &longName, &paxSize);
+                continue;
+            }
+            if (paxSize >= 0)
+                size = paxSize;
+            QString name = longName;
+            if (name.isEmpty()) {
+                name = QString::fromLocal8Bit(QByteArray(header.constData(), int(qstrnlen(header.constData(), 100))));
+                const QByteArray prefix = header.mid(345, 155);
+                if (header.mid(257, 6) == QByteArray("ustar\0", 6) && prefix.at(0))
+                    name.prepend(QString::fromLocal8Bit(prefix.constData()) + QLatin1Char('/'));
+            }
+            longName.clear();
+            paxSize = -1;
+            const bool isDir = type == '5' || name.endsWith(QLatin1Char('/'));
+            // links and devices have no content, whatever they say
+            const bool isFile = type == '0' || type == '\0' || type == '7' || type == 'S';
+            if (!add(name, isDir, isFile ? qMax<qint64>(0, size) : 0, QDateTime::fromSecsSinceEpoch(qMax<qint64>(0, number(header.mid(136, 12))))))
+                return true;
+            if ((isFile || (type != '1' && type != '2' && !isDir)) && !skip(padded(size)))
+                return true;
+        }
+    }
+
+private:
+    static constexpr int Block = 512;
+    static constexpr int MaxWords = 1024 * 1024;
+    static constexpr int Piece = 256 * 1024;
+
+    static qint64 padded(qint64 size) { return size <= 0 ? 0 : (size + Block - 1) / Block * Block; }
+    static qint64 number(const QByteArray &field)
+    {
+        if (uchar(field.at(0)) & 0x80) { // GNU: too large for octal digits
+            quint64 value = uchar(field.at(0)) & 0x3f;
+            for (int i = 1; i < field.size(); ++i)
+                value = (value << 8) | uchar(field.at(i));
+            return value > quint64(std::numeric_limits<qint64>::max()) / 2 ? -1 : qint64(value);
+        }
+        return QByteArray(field.constData(), int(qstrnlen(field.constData(), uint(field.size())))).trimmed().toLongLong(nullptr, 8);
+    }
+    static bool isHeader(const QByteArray &header)
+    {
+        qint64 sum = 0;
+        for (int i = 0; i < Block; ++i)
+            sum += i >= 148 && i < 156 ? ' ' : uchar(header.at(i));
+        return number(header.mid(148, 8)) == sum;
+    }
+    static void readPax(const QByteArray &text, QString *name, qint64 *size)
+    {
+        // "30 path=folder/file.txt\n" (the number is the length of the line)
+        for (int at = 0; at < text.size();) {
+            const int space = text.indexOf(' ', at);
+            const int length = space < 0 ? 0 : text.mid(at, space - at).toInt();
+            if (length <= space - at || at + length > text.size())
+                return;
+            const QByteArray line = text.mid(space + 1, at + length - space - 2);
+            if (line.startsWith("path="))
+                *name = QString::fromUtf8(line.mid(5));
+            else if (line.startsWith("size="))
+                *size = line.mid(5).toLongLong();
+            at += length;
+        }
+    }
+
+    bool stopped()
+    {
+        if (m_cancel && *m_cancel)
+            return true;
+        if (m_clock.elapsed() > ArchiveMs)
+            m_result->truncated = true;
+        return m_result->truncated;
+    }
+    QByteArray take(qint64 count)
+    {
+        QByteArray data;
+        while (data.size() < count && !stopped()) {
+            const QByteArray piece = m_device->read(qMin<qint64>(Piece, count - data.size()));
+            if (piece.isEmpty())
+                break;
+            data += piece;
+        }
+        return data;
+    }
+    bool skip(qint64 count)
+    {
+        if (m_canSkip)
+            return m_device->seek(m_device->pos() + count) && !m_device->atEnd();
+        while (count > 0) {
+            if (stopped())
+                return false;
+            const qint64 read = m_device->read(m_waste.data(), qMin<qint64>(m_waste.size(), count));
+            if (read <= 0)
+                return false;
+            count -= read;
+        }
+        return true;
+    }
+    /// False when there are enough.
+    bool add(QString name, bool isDir, qint64 size, const QDateTime &date)
+    {
+        while (name.startsWith(QLatin1String("./")))
+            name.remove(0, 2);
+        while (name.endsWith(QLatin1Char('/')))
+            name.chop(1);
+        if (name.isEmpty() || name == QLatin1String("."))
+            return true;
+        // folders that have no entry of their own are listed all the same
+        for (int slash = name.indexOf(QLatin1Char('/'), 1); slash > 0; slash = name.indexOf(QLatin1Char('/'), slash + 1)) {
+            if (!m_folders.contains(name.left(slash)) && !append(name.left(slash), true, 0, date))
+                return false;
+        }
+        return (isDir && m_folders.contains(name)) || append(name, isDir, size, date);
+    }
+    bool append(const QString &path, bool isDir, qint64 size, const QDateTime &date)
+    {
+        if (m_result->entries.size() >= m_maxEntries) {
+            m_result->truncated = true;
+            return false;
+        }
+        ArchiveEntry entry;
+        entry.path = path;
+        entry.isDir = isDir;
+        entry.size = size;
+        entry.date = date;
+        m_result->entries.append(entry);
+        if (isDir) {
+            m_folders.insert(path);
+            ++m_result->folders;
+        } else {
+            ++m_result->files;
+            m_result->totalSize += size;
+        }
+        return true;
+    }
+
+    QIODevice *m_device;
+    const bool m_canSkip;
+    const int m_maxEntries;
+    const std::atomic<bool> *m_cancel;
+    ArchiveResult *m_result;
+    QElapsedTimer m_clock;
+    QSet<QString> m_folders;
+    QByteArray m_waste = QByteArray(Piece, Qt::Uninitialized);
+};
+
+bool listTar(const QString &path, const QString &mimeName, int maxEntries, const std::atomic<bool> *cancel, ArchiveResult *result)
+{
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly)) {
+        result->error = file.errorString();
+        return false;
+    }
+    result->tool = QStringLiteral("tar");
+    if (mimeName == QLatin1String("application/x-tar") || mimeName == QLatin1String("application/x-gtar"))
+        return TarNames(&file, true, maxEntries, cancel, result).read();
+    // (the compression by its first bytes: the type "tar, compressed" covers several)
+    KCompressionDevice::CompressionType type = KCompressionDevice::None;
+    const QByteArray head = file.peek(6);
+    if (head.startsWith("\x1f\x8b"))
+        type = KCompressionDevice::GZip;
+    else if (head.startsWith("BZh"))
+        type = KCompressionDevice::BZip2;
+    else if (head.startsWith("\xfd" "7zXZ") || head.startsWith(QByteArray("\x5d\x00\x00", 3)))
+        type = KCompressionDevice::Xz;
+    else if (head.startsWith("\x28\xb5\x2f\xfd"))
+        type = KCompressionDevice::Zstd;
+    if (type == KCompressionDevice::None)
+        return TarNames(&file, true, maxEntries, cancel, result).read();
+    KCompressionDevice unpacked(&file, false, type);
+    if (!unpacked.open(QIODevice::ReadOnly)) {
+        result->error = unpacked.errorString();
+        return false;
+    }
+    return TarNames(&unpacked, false, maxEntries, cancel, result).read();
+}
+}
+
+namespace
+{
+/// The names of a .7z are encrypted, too ("7z a -mhe"): the header at its end names 7-Zip's
+/// AES-256 as its packing.
+bool hidesNames(const QString &path)
+{
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly))
+        return false;
+    const QByteArray start = file.read(32);
+    if (start.size() < 32 || !start.startsWith("7z\xbc\xaf\x27\x1c"))
+        return false;
+    const auto offset = qFromLittleEndian<quint64>(start.constData() + 12);
+    if (offset > quint64(file.size()) || !file.seek(32 + qint64(offset)))
+        return false;
+    return file.read(4096).contains(QByteArray::fromHex("06f10701"));
+}
+
+/// What 7-Zip and unrar say of an archive whose names need a password.
+bool saysLocked(const QString &message)
+{
+    return message.contains(QLatin1String("encrypted archive"), Qt::CaseInsensitive) || message.contains(QLatin1String("encrypted headers"), Qt::CaseInsensitive)
+        || message.contains(QLatin1String("wrong password"), Qt::CaseInsensitive) || message.contains(QLatin1String("password is incorrect"), Qt::CaseInsensitive);
+}
+}
+
+ArchiveResult listArchive(const QString &path, const QString &mimeName, int maxEntries, const std::atomic<bool> *cancel)
 {
     ArchiveResult r;
     std::unique_ptr<KArchive> archive;
@@ -607,8 +898,13 @@ ArchiveResult listArchive(const QString &path, const QString &mimeName, int maxE
         archive.reset(new KZip(path));
     else if (mimeName == sevenZipMime)
         archive.reset(new K7Zip(path));
-    else if (tarMimes().contains(mimeName) || QMimeDatabase().mimeTypeForName(mimeName).inherits(QStringLiteral("application/x-tar")))
-        archive.reset(new KTar(path));
+    else if (tarMimes().contains(mimeName) || QMimeDatabase().mimeTypeForName(mimeName).inherits(QStringLiteral("application/x-tar"))) {
+        if (listTar(path, mimeName, maxEntries, cancel, &r))
+            return r;
+        if (r.error.isEmpty())
+            r.error = QStringLiteral("not a tar archive");
+        r.tool.clear();
+    }
 
     if (archive) {
         if (archive->open(QIODevice::ReadOnly)) {
@@ -618,20 +914,24 @@ ArchiveResult listArchive(const QString &path, const QString &mimeName, int maxE
             return r;
         }
         r.error = archive->errorString();
+        if (mimeName == sevenZipMime && hidesNames(path)) {
+            r.error = QStringLiteral("locked");
+            return r;
+        }
     }
 
     // rar (and whatever KArchive could not open): the archive tools, when installed
     QString out, error;
     const QString sevenZip = findTool({QStringLiteral("7z"), QStringLiteral("7zz"), QStringLiteral("7za")});
     QVector<ArchiveEntry> listed;
-    if (!sevenZip.isEmpty() && runTool(sevenZip, {QStringLiteral("l"), QStringLiteral("-slt"), QStringLiteral("--"), path}, &out, &error)
+    if (!sevenZip.isEmpty() && runTool(sevenZip, {QStringLiteral("l"), QStringLiteral("-slt"), QStringLiteral("--"), path}, &out, &error, cancel)
         && !(listed = parse7zSlt(out)).isEmpty()) {
         r.entries = listed;
         r.tool = QStringLiteral("7z");
         r.error.clear();
     } else if (rarMimes().contains(mimeName)) {
         const QString unrar = findTool({QStringLiteral("unrar"), QStringLiteral("rar")});
-        if (!unrar.isEmpty() && runTool(unrar, {QStringLiteral("lb"), QStringLiteral("--"), path}, &out, &error)) {
+        if (!unrar.isEmpty() && runTool(unrar, {QStringLiteral("lb"), QStringLiteral("--"), path}, &out, &error, cancel)) {
             for (const QString &line : out.split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
                 ArchiveEntry e;
                 e.path = QDir::fromNativeSeparators(line.trimmed());
@@ -645,6 +945,8 @@ ArchiveResult listArchive(const QString &path, const QString &mimeName, int maxE
     } else if (r.error.isEmpty()) {
         r.error = error.isEmpty() ? QStringLiteral("no-tool") : error;
     }
+    if (r.entries.isEmpty() && (saysLocked(error) || saysLocked(out)))
+        r.error = QStringLiteral("locked");
     if (r.entries.size() > maxEntries) {
         r.entries.resize(maxEntries);
         r.truncated = true;

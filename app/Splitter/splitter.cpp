@@ -72,7 +72,7 @@ void Splitter::split(KIO::filesize_t splitSizeIn)
     permissions = file.permissions() | QFile::WriteUser;
 
     setWindowTitle(i18n("Splitting…"));
-    setLabelText(i18n("Splitting the file %1...", fileName.toDisplayString(QUrl::PreferLocalFile)));
+    setLabelText(i18n("Splitting the file %1…", fileName.toDisplayString(QUrl::PreferLocalFile)));
 
     if (file.isDir()) {
         PaneroMessage::error(nullptr, i18n("Cannot split a folder."));
@@ -126,6 +126,12 @@ void Splitter::splitReceiveFinished(KJob *job)
         return;
     }
 
+    if (!receivedSize) { // no part was begun, so nothing would end this
+        PaneroMessage::error(parentWidget(), i18n("“%1” is empty: there is nothing to split.", fileName.fileName()));
+        reject();
+        return;
+    }
+
     QString crcResult = QString("%1").arg(crcContext->result(), 0, 16).toUpper().trimmed()
                         .rightJustified(8, '0');
 
@@ -158,11 +164,7 @@ void Splitter::nextOutputFile()
     if (overwrite)
         openOutputFile();
     else {
-#if KIO_VERSION >= QT_VERSION_CHECK(5, 69, 0)
         statJob = KIO::statDetails(writeURL, KIO::StatJob::DestinationSide, KIO::StatNoDetails, KIO::HideProgressInfo);
-#else
-        statJob = KIO::stat(writeURL, KIO::StatJob::DestinationSide, 0, KIO::HideProgressInfo);
-#endif
         connect(statJob, &KIO::Job::result, this, &Splitter::statOutputFileResult);
     }
 }

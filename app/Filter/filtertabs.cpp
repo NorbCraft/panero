@@ -10,6 +10,7 @@
 #include "filterdialog.h"
 #include "generalfilter.h"
 #include "advancedfilter.h"
+#include "../Dialogs/panerofit.h"
 #include "../krglobal.h"
 
 // QtWidgets
@@ -28,14 +29,14 @@ FilterTabs::FilterTabs(int properties, QTabWidget *tabWidget,
     this->tabWidget = tabWidget;
 
     GeneralFilter *generalFilter = new GeneralFilter(this, properties, tabWidget, std::move(extraOptions));
-    tabWidget->addTab(generalFilter, i18n("&General"));
+    const int general = tabWidget->addTab(new PaneroFit::ScrollPage(generalFilter), i18n("&General"));
     filterList.append(generalFilter);
-    pageNumbers.append(tabWidget->indexOf(generalFilter));
+    pageNumbers.append(general);
 
     auto *advancedFilter = new AdvancedFilter(this, tabWidget);
-    tabWidget->addTab(advancedFilter, i18n("&Advanced"));
+    const int advanced = tabWidget->addTab(new PaneroFit::ScrollPage(advancedFilter), i18n("&Advanced"));
     filterList.append(advancedFilter);
-    pageNumbers.append(tabWidget->indexOf(advancedFilter));
+    pageNumbers.append(advanced);
 
     reset(); // apply defaults
 }

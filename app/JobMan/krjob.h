@@ -39,6 +39,13 @@ public:
     static KrJob *createStartedJob(Type type, const QList<QUrl> &src, const QUrl &destination,
                                    const QString &description, KIO::Job *job);
 
+    /// Panero: before start(): the destination is the new name of the one item (KIO::copyAs),
+    /// also when a folder of that name is there.
+    void setDestinationIsNewName(bool newName) { m_newName = newName; }
+    /// Panero: before start(): these folders (outermost first) were made for this job. Undo
+    /// removes them again when they are empty; so does a job that did nothing.
+    void setMadeFolders(const QList<QUrl> &folders) { m_madeFolders = folders; }
+
     /** Start or resume this job. If job was started started() is emitted. */
     void start();
     /** Cancel this job and mark for deletion. terminated() will be emitted.*/
@@ -90,6 +97,8 @@ private:
 
     KIO::Job *m_job;
     KIO::DropJob *m_dropJob;
+    bool m_newName = false;
+    QList<QUrl> m_madeFolders;
 };
 
 #endif // KRJOB_H

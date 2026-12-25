@@ -65,6 +65,8 @@ public:
 
     void sortModeUpdated(int column, Qt::SortOrder order);
 
+    QList<KrViewItem *> previewItems() override;
+
     void redrawItem(FileItem *fileitem) {
         _itemView->viewport()->update(itemRect(fileitem));
     }

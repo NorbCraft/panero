@@ -11,6 +11,7 @@
 #include "../Panel/dirhistoryqueue.h"
 
 #include "../FileSystem/filesystem.h"
+#include "../FileSystem/paneropaths.h"
 
 // QtCore
 #include <QDebug>
@@ -64,7 +65,7 @@ void DirHistoryButton::slotAboutToShow()
     popupMenu->clear();
 
     for (int i = 0; i < historyQueue->count(); i++) {
-        QAction *act = popupMenu->addAction(historyQueue->get(i).toDisplayString());
+        QAction *act = popupMenu->addAction(PaneroPaths::display(historyQueue->get(i)).replace(QLatin1Char('&'), QLatin1String("&&")));
         act->setData(QVariant(i));
         if(historyQueue->currentPos() == i) {
             act->setCheckable(true);

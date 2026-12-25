@@ -58,6 +58,7 @@ struct PaneroActivityTransfer {
     bool upload = false;
     bool paused = false;
     bool queued = false; ///< waits for another operation (queue mode)
+    bool writes = false; ///< a tool's work that writes files: Panero asks before it quits
     std::function<void()> pauseResume; ///< empty: cannot pause
     std::function<void()> cancel;      ///< empty: cannot cancel
     std::function<void()> details;     ///< the progress window (file jobs)
@@ -73,6 +74,8 @@ struct PaneroActivitySource {
     QString status;  ///< "Up to date", "Uploading 3 files"
     QString detail;  ///< "Last upload 14:02", "2 operations running"
     QString folder;  ///< the drive's folder (Open Folder); empty for Files
+    QString actionText; ///< what the drive needs now ("Connect", "Solve…"): a button in place of Open
+    std::function<void()> action;
 };
 
 /**
@@ -103,6 +106,7 @@ public:
     /// "cloud" every cloud drive, else that source only.
     static bool inScope(const QString &source, const QString &selected);
     QList<PaneroActivityTransfer> transfers() const; ///< newest first
+    QList<PaneroActivityTransfer> writing() const; ///< the tools' work that writes files (not the file jobs)
     const QList<PaneroActivityEntry> &history() const { return m_history; } ///< newest first
     int historyRevision() const { return m_revision; }
 

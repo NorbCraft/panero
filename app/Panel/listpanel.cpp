@@ -7,6 +7,8 @@
 */
 
 #include "listpanel.h"
+#include "../ToolKit/paneropathbar.h"
+#include "../ToolKit/panerocolours.h"
 #include "../Dialogs/paneromessage.h"
 #include "paneroportaldrag.h"
 
@@ -54,7 +56,6 @@
 #include "krsearchbar.h"
 #include "listpanelactions.h"
 #include "panelfunc.h"
-#include "sidebar.h"
 #include "panerodrivebar.h"
 #include "panerosortmenu.h"
 #include "viewactions.h"
@@ -118,7 +119,7 @@ protected:
 
 /// Panero (D-024): the other panel's folder in the path bar. Click: show the other
 /// panel's folder here (Ctrl+=); right-click: show this folder in the other panel
-/// (Ctrl+Shift+=); the arrow opens a menu with both. The icon points into this panel.
+/// (Alt+Shift+O); the arrow opens a menu with both. The icon points into this panel.
 class PaneroOtherPanelButton : public QToolButton
 {
 public:
@@ -130,7 +131,7 @@ public:
         setFocusPolicy(Qt::NoFocus);
         setPopupMode(QToolButton::MenuButtonPopup);
         setToolTip(i18n("Show the other panel's folder here (Ctrl+=)\n"
-                        "Right-click: show this folder in the other panel (Ctrl+Shift+=)"));
+                        "Right-click: show this folder in the other panel (Alt+Shift+O)"));
         setAccessibleName(i18n("Other panel's folder"));
         auto *menu = new QMenu(this);
         menu->addAction(actions->actCdToOther);
@@ -183,8 +184,8 @@ private:
 ListPanel::ListPanel(QWidget *parent, AbstractPanelManager *manager, const KConfigGroup &cfg)
     : QWidget(parent), KrPanel(manager, this, new ListPanelFunc(this)), panelType(-1),
       colorMask(255), compareMode(false), previewJob(nullptr), inlineRefreshJob(nullptr),
-      searchBar(nullptr), cdRootButton(nullptr), cdUpButton(nullptr), sidebarButton(nullptr),
-      sidebar(nullptr), fileSystemError(nullptr), _tabState(TabState::DEFAULT)
+      searchBar(nullptr), cdRootButton(nullptr), cdUpButton(nullptr),
+      fileSystemError(nullptr), _tabState(TabState::DEFAULT)
 {
     if(cfg.isValid())
         panelType = cfg.readEntry("Type", -1);
@@ -246,7 +247,7 @@ ListPanel::ListPanel(QWidget *parent, AbstractPanelManager *manager, const KConf
     ADD_WIDGET(bookmarksButton);
 
     // url input field
-    urlNavigator = new KUrlNavigator(new KFilePlacesModel(this), QUrl(), this);
+    urlNavigator = PaneroPathBar::create(this);
     urlNavigator->setPlacesSelectorVisible(false);
     urlNavigator->installEventFilter(this);
     for (QWidget *child : urlNavigator->findChildren<QWidget *>(QString(), Qt::FindDirectChildrenOnly)) {
@@ -331,28 +332,6 @@ ListPanel::ListPanel(QWidget *parent, AbstractPanelManager *manager, const KConf
     connect(cancelProgressButton, &QToolButton::clicked, this, &ListPanel::cancelProgress);
     ADD_WIDGET(cancelProgressButton);
 
-    // button for changing the panel sidebar position in the panel
-    sidebarPositionButton = new QToolButton(this);
-    sidebarPositionButton->hide();
-    sidebarPositionButton->setAutoRaise(true);
-    sidebarPositionButton->setIcon(Icon("exchange-positions"));
-    sidebarPositionButton->setToolTip(i18n("Move Sidebar clockwise"));
-    connect(sidebarPositionButton, &QToolButton::clicked, this, [this]() {
-        // moving position clockwise
-        setSidebarPosition((sidebarPosition() + 1) % 4); });
-    ADD_WIDGET(sidebarPositionButton);
-
-    // a quick button to open the sidebar
-    sidebarButton = new QToolButton(this);
-    sidebarButton->setAutoRaise(true);
-    sidebarButton->setIcon(Icon("arrow-up"));
-    connect(sidebarButton, &QToolButton::clicked, this, &ListPanel::toggleSidebar);
-    sidebarButton->setToolTip(i18n("Open the Sidebar"));
-    ADD_WIDGET(sidebarButton);
-    // Panero: Krusader's per-panel sidebar is replaced by the navigation
-    // sidebar (pins, cloud, folders); a second one only confused (owner, preview 11)
-    sidebarButton->hide();
-
 #undef ADD_WIDGET
 
     // Panero (D-024): sorting for every view, also thumbnails (no column headers)
@@ -379,14 +358,17 @@ ListPanel::ListPanel(QWidget *parent, AbstractPanelManager *manager, const KConf
     syncBrowseButton->setIcon(Icon("kr_syncbrowse_off"));
     syncBrowseButton->setCheckable(true);
 
-    const QString syncBrowseText = i18n("This button toggles the sync-browse mode.\n"
-                                        "When active, each folder change is performed in the\n"
-                                        "active and inactive panel - if possible.");
+    const QString syncBrowseText = i18n("Change folders in both panels: a folder opened in this\n"
+                                        "panel is opened in the other one too, if it is there.");
     syncBrowseButton->setText(syncBrowseText);
     syncBrowseButton->setToolTip(syncBrowseText);
     connect(syncBrowseButton, &QToolButton::toggled, syncBrowseButton, [this](bool checked) {
         syncBrowseButton->setIcon(
             Icon(checked ? "kr_syncbrowse_on" : "kr_syncbrowse_off"));
+        // while it is on it is seen, also where the button is not chosen in the settings
+        const KConfigGroup look(krConfig, "Look&Feel");
+        syncBrowseButton->setVisible(checked || (look.readEntry("Panel Toolbar visible", _PanelToolBar)
+                                                 && look.readEntry("SyncBrowse Button Visible", _syncBrowseButton)));
     });
     syncBrowseButton->setAutoRaise(true);
     toolbarLayout->addWidget(syncBrowseButton);
@@ -405,15 +387,15 @@ ListPanel::ListPanel(QWidget *parent, AbstractPanelManager *manager, const KConf
 
     setButtons();
 
-    // create a splitter to hold the view and the sidebar
-    sidebarSplitter = new PercentalSplitter(clientArea);
-    sidebarSplitter->setChildrenCollapsible(true);
-    sidebarSplitter->setOrientation(Qt::Horizontal);
-    // expand vertical if splitter orientation is horizontal
-    QSizePolicy sizePolicy = sidebarSplitter->sizePolicy();
+    // the view's place: the view changes with the view mode
+    viewArea = new QWidget(clientArea);
+    auto *viewLayout = new QVBoxLayout(viewArea);
+    viewLayout->setContentsMargins(0, 0, 0, 0);
+    viewLayout->setSpacing(0);
+    QSizePolicy sizePolicy = viewArea->sizePolicy();
     sizePolicy.setVerticalPolicy(QSizePolicy::Expanding);
-    sidebarSplitter->setSizePolicy(sizePolicy);
-    clientLayout->addWidget(sidebarSplitter);
+    viewArea->setSizePolicy(sizePolicy);
+    clientLayout->addWidget(viewArea);
 
     // view
     createView();
@@ -476,7 +458,6 @@ ListPanel::ListPanel(QWidget *parent, AbstractPanelManager *manager, const KConf
         h->addWidget(cancelQuickSizeCalcButton);
         h->addWidget(previewProgress);
         h->addWidget(cancelProgressButton);
-        h->addWidget(sidebarButton);
         v->addLayout(h);
 
         layout = v;
@@ -509,8 +490,11 @@ ListPanel::ListPanel(QWidget *parent, AbstractPanelManager *manager, const KConf
 
 ListPanel::~ListPanel()
 {
+    // no part of this panel asks its filter while they go one after the other
     view->widget()->removeEventFilter(this);
-    urlNavigator->editor()->removeEventFilter(this);
+    urlNavigator->removeEventFilter(this);
+    for (QWidget *part : urlNavigator->findChildren<QWidget *>())
+        part->removeEventFilter(this);
     cancelProgress();
     delete view;
     view = nullptr;
@@ -547,7 +531,7 @@ bool ListPanel::isNavigatorEditModeSet()
 
 void ListPanel::createView()
 {
-    view = KrViewFactory::createView(panelType, sidebarSplitter, krConfig);
+    view = KrViewFactory::createView(panelType, viewArea, krConfig);
     view->init();
     view->setMainWindow(krApp);
 
@@ -560,7 +544,13 @@ void ListPanel::createView()
         view->prepareForPassive();
     view->refreshColors();
 
-    sidebarSplitter->insertWidget(sidebarPosition() < 2 ? 1 : 0, view->widget());
+    viewArea->layout()->addWidget(view->widget());
+    // shown and in its place now, not with the next event: the keyboard goes to the view
+    // right after the view mode changed, and only a visible widget takes it
+    if (viewArea->isVisible()) {
+        view->widget()->show();
+        viewArea->layout()->activate();
+    }
 
     view->widget()->installEventFilter(this);
     if (auto *scroll = qobject_cast<QAbstractScrollArea *>(view->widget()))
@@ -573,6 +563,8 @@ void ListPanel::createView()
     connect(view->op(), &KrViewOperator::middleButtonClicked, this,  QOverload<KrViewItem *>::of(&ListPanel::duplicateTab));
     connect(view->op(), &KrViewOperator::currentChanged, this, &ListPanel::slotCurrentChanged);
     connect(view->op(), &KrViewOperator::renameItem, func, QOverload<const QString &, const QString &>::of(&ListPanelFunc::rename));
+    connect(view->op(), &KrViewOperator::nameEditorOpen, this,
+            [this](bool open) { _nameEditorHold.reset(open ? new FileSystem::Hold(func->files()) : nullptr); });
     connect(view->op(), &KrViewOperator::executed, func, &ListPanelFunc::execute);
     connect(view->op(), &KrViewOperator::goInside, func, &ListPanelFunc::goInside);
     connect(view->op(), &KrViewOperator::needFocus, this, [=]() { slotFocusOnMe(); });
@@ -618,6 +610,7 @@ void ListPanel::changeType(int type)
         createView();
         searchBar->setView(view);
         delete oldView;
+        _nameEditorHold.reset();
 
         view->setFilter(filter, filterSettings, filterApplysToDirs);
         view->setSelectionUrls(selection);
@@ -662,6 +655,8 @@ bool ListPanel::eventFilter(QObject * watched, QEvent * e)
         QObject *child = static_cast<QChildEvent *>(e)->child();
         if (child->inherits("KDEPrivate::KUrlNavigatorButton"))
             child->installEventFilter(this);
+        if (auto *part = qobject_cast<QWidget *>(child))
+            inkPath(part);
     }
     if (urlNavigator && !urlNavigator->isUrlEditable() && watched->parent() == urlNavigator
         && watched->inherits("KDEPrivate::KUrlNavigatorButton") && e->type() == QEvent::MouseButtonRelease) {
@@ -727,48 +722,6 @@ bool ListPanel::eventFilter(QObject * watched, QEvent * e)
     return false;
 }
 
-void ListPanel::toggleSidebar()
-{
-    if(!sidebar) {
-        sidebar = new Sidebar(sidebarSplitter);
-        // fix vertical grow of splitter (and entire window) if its content
-        // demands more space
-        QSizePolicy sizePolicy = sidebar->sizePolicy();
-        sizePolicy.setVerticalPolicy(QSizePolicy::Ignored);
-        sidebar->setSizePolicy(sizePolicy);
-        connect(this, &ListPanel::pathChanged, sidebar, &Sidebar::onPanelPathChange);
-        connect(sidebar, &Sidebar::urlActivated, SLOTS, &KrSlots::refresh);
-        sidebarSplitter->insertWidget(0, sidebar);
-    }
-
-    if (sidebar->isHidden()) {
-        if (sidebarSplitterSizes.count() > 0) {
-            sidebarSplitter->setSizes(sidebarSplitterSizes);
-        } else { // on the first time, resize to 50%
-            QList<int> lst;
-            lst << height() / 2 << height() / 2;
-            sidebarSplitter->setSizes(lst);
-        }
-
-        sidebar->show();
-        sidebarButton->setIcon(Icon("arrow-down"));
-        sidebarButton->setToolTip(i18n("Close the Sidebar"));
-        sidebarPositionButton->show();
-    } else {
-        sidebarSplitterSizes.clear();
-        sidebarSplitterSizes = sidebarSplitter->sizes();
-        sidebar->hide();
-        sidebarButton->setIcon(Icon("arrow-up"));
-        sidebarButton->setToolTip(i18n("Open the Sidebar"));
-        sidebarPositionButton->hide();
-
-        QList<int> lst;
-        lst << height() << 0;
-        sidebarSplitter->setSizes(lst);
-        if (ACTIVE_PANEL)
-            ACTIVE_PANEL->gui->slotFocusOnMe();
-    }
-}
 
 QString ListPanel::lastLocalPath() const
 {
@@ -791,17 +744,20 @@ void ListPanel::setButtons()
     if (group.readEntry("Panel Toolbar visible", _PanelToolBar)) {
         cdHomeButton->setVisible(group.readEntry("Home Button Visible", _cdHome));
         cdOtherButton->setVisible(group.readEntry("Equal Button Visible", _cdOther));
-        syncBrowseButton->setVisible(group.readEntry("SyncBrowse Button Visible", _syncBrowseButton));
+        syncBrowseButton->setVisible(syncBrowseButton->isChecked() || group.readEntry("SyncBrowse Button Visible", _syncBrowseButton));
     } else {
         cdHomeButton->hide();
         cdOtherButton->hide();
-        syncBrowseButton->hide();
+        syncBrowseButton->setVisible(syncBrowseButton->isChecked());
     }
 }
 
 void ListPanel::slotUpdateTotals()
 {
     totals->setText(view->statistics());
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        fprintf(stderr, "ui: panel %s totals files=%u bytes=%llu text=%s\n", isLeft() ? "left" : "right", view->numFiles(),
+                static_cast<unsigned long long>(view->calcSize()), qPrintable(totals->text()));
 }
 
 void ListPanel::compareDirs(bool otherPanelToo)
@@ -869,9 +825,24 @@ void ListPanel::compareDirs(bool otherPanelToo)
         otherPanel()->gui->compareDirs(false);
 }
 
+/// The path of the panel that is not the active one is quieter, but can be read: KUrlNavigator's
+/// own way (setActive) writes it at 38 % of its ink (review 10-6). Set on each part of the path:
+/// widgets do not take their parent's palette while the application has a style sheet.
+void ListPanel::inkPath(QWidget *part)
+{
+    if (!part->inherits("KDEPrivate::KUrlNavigatorButtonBase"))
+        return;
+    QPalette palette = QApplication::palette();
+    if (!m_pathActive)
+        palette.setColor(QPalette::WindowText, PaneroColours::quiet(palette));
+    part->setPalette(palette);
+}
+
 void ListPanel::slotRefreshColors()
 {
     view->refreshColors();
+    for (QWidget *part : urlNavigator->findChildren<QWidget *>(QString(), Qt::FindDirectChildrenOnly))
+        inkPath(part);
     emit signalRefreshColors(this == ACTIVE_PANEL);
 }
 
@@ -899,7 +870,7 @@ void ListPanel::slotFocusOnMe(bool focus)
         view->prepareForPassive();
     }
 
-    urlNavigator->setActive(focus);
+    m_pathActive = focus;
     slotRefreshColors();
     updateActiveFrame(focus);
 
@@ -949,7 +920,10 @@ void ListPanel::slotStartUpdate(bool directoryChange)
     const QUrl currentUrl = virtualPath();
     if (directoryChange) {
 
-        if (this == ACTIVE_PANEL && !MAIN_VIEW->terminalDock()->hasFocus()) {
+        // the results of Find come while its field is being typed in: it keeps the keyboard
+        // (letters went on into the field, but Ctrl+A and Del to every file found)
+        const bool typingWords = searchBar->isTypingWords();
+        if (this == ACTIVE_PANEL && !MAIN_VIEW->terminalDock()->hasFocus() && !typingWords) {
             slotFocusOnMe();
         }
 
@@ -963,7 +937,11 @@ void ListPanel::slotStartUpdate(bool directoryChange)
         krApp->popularUrls()->addUrl(currentUrl);
 
         searchBar->folderChanged(currentUrl); // hides the bar unless it shows its search's results
+        if (typingWords && !searchBar->isTypingWords() && this == ACTIVE_PANEL)
+            slotFocusOnMe();
     }
+
+    searchBar->resultsRead(); // some of them may be in the Trash now
 
     if (compareMode)
         otherPanel()->view->refresh();
@@ -1266,9 +1244,6 @@ void ListPanel::slotRefreshJobStarted(KIO::Job* job)
     cdHomeButton->setEnabled(false);
     cdUpButton->setEnabled(false);
     cdOtherButton->setEnabled(false);
-    sidebarButton->setEnabled(false);
-    if(sidebar)
-        sidebar->setEnabled(false);
     bookmarksButton->setEnabled(false);
     historyButton->setEnabled(false);
     syncBrowseButton->setEnabled(false);
@@ -1281,7 +1256,7 @@ void ListPanel::slotRefreshJobStarted(KIO::Job* job)
 
     inlineRefreshJob = job;
 
-    totals->setText(i18n(">> Reading..."));
+    totals->setText(i18n(">> Reading…"));
     cancelProgressButton->show();
 }
 
@@ -1307,7 +1282,7 @@ void ListPanel::setNavigatorUrl(const QUrl &url)
 
 void ListPanel::inlineRefreshPercent(KJob*, unsigned long perc)
 {
-    QString msg = i18n(">> Reading: %1 % complete...", perc);
+    QString msg = i18n(">> Reading: %1 % complete…", perc);
     totals->setText(msg);
 }
 
@@ -1328,9 +1303,6 @@ void ListPanel::inlineRefreshListResult(KJob*)
     cdHomeButton->setEnabled(true);
     cdUpButton->setEnabled(true);
     cdOtherButton->setEnabled(true);
-    sidebarButton->setEnabled(true);
-    if(sidebar)
-        sidebar->setEnabled(true);
     bookmarksButton->setEnabled(true);
     historyButton->setEnabled(true);
     syncBrowseButton->setEnabled(true);
@@ -1354,6 +1326,8 @@ void ListPanel::slotFilesystemError(const QString& msg)
     slotRefreshColors();
     fileSystemError->setText(i18n("Error: %1", msg));
     fileSystemError->show();
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+        fprintf(stderr, "ui: panel %s error %s\n", isLeft() ? "left" : "right", qPrintable(msg));
 }
 
 void ListPanel::showButtonMenu(QToolButton *b)
@@ -1361,6 +1335,8 @@ void ListPanel::showButtonMenu(QToolButton *b)
     if(this != ACTIVE_PANEL)
         slotFocusOnMe();
 
+    if (!b->isEnabled())
+        return; // a new tab has no history yet: its (switched off) menu took every key
     if(b->isHidden())
         b->menu()->exec(mapToGlobal(clientArea->pos()));
     else
@@ -1430,17 +1406,9 @@ void ListPanel::saveSettings(KConfigGroup cfg, bool saveHistory)
         func->history->save(KConfigGroup(&cfg, "History"));
     view->saveSettings(KConfigGroup(&cfg, "View"));
 
-    // splitter/sidebar state
-    if (sidebar && !sidebar->isHidden()) {
-        sidebar->saveSettings(KConfigGroup(&cfg, "PanelPopup"));
-        cfg.writeEntry("PopupPosition", sidebarPosition());
-        cfg.writeEntry("SplitterSizes", sidebarSplitter->saveState());
-        cfg.writeEntry("PopupPage", sidebar->currentPage());
-    } else {
-        cfg.deleteEntry("PopupPosition");
-        cfg.deleteEntry("SplitterSizes");
-        cfg.deleteEntry("PopupPage");
-    }
+    // Krusader's per-panel sidebar is gone
+    for (const char *old : {"PopupPosition", "SplitterSizes", "PopupPage"})
+        cfg.deleteEntry(old);
 }
 
 void ListPanel::restoreSettings(KConfigGroup cfg)
@@ -1475,8 +1443,6 @@ void ListPanel::restoreSettings(KConfigGroup cfg)
         func->openUrl(pinnedUrl);
         setPinnedUrl(pinnedUrl);
     }
-
-    // Panero: the per-panel sidebar is gone; an old "PopupPosition" is ignored
 }
 
 void ListPanel::slotCurrentChanged(KrViewItem *item)
@@ -1487,18 +1453,6 @@ void ListPanel::slotCurrentChanged(KrViewItem *item)
     // update status bar
     if (item)
         krApp->statusBarUpdate(item->description());
-
-    // update sidebar; which panel to display on?
-    Sidebar *p;
-    if (sidebar && !sidebar->isHidden()) {
-        p = sidebar;
-    } else if(otherPanel()->gui->sidebar && !otherPanel()->gui->sidebar->isHidden()) {
-        p = otherPanel()->gui->sidebar;
-    } else {
-        return;
-    }
-
-    p->update(item ? func->files()->getFileItem(item->name()) : nullptr);
 }
 
 std::function<void(ListPanel *)> ListPanel::cursorChangedHook;
@@ -1514,8 +1468,6 @@ void ListPanel::getFocusCandidates(QVector<QWidget*> &widgets)
         widgets << urlNavigator->editor();
     if(view->widget()->isVisible())
         widgets << view->widget();
-    if(sidebar && sidebar->isVisible())
-        widgets << sidebar;
 }
 
 void ListPanel::updateButtons()
@@ -1536,10 +1488,8 @@ void ListPanel::duplicateTab(KrViewItem *it)
     else if (it->name() == "..") {
         duplicateTab(KIO::upUrl(virtualPath()), true);
     } else if (func->getFileItem(it)->isDir()) {
-        QUrl url = virtualPath();
-        url = url.adjusted(QUrl::StripTrailingSlash);
-        url.setPath(url.path() + '/' + (it->name()));
-        duplicateTab(url, true);
+        // the folder's own address: in results the name is a whole path
+        duplicateTab(func->getFileItem(it)->getUrl(), true);
     }
 }
 
@@ -1600,20 +1550,6 @@ void ListPanel::resetNavigatorMode()
         return;
     urlNavigator->editor()->setUrl(urlNavigator->locationUrl());
     urlNavigator->setUrlEditable(false);
-}
-
-int ListPanel::sidebarPosition() const
-{
-    int pos = sidebarSplitter->orientation() == Qt::Vertical ? 1 : 0;
-    return pos + (qobject_cast<Sidebar*>(sidebarSplitter->widget(0)) == NULL ? 2 : 0);
-}
-
-void ListPanel::setSidebarPosition(int pos)
-{
-    sidebarSplitter->setOrientation(pos % 2 == 0 ? Qt::Horizontal : Qt::Vertical);
-    if ((pos < 2) != (qobject_cast<Sidebar*>(sidebarSplitter->widget(0)) != NULL)) {
-        sidebarSplitter->insertWidget(0, sidebarSplitter->widget(1)); // swapping widgets in splitter
-    }
 }
 
 void ListPanel::connectQuickSizeCalculator(SizeCalculator *sizeCalculator)

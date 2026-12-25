@@ -27,7 +27,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib/tool-window-test.sh"
 tw_setup portal
 # an early stop (a failed step, Ctrl+C) still stops what the test started
 cleanup() { local i; for ((i = ${#TW_PIDS[@]} - 1; i >= 0; i--)); do kill "${TW_PIDS[$i]}" 2>/dev/null; done; }
-trap cleanup EXIT
+test_on_exit cleanup
 export PANERO_UI_TRACE=1 XDG_CURRENT_DESKTOP=GNOME
 PORTAL_BIN=$(find "$TW_STAGE/usr/lib" -name panero-portal -type f | head -1)
 FRONTEND=/usr/libexec/xdg-desktop-portal
@@ -106,7 +106,7 @@ call OpenFile "Open a Test File" "{'current_folder': $(bytes "$DOCS")}"
 W=$(window "Open a Test File")
 tw_check "OpenFile: Panero's chooser opens with the program's title" test -n "$W"
 tw_check "… in the folder the program gives" wait_log "ui: chooser open title=Open a Test File folder=$DOCS" 5
-tw_check "… its places: that folder, then the sidebar's pinned folders" wait_log "ui: chooser places Docs|Outbox" 5
+tw_check "… its places: the sidebar's pinned folders" wait_log "ui: chooser places Outbox|My Docs" 5
 tw_check "… and says it is shown (the 5-second guard stops)" wait_log "ui: portal shown 1" 5
 tw_shot 01-open "$W"
 focus "$W"; type_path "a.txt"
@@ -293,6 +293,17 @@ tw_check "… the restart is offered again" \
 sleep 0.4; k Escape
 tw_check "… Esc: at the next sign-in, nothing restarted" \
   bash -c "grep -q 'ui: portal restart asked now=0' '$TW_LOG' && [ \$(wc -l < '$RESTARTS') -eq 1 ]"
+
+# a session that ends takes its panero-portal with it (review 4-11)
+exec 3< <(exec dbus-daemon --session --nofork --print-address)
+OTHER_BUS=$!; TW_PIDS+=("$OTHER_BUS")
+read -r -t 5 OTHER_ADDRESS <&3
+DBUS_SESSION_BUS_ADDRESS="$OTHER_ADDRESS" "$PORTAL_BIN" > "$TW_HOME/portal-other.log" 2>&1 &
+OTHER_PORTAL=$!; TW_PIDS+=("$OTHER_PORTAL")
+wait_file "$TW_HOME/portal-other.log" "ui: portal ready" 5
+kill "$OTHER_BUS"
+tw_check "panero-portal ends when its session's bus is gone" tw_wait_exit "$OTHER_PORTAL" 4
+exec 3<&-
 
 # nothing else of the test's is left running (helpers its private bus may have started)
 STRAYS=""

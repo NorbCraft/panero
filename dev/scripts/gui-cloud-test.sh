@@ -9,6 +9,7 @@
 #
 #   dev/scripts/gui-cloud-test.sh     (after a staged build: dev/scripts/run-dev.sh --no-build or ninja install)
 set -uo pipefail
+source "$(dirname "$0")/lib/test-env.sh"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 export PANERO_DEV_HOME="$ROOT/build/dev-cloud"
 "$ROOT/dev/scripts/dev-seed-config.sh" >/dev/null
@@ -26,12 +27,7 @@ mkdir -p "$DEVHOME/config/panero/cloud"; chmod 700 "$DEVHOME/config/panero/cloud
 printf '[TestDrive]\ntype = alias\nremote = %s\n' "$DATA" > "$DEVHOME/config/panero/cloud/rclone.conf"
 chmod 600 "$DEVHOME/config/panero/cloud/rclone.conf"
 : > "$LOG"
-PASS=0; FAIL=0
-check() { # name, command...
-  local name="$1"; shift
-  if "$@"; then echo "PASS  $name" | tee -a "$LOG"; PASS=$((PASS+1))
-  else echo "FAIL  $name" | tee -a "$LOG"; FAIL=$((FAIL+1)); fi
-}
+CHECK_LOG="$LOG" # (check: lib/test-env.sh)
 shot() { import -window root "$SHOTS/$1.png" 2>/dev/null; }
 
 STAGE="${PANERO_TEST_STAGE:-$ROOT/build/stage}"
@@ -39,12 +35,10 @@ LIBDIR=$(cd "$STAGE/usr/lib" && ls -d */panero | head -1)
 export HOME="$DEVHOME" XDG_CONFIG_HOME="$DEVHOME/config" XDG_DATA_HOME="$DEVHOME/data" XDG_CACHE_HOME="$DEVHOME/cache" \
        XDG_RUNTIME_DIR="$DEVHOME/runtime" XDG_DATA_DIRS="$STAGE/usr/share:/usr/local/share:/usr/share" \
        PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local GIO_USE_VOLUME_MONITOR=unix GVFS_DISABLE_FUSE=1 \
-       PANERO_CLOUD_TRANSFER_TRACE=1 PANERO_UI_TRACE=1
+       PANERO_CLOUD_TRANSFER_TRACE=1 PANERO_CLOUD_TIDY_MS=2500 PANERO_UI_TRACE=1
 mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"; unset WAYLAND_DISPLAY
 MNT="$XDG_RUNTIME_DIR/panero-cloud/TestDrive"
-DISP=":$((80 + RANDOM % 9))"
-Xvfb "$DISP" -screen 0 1400x900x24 -nolisten tcp >/dev/null 2>&1 & XPID=$!
-sleep 1; export DISPLAY="$DISP"
+source "$ROOT/dev/scripts/lib/xvfb.sh"; start_xvfb 1400x900x24
 # a private session bus with a test keyring below the isolated HOME
 dbus-run-session -- bash -c '
   printf "%s" "panero-test-keyring" | gnome-keyring-daemon --unlock --components=secrets >/dev/null
@@ -149,6 +143,14 @@ shot 02-cloud-trash-question
 xdotool key Escape; sleep .8
 check "cloud drive: Esc keeps the file" test -e "$DATA/zz-jobs-fixture.txt"
 "$ROOT/dev/scripts/xfocus-top.sh"
+# review 2-18: Enter moves it to this computer's Trash, and KDE's attempt at a Trash on the
+# drive leaves no ".Trash-1000" in the user's cloud
+xdotool key Delete; sleep 1.2; "$ROOT/dev/scripts/xfocus-top.sh" "Move to Trash"; xdotool key Return
+for _ in $(seq 1 40); do [ -e "$DATA/zz-jobs-fixture.txt" ] || break; sleep .25; done
+check "cloud drive: the file is in this computer's Trash" test -e "$DEVHOME/data/Trash/files/zz-jobs-fixture.txt" -a ! -e "$DATA/zz-jobs-fixture.txt"
+for _ in $(seq 1 40); do ls -d "$DATA"/.Trash-* >/dev/null 2>&1 || break; sleep .25; done
+check "… and no empty Trash folder stays in the cloud" bash -c "! ls -d '$DATA'/.Trash-*"
+"$ROOT/dev/scripts/xfocus-top.sh"
 
 # the panel shows the drive: focus it, Backspace (up) must stay in the drive
 xdotool mousemove $((X+1000)) $((Y+500)) click 1; sleep 0.5
@@ -183,9 +185,5 @@ xdotool mousemove $((X+797)) $((Y+107)) click 1; sleep 1
 kill $APID 2>/dev/null; sleep 3; kill -9 $APID 2>/dev/null
 fusermount3 -u "$MNT" 2>/dev/null
 kill $XPID 2>/dev/null
-# the session bus and the test keyring outlive the session (this test's home only)
-source "$ROOT/dev/scripts/lib/stop-home.sh"; stop_home_helpers "$DEVHOME"
-# the accessibility bus Qt starts for the session outlives it
-for p in $(pgrep -f "^/usr/bin/dbus-daemon .*$XDG_RUNTIME_DIR/"); do kill "$p" 2>/dev/null; done
 echo "passed $PASS, failed $FAIL (screenshots: $SHOTS)"
 [[ $FAIL == 0 ]]

@@ -12,11 +12,15 @@
 #include "paneroplayertrim.h"
 
 #include "../Dialogs/paneropopup.h"
+#include "../FileSystem/paneroslowpaths.h"
+#include "../ToolKit/paneroclosing.h"
 #include "../ToolKit/panerofilechooser.h"
 #include "../ToolKit/panerofullscreen.h"
+#include "../ToolKit/paneroinhibit.h"
 #include "../ToolKit/paneromediabar.h"
 #include "../ToolKit/panerosafewriter.h"
 #include "../ToolKit/panerosavepopup.h"
+#include "../ToolKit/panerostartpage.h"
 #include "../ToolKit/panerostrip.h"
 #include "../ToolKit/panerotoolchrome.h"
 #include "../ToolKit/panerotoolheader.h"
@@ -28,7 +32,6 @@
 #include <KConfigGroup>
 #include <KFormat>
 #include <KIO/ApplicationLauncherJob>
-#include <KIO/CopyJob>
 #include <KLocalizedString>
 #include <KSharedConfig>
 
@@ -57,6 +60,7 @@
 namespace
 {
 PaneroToolHost *s_host = nullptr;
+constexpr int RecentLimit = 50;
 
 bool tracing()
 {
@@ -107,6 +111,12 @@ class StripProvider : public PaneroStripProvider
 public:
     void requestThumbnail(const QString &key, QObject *context, const std::function<void(const QImage &)> &done) override
     {
+        // Reading a film on a cloud drive for its picture downloads much of it: the
+        // placeholder stays there (as in Photos, D-047; review 7-5).
+        if (PaneroSlowPaths::isSlowPath(key)) {
+            done(QImage());
+            return;
+        }
         const qreal ratio = qApp->devicePixelRatio();
         const int side = PaneroStrip::cellSide();
         auto *watcher = new QFutureWatcher<QImage>(context);
@@ -168,7 +178,10 @@ PaneroPlayerWindow::PaneroPlayerWindow(QWidget *parent)
 
     connect(m_player, &PaneroMpv::changed, this, &PaneroPlayerWindow::updateState);
     connect(m_player, &PaneroMpv::tracksChanged, this, &PaneroPlayerWindow::updateTracks);
-    connect(m_player, &PaneroMpv::fileChanged, this, &PaneroPlayerWindow::fileChanged);
+    connect(m_player, &PaneroMpv::fileChanged, this, [this](const QString &path) {
+        m_skipping = false; // this one plays
+        fileChanged(path);
+    });
     connect(m_player, &PaneroMpv::ended, this, &PaneroPlayerWindow::ended);
     connect(m_player, &PaneroMpv::failed, this, &PaneroPlayerWindow::failed);
     connect(m_player, &PaneroMpv::started, this, [this](qint64 ms) {
@@ -218,6 +231,31 @@ void PaneroPlayerWindow::buildStage()
     column->setContentsMargins(0, 0, 0, 0);
     column->setSpacing(0);
     m_column = column;
+
+    // before a file is chosen (TOOLS-SPEC §1.5), in the window's colors instead of the black stage
+    PaneroStartPage::Setup setup;
+    setup.id = QStringLiteral("player");
+    setup.title = i18n("Panero Player");
+    setup.hint = i18n("Or select a video or an audio file in Panero and press F3.");
+    setup.clearTip = i18n("Forget the recent files and the places they were left at; the files stay");
+    setup.files = []() { return playerSettings().readEntry("Recent Files", QStringList()); };
+    setup.icon = [](const QString &file) {
+        return PaneroToolIcons::icon(PaneroMediaPlaylist::isAudio(file) ? QStringLiteral("panero-audio") : QStringLiteral("panero-video"));
+    };
+    m_startPage = new PaneroStartPage(setup, central);
+    m_startPage->hide();
+    column->addWidget(m_startPage, 1);
+    connect(m_startPage, &PaneroStartPage::fileChosen, this, [this](const QString &file) {
+        openFiles({file}, -1);
+        m_surface->setFocus();
+    });
+    connect(m_startPage, &PaneroStartPage::clearRequested, this, [this]() {
+        KConfigGroup settings = playerSettings();
+        settings.deleteEntry("Recent Files");
+        settings.deleteEntry("Chooser Folders");
+        settings.sync();
+        m_positions.clear();
+    });
 
     m_stage = new QWidget(central);
     m_stage->setObjectName(QStringLiteral("playerStage"));
@@ -350,6 +388,7 @@ void PaneroPlayerWindow::buildControls()
     previewColumn->addWidget(m_previewTime);
 
     m_autoHide = new PaneroFullScreen(m_surface, this);
+    m_awake = new PaneroInhibit(PaneroInhibit::Idle, this);
     m_autoHide->setControls({m_controls});
     connect(m_autoHide, &PaneroFullScreen::controlsShownChanged, this, [this](bool shown) {
         if (!shown)
@@ -419,6 +458,8 @@ void PaneroPlayerWindow::buildHeader()
     m_header->setObjectName(QStringLiteral("playerToolbar"));
     m_header->setDefaultOrder({QStringLiteral("open"), QStringLiteral("previous"), QStringLiteral("next"), QStringLiteral("space"),
                                QStringLiteral("trim"), QStringLiteral("save-frame"), QStringLiteral("open-in"), QStringLiteral("info")});
+    m_header->setOverflowOrder({QStringLiteral("info"), QStringLiteral("open-in"), QStringLiteral("save-frame"), QStringLiteral("previous"),
+                                QStringLiteral("next"), QStringLiteral("open")});
     addToolBar(Qt::TopToolBarArea, m_header);
     auto icon = [](const char *name) {
         return PaneroToolIcons::icon(QString::fromLatin1(name));
@@ -429,6 +470,7 @@ void PaneroPlayerWindow::buildHeader()
     m_open->setShortcut(QKeySequence::Open);
     m_open->setToolTip(i18n("Open a video or audio file (Ctrl+O)"));
     connect(m_open, &QAction::triggered, this, &PaneroPlayerWindow::chooseFile);
+    m_startPage->setOpenAction(m_open);
 
     QAction *previous = m_header->addCommand(QStringLiteral("previous"), Group::Navigate, icon("go-previous"), i18n("Previous"));
     previous->setToolTip(m_previous->toolTip());
@@ -491,15 +533,21 @@ void PaneroPlayerWindow::buildHeader()
     // Open In: the other programs for the file's type (HandBrake, Kdenlive … when installed)
     m_openInMenu = new QMenu(this);
     connect(m_openInMenu, &QMenu::aboutToShow, this, &PaneroPlayerWindow::fillOpenIn);
-    auto *openIn = new QAction(icon("panero-open-in"), i18n("Open In"), this);
+    m_openIn = new QAction(icon("panero-open-in"), i18n("Open In"), this);
     auto *openInButton = new PaneroHeaderButton(PaneroHeaderButton::Kind::Menu, m_header);
     openInButton->setObjectName(QStringLiteral("playerOpenIn"));
-    openInButton->setDefaultAction(openIn);
+    openInButton->setDefaultAction(m_openIn);
     openInButton->setMenu(m_openInMenu);
     openInButton->setPopupMode(QToolButton::InstantPopup);
     openInButton->follow(m_header);
     KAcceleratorManager::setNoAccel(openInButton);
-    m_header->addWidgetCommand(QStringLiteral("open-in"), Group::Output, openIn->icon(), i18n("Open In"), openInButton);
+    m_header->addWidgetCommand(QStringLiteral("open-in"), Group::Output, m_openIn->icon(), i18n("Open In"), openInButton);
+    if (tracing()) {
+        QTimer::singleShot(1500, openInButton, [openInButton]() {
+            const QPoint centre = openInButton->mapToGlobal(openInButton->rect().center());
+            qInfo("ui: player header open-in=%d,%d", centre.x(), centre.y());
+        });
+    }
 
     m_info = m_header->addCommand(QStringLiteral("info"), Group::Details, icon("dialog-information"), i18n("Info"));
     m_info->setToolTip(i18n("About this file (I)"));
@@ -578,6 +626,7 @@ void PaneroPlayerWindow::openFiles(const QStringList &paths, qint64 start, bool 
         endTrim();
     }
     m_trimWhenLoaded = trim;
+    m_skipping = false;
     // Nothing here reads the disk: a file on a slow or stopped (cloud) drive
     // must not hold the window (gui-cloud-freeze-test.sh). libmpv opens the
     // file on its own thread; the folder's list comes from a worker.
@@ -585,13 +634,16 @@ void PaneroPlayerWindow::openFiles(const QStringList &paths, qint64 start, bool 
     m_list = PaneroMediaPlaylist::named(paths);
     m_strip->setKeys(m_list.files());
     fillAudioPage();
-    if (m_list.count() == 0) {
-        m_message->setText(i18n("Open a video or an audio file with Ctrl+O."));
-        m_message->show();
-        placeOverlays();
+    showStartPage(m_list.count() == 0);
+    if (m_list.count() == 0)
         return;
-    }
     play(m_list.index(), start);
+    KConfigGroup settings = playerSettings();
+    QStringList recent = settings.readEntry("Recent Files", QStringList());
+    recent.removeAll(m_current);
+    recent.prepend(m_current);
+    settings.writeEntry("Recent Files", recent.mid(0, RecentLimit));
+    settings.sync();
     auto *watcher = new QFutureWatcher<PaneroMediaPlaylist>(this);
     connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, generation]() {
         watcher->deleteLater();
@@ -601,6 +653,19 @@ void PaneroPlayerWindow::openFiles(const QStringList &paths, qint64 start, bool 
     watcher->setFuture(QtConcurrent::run(mediaPool(), [paths]() {
         return PaneroMediaPlaylist(paths);
     }));
+}
+
+void PaneroPlayerWindow::showStartPage(bool on)
+{
+    m_startPage->setVisible(on);
+    m_stage->setVisible(!on);
+    // (with no file there is nothing to pause, to save or to tell about)
+    for (QAction *action : {m_info, m_openIn, m_saveFrameAction, m_fullScreen})
+        action->setEnabled(!on);
+    if (on) {
+        m_previous->setEnabled(false);
+        m_next->setEnabled(false);
+    }
 }
 
 void PaneroPlayerWindow::listRead(PaneroMediaPlaylist list)
@@ -661,7 +726,7 @@ void PaneroPlayerWindow::fileChanged(const QString &path)
         trace(QStringLiteral("moved on to %1").arg(fileName(m_current)));
         arrangeNext();
     }
-    setWindowTitle(i18nc("@title:window file name — tool", "%1 — Panero Player", fileName(m_current)));
+    setWindowTitle(fileName(m_current));
     m_strip->setCurrentRow(m_list.index());
     m_strip->setVisible(!m_fullScreen->isChecked() && !m_audio && m_list.count() > 1);
     m_audioPage->setVisible(m_audio);
@@ -686,6 +751,7 @@ void PaneroPlayerWindow::fileChanged(const QString &path)
     m_status->nameLabel()->setText(fileName(m_current));
     updateFacts();
     placeOverlays();
+    updateAwake();
     updateAutoHide();
     if (m_resumedAt > 0 && path == m_current) {
         const qint64 at = m_resumedAt;
@@ -717,9 +783,26 @@ void PaneroPlayerWindow::ended()
     updateAutoHide();
 }
 
-void PaneroPlayerWindow::failed(const QString &reason)
+void PaneroPlayerWindow::failed(const QString &path, const QString &reason)
 {
+    // the next file of the list, which libmpv went on to by itself?
+    const bool movedOn = !path.isEmpty() && path != m_current && m_list.select(path);
+    if (movedOn) {
+        m_positions.forget(m_current); // that one was played to its end
+        m_current = m_list.current();
+    }
     trace(QStringLiteral("cannot play %1: %2").arg(fileName(m_current), reason));
+    if ((movedOn || m_skipping) && m_atEnd == AtEnd::Next && m_list.hasNext()) {
+        // the list goes on without it (review 7-11)
+        const QString name = fileName(m_current);
+        m_skipping = true;
+        play(m_list.index() + 1, -1);
+        m_notice->showMessage(i18n("“%1” cannot be played and was skipped.", name));
+        return;
+    }
+    if (movedOn)
+        fileChanged(m_current); // its name in the title and the list
+    m_skipping = false;
     m_message->setText(i18n("“%1” cannot be played.\n%2", fileName(m_current), reason));
     m_message->show();
     m_audioPage->hide();
@@ -729,6 +812,7 @@ void PaneroPlayerWindow::failed(const QString &reason)
 
 void PaneroPlayerWindow::step(int files)
 {
+    m_skipping = false;
     const int row = m_list.index() + files;
     if (row >= 0 && row < m_list.count())
         play(row, -1);
@@ -783,6 +867,7 @@ void PaneroPlayerWindow::updateState()
     m_bar->setState(state.position, state.duration, state.paused, state.muted);
     m_bar->setVolume(m_player->volume());
     updateTrimAction();
+    updateAwake();
     if (m_trimWhenLoaded && (m_audio || !state.error.isEmpty())) {
         m_trimWhenLoaded = false;
     } else if (m_trimWhenLoaded && canTrim()) {
@@ -792,6 +877,16 @@ void PaneroPlayerWindow::updateState()
     if (trimming())
         return; // the timeline shows the place; the controls stay hidden
     updateAutoHide();
+}
+
+void PaneroPlayerWindow::updateAwake()
+{
+    // not for music: the screen may go dark then
+    const PaneroMediaView::State state = m_player->state();
+    if (!m_audio && state.video && !state.paused && !state.ended && state.error.isEmpty() && !m_current.isEmpty())
+        m_awake->hold(i18n("A video is playing"));
+    else
+        m_awake->release();
 }
 
 void PaneroPlayerWindow::updateAutoHide()
@@ -1082,6 +1177,12 @@ void PaneroPlayerWindow::changeEvent(QEvent *event)
 
 void PaneroPlayerWindow::closeEvent(QCloseEvent *event)
 {
+    if (trimming() && m_trim->isPlacing()) { // the old file may be in the Trash already: a moment more
+        event->ignore();
+        m_closeWhenSaved = true;
+        PaneroClosing::setLater(this, true);
+        return;
+    }
     if (trimming() && m_trim->isSaving()) {
         PaneroPopup popup(this, PaneroPopup::Warning, i18n("A clip is being saved"), i18n("Closing the window stops it; nothing is kept."));
         popup.addButton(i18n("Keep Saving"), QIcon(), 2, PaneroPopup::Cancel);
@@ -1093,6 +1194,7 @@ void PaneroPlayerWindow::closeEvent(QCloseEvent *event)
     }
     rememberPosition();
     m_player->stop();
+    m_awake->release();
     QMainWindow::closeEvent(event);
 }
 
@@ -1176,7 +1278,6 @@ void PaneroPlayerWindow::fillAudioPage()
 {
     ++m_tagGeneration;
     m_trackList->clear();
-    m_covers.clear();
     const QIcon note = PaneroToolIcons::icon(QStringLiteral("panero-audio"));
     const QStringList files = m_list.files();
     for (int i = 0; i < files.size(); ++i) {
@@ -1194,6 +1295,9 @@ void PaneroPlayerWindow::readTags(int generation, int row, bool chain)
     if (generation != m_tagGeneration || row < 0 || row >= files.size())
         return;
     const QString path = files.at(row);
+    // on a cloud drive only the file that plays is read, not the whole folder (7-5)
+    if (chain && PaneroSlowPaths::isSlowPath(path))
+        return;
     auto *watcher = new QFutureWatcher<PaneroMediaProvider::Probe>(this);
     connect(watcher, &QFutureWatcher<PaneroMediaProvider::Probe>::finished, this, [this, watcher, generation, row, path, chain]() {
         const PaneroMediaProvider::Probe probe = watcher->result();
@@ -1208,10 +1312,8 @@ void PaneroPlayerWindow::readTags(int generation, int row, bool chain)
             if (probe.duration > 0)
                 text += QStringLiteral("   ") + PaneroMediaBar::timeText(probe.duration);
             item->setText(text);
-            if (!probe.frame.isNull()) {
+            if (!probe.frame.isNull())
                 item->setIcon(QIcon(QPixmap::fromImage(probe.frame.scaled(64, 64, Qt::KeepAspectRatio, Qt::SmoothTransformation))));
-                m_covers.insert(path, probe.frame);
-            }
         }
         if (path == m_current && !chain) {
             const QImage cover = probe.frame;
@@ -1276,6 +1378,13 @@ void PaneroPlayerWindow::beginTrim()
         m_trim = new PaneroTrimMode(this, m_player, s_host);
         m_column->insertWidget(1, m_trim->timeline());
         connect(m_trim, &PaneroTrimMode::leaveRequested, this, &PaneroPlayerWindow::endTrim);
+        connect(m_trim, &PaneroTrimMode::savingEnded, this, [this]() {
+            if (m_closeWhenSaved) {
+                m_closeWhenSaved = false;
+                PaneroClosing::setLater(this, false);
+                close();
+            }
+        });
         connect(m_trim, &PaneroTrimMode::saved, this, [this](const QString &path, const QString &message) {
             endTrim();
             // the clip in the list of this folder; the original replaced: the clip plays
@@ -1368,6 +1477,16 @@ void PaneroPlayerWindow::fillOpenIn()
             m_player->setPaused(true);
             auto *job = new KIO::ApplicationLauncherJob(chosen);
             job->setUrls({QUrl::fromLocalFile(m_current)});
+            job->setUiDelegate(nullptr);
+            connect(job, &KJob::result, this, [this, job, chosen]() {
+                if (!job->error() || job->error() == KJob::KilledJobError)
+                    return;
+                if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+                    qInfo("ui: player open-in failed: %s", qPrintable(job->errorString()));
+                PaneroPopup popup(this, PaneroPopup::Error, i18n("“%1” could not be started", chosen->name()), job->errorString());
+                popup.addButton(i18n("Close"), QIcon(), 2, PaneroPopup::Cancel);
+                popup.run();
+            });
             job->start();
         });
     }
@@ -1408,7 +1527,7 @@ void PaneroPlayerWindow::showInfo()
     if (subtitles > 0)
         lines << i18np("1 subtitle track", "%1 subtitle tracks", subtitles);
     lines << i18n("Size: %1", KFormat().formatByteSize(double(file.size())));
-    popup.setItems(lines);
+    popup.setFacts(lines);
     popup.addButton(i18n("Close"), QIcon(), 2, PaneroPopup::Cancel);
     popup.run();
 }
@@ -1437,17 +1556,20 @@ void PaneroPlayerWindow::saveFrame(const QString &suffix)
     PaneroSavePopup::ask(this, request, [self, frame, suffix](const PaneroSavePopup::Result &result) {
         if (!self || result.files.isEmpty())
             return;
-        self->writeFrame(frame, result.files.first(), result.keepExisting, suffix);
+        self->writeFrame(frame, result, suffix);
     });
 }
 
-void PaneroPlayerWindow::writeFrame(const QImage &frame, const QString &target, bool keepExisting, const QString &suffix)
+void PaneroPlayerWindow::writeFrame(const QImage &frame, const PaneroSavePopup::Result &chosen, const QString &suffix)
 {
+    const QString target = chosen.files.first();
+    const bool keepExisting = chosen.keepExisting;
+    const QStringList replaced = chosen.replaced;
     // written next to the target, read back, then put in place; a file of the same name goes to the Trash
     const QString folder = QFileInfo(target).absolutePath();
     auto *watcher = new QFutureWatcher<FrameWrite>(this);
     QPointer<PaneroPlayerWindow> self(this);
-    connect(watcher, &QFutureWatcher<FrameWrite>::finished, this, [self, watcher, target, keepExisting]() {
+    connect(watcher, &QFutureWatcher<FrameWrite>::finished, this, [self, watcher, target, keepExisting, replaced]() {
         const FrameWrite written = watcher->result();
         watcher->deleteLater();
         if (!self)
@@ -1462,39 +1584,18 @@ void PaneroPlayerWindow::writeFrame(const QImage &frame, const QString &target, 
             fail(written.error);
             return;
         }
-        auto place = [self, written, target, keepExisting, fail]() {
-            const QFileInfo wanted(target);
-            const QString path = keepExisting ? PaneroSavePopup::freeName(wanted.absolutePath(), wanted.completeBaseName(), wanted.suffix()) : target;
-            if (!QFile::rename(written.staged, path)) {
-                QFile::remove(written.staged);
-                fail(i18n("%1 could not be put in place.", wanted.fileName()));
+        PaneroNewFiles::place({{written.staged, target}}, keepExisting, replaced, self, [self, fail](const PaneroNewFiles::Placed &placed) {
+            if (!placed.error.isEmpty()) {
+                fail(placed.error);
                 return;
             }
-            PaneroSafeWriter::syncFolder(wanted.absolutePath());
-            self->trace(QStringLiteral("frame saved %1").arg(path));
+            const QString path = placed.paths().first();
             const QString name = QFileInfo(path).fileName();
-            if (s_host) {
-                const QUrl url = QUrl::fromLocalFile(path);
-                s_host->recordUndo(i18n("Und&o: Create %1", name), [url]() {
-                    KIO::trash({url}, KIO::HideProgressInfo);
-                });
-            }
+            self->trace(QStringLiteral("frame saved %1").arg(path));
+            if (s_host)
+                s_host->recordUndo(i18n("Und&o: Create %1", name), PaneroSavePopup::undoOf(placed));
             self->m_notice->showMessage(i18n("Saved “%1”.", name));
-        };
-        if (!keepExisting && QFileInfo::exists(target)) {
-            auto *job = KIO::trash({QUrl::fromLocalFile(target)}, KIO::HideProgressInfo);
-            connect(job, &KJob::result, self.data(), [job, written, place, fail]() {
-                if (job->error()) {
-                    QFile::remove(written.staged);
-                    fail(i18n("The file of the same name could not be moved to the Trash, so it was not replaced.") + QLatin1Char('\n')
-                         + job->errorString());
-                    return;
-                }
-                place();
-            });
-            return;
-        }
-        place();
+        });
     });
     watcher->setFuture(QtConcurrent::run([frame, folder, suffix]() {
         FrameWrite result;
@@ -1510,7 +1611,7 @@ void PaneroPlayerWindow::writeFrame(const QImage &frame, const QString &target, 
         const bool ok = writer.write(frame);
         staged.close();
         // read back: a full disk or a broken encoder must not leave a damaged photo
-        if (!ok || QImageReader(staged.fileName()).size() != frame.size() || !PaneroSafeWriter::syncFile(staged.fileName())) {
+        if (!ok || QImageReader(staged.fileName()).size() != frame.size()) {
             QFile::remove(staged.fileName());
             result.error = ok ? i18n("The written file could not be read back.") : writer.errorString();
             return result;

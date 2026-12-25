@@ -9,6 +9,7 @@
 
 #include "paneromediaplaylist.h"
 #include "paneroresumestore.h"
+#include "panerosavepopup.h"
 
 #include <QHash>
 #include <QImage>
@@ -18,9 +19,11 @@
 
 class PaneroFloatingPanel;
 class PaneroFullScreen;
+class PaneroInhibit;
 class PaneroMediaBar;
 class PaneroMpv;
 class PaneroNotice;
+class PaneroStartPage;
 class PaneroStatusLine;
 class PaneroStrip;
 class PaneroToolHeader;
@@ -75,6 +78,7 @@ private:
     void buildAudioPage();
     void buildKeys();
 
+    void showStartPage(bool on);
     void play(int row, qint64 start);
     /// The folder's list, read on a worker after openFiles() started to play.
     void listRead(PaneroMediaPlaylist list);
@@ -83,12 +87,13 @@ private:
     void updateTracks();
     void updateFacts();
     void ended();
-    void failed(const QString &reason);
+    void failed(const QString &path, const QString &reason);
     void rememberPosition();
     void arrangeNext();
     void placeOverlays();
     void updateSubtitlePlace();
     void updateAutoHide();
+    void updateAwake();
     void setFullScreen(bool on);
     void togglePause();
     void step(int files);
@@ -96,7 +101,7 @@ private:
     void setAtEnd(AtEnd atEnd);
     void chooseFile();
     void saveFrame(const QString &suffix);
-    void writeFrame(const QImage &frame, const QString &target, bool keepExisting, const QString &suffix);
+    void writeFrame(const QImage &frame, const PaneroSavePopup::Result &chosen, const QString &suffix);
     void showInfo();
     void fillOpenIn();
     void showPreview(qint64 ms, const QPoint &anchor);
@@ -111,8 +116,11 @@ private:
     void trace(const QString &text) const;
 
     PaneroMpv *m_player = nullptr;
+    bool m_skipping = false; ///< going on past files that cannot be played
+    bool m_closeWhenSaved = false; ///< the window was closed while a clip went to its place
     QWidget *m_surface = nullptr;
     QWidget *m_stage = nullptr;
+    PaneroStartPage *m_startPage = nullptr;
     QWidget *m_audioPage = nullptr;
     QLabel *m_cover = nullptr;
     QLabel *m_trackTitle = nullptr;
@@ -122,6 +130,7 @@ private:
     PaneroFloatingPanel *m_controls = nullptr;
     PaneroMediaBar *m_bar = nullptr;
     PaneroFullScreen *m_autoHide = nullptr;
+    PaneroInhibit *m_awake = nullptr; ///< the display stays on while a film plays
     PaneroNotice *m_notice = nullptr;
     PaneroStrip *m_strip = nullptr;
     PaneroStatusLine *m_status = nullptr;
@@ -136,6 +145,7 @@ private:
     QAction *m_fullScreen = nullptr;
     QAction *m_saveFrameAction = nullptr;
     QAction *m_info = nullptr;
+    QAction *m_openIn = nullptr;
     QAction *m_hostUndo = nullptr;
     QAction *m_frameBack = nullptr;
     QAction *m_frameForward = nullptr;
@@ -163,7 +173,6 @@ private:
     int m_listGeneration = 0;
     bool m_tagsStarted = false;
     QString m_pageFor; ///< the file the audio page shows
-    QHash<QString, QImage> m_covers;
 
     QHash<qint64, QImage> m_previews; ///< of the current file, by time
     qint64 m_previewStep = 5000;

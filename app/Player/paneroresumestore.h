@@ -17,6 +17,7 @@
  * the owner only (it names files that were watched). A place is kept only
  * while the file is the same (size and time of change) and is dropped when
  * the file was played to its end; at most 200 files, the oldest go first.
+ * Files on a cloud drive are known by their path alone: nothing is asked there.
  */
 class PaneroResumeStore
 {
@@ -34,6 +35,8 @@ public:
     /// when it is short, at its start or at its end. Writes the file.
     void remember(const QString &path, qint64 position, qint64 duration);
     void forget(const QString &path);
+    /// Forgets every file.
+    void clear();
     /// Whether a place at @p position of a @p duration long file is kept.
     static bool worthKeeping(qint64 position, qint64 duration);
     QString fileName() const

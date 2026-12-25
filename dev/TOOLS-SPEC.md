@@ -110,7 +110,10 @@ Print, Combine and Trim.
   files (that tool's own history, which the user can clear) and an
   "Open…" button that opens a Panero file chooser in the tool's window.
   The chooser is a panel with places and a filtered list, not the system
-  dialog.
+  dialog. As built (D-069): the places are the main sidebar's (Pinned,
+  Recent, Cloud, Devices, Folders), the path is the panels' path bar, the
+  list has the panels' columns. Thumbnails in place of the columns and
+  Quick View beside them are switches kept for the next dialog (D-070).
 - F2 (D-055): in Settings → Default programs, one switch per tool ("Open
   PDFs with Panero PDF"), off by default. When switched on, Panero
   registers its `.desktop` file for the MIME types through
@@ -436,7 +439,11 @@ footer and the tools show the same actions.
     program's dialog never fails.
   - It applies to programs that use the portal: Flatpak apps, Firefox,
     Chromium and GTK 4 apps. Older GTK 3 programs keep GNOME's dialog;
-    this is a limit of the desktop.
+    this is a limit of the desktop. Checked with real programs in D-069:
+    VS Code (wants version 4 of the portal), LibreOffice and some GNOME
+    programs draw their own; Panero does not force them.
+  - As built (D-069): above the program's window on Wayland too (KWayland,
+    optional); cloud drives are connected by the running Panero.
 
 ## 6. Crash safety for running operations (D-055 A1)
 
@@ -511,6 +518,18 @@ in Krusader's viewer with its hex view); the default-program switch is
 turned on once at the next start, as for the other tools (D-064); an editor
 program set in Settings › General › Editor keeps F4 and Shift+F4. The tabs
 sit at the top, as in every tool (D-067 Q9).
+
+**Since D-069** (the owner: one viewer and editor) Krusader's viewer and
+hex view are gone, and what this section says about them is superseded:
+Panero Text shows any other file as its bytes, a text over 50 MB as lines
+(read only, any size at once), and files on servers and phones from a
+working copy that is sent back after each save.
+
+**Since 0.12.0~dev.3** (D-072): Panero writes the files itself, with
+`PaneroTextWriter` and `PaneroSafeWriter` as §1.2 asks. KTextEditor's own
+save, which "Built" above calls safe, empties the file and writes over it, so
+a full disk lost the text (review 3-1); only the administrator's files still
+go through its helper. Panero also watches the open file (review 3-3).
 
 Written ahead of Phase 31 (owner, 2026-12-17: the steps that can be done
 in advance). The questions X1–X7 are on the owner page

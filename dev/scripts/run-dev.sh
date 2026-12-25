@@ -44,6 +44,12 @@ if [[ -n "${PANERO_HIDE_TOOLS:-}" ]]; then
   for t in $PANERO_HIDE_TOOLS; do rm -f "$FAKEBIN/$t"; done
   export PATH="$FAKEBIN:/usr/sbin:/sbin"
 fi
+# a headless run is cut off from this computer, as the window tests are (lib/test-env.sh):
+# no password question, no real disk, no login manager
+if [[ $XVFB == 1 ]]; then
+  export DBUS_SYSTEM_BUS_ADDRESS=unix:path=/nonexistent/panero-test PATH="$STAGE/usr/bin:$PATH"
+  unset SESSION_MANAGER DISPLAY WAYLAND_DISPLAY
+fi
 if [[ -n "$SHOT" ]]; then
   unset WAYLAND_DISPLAY; export QT_QPA_PLATFORM=xcb XDG_RUNTIME_DIR="$DEVHOME/runtime" GIO_USE_VFS=local GIO_USE_VOLUME_MONITOR=unix GVFS_DISABLE_FUSE=1
   DISP=":$((90 + RANDOM % 9))"

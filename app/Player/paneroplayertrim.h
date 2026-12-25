@@ -130,7 +130,12 @@ public:
     /// A clip is being written.
     bool isSaving() const
     {
-        return m_cut != nullptr;
+        return m_cut != nullptr || m_placing;
+    }
+    /// The clip is complete and goes to its place: that cannot be stopped any more.
+    bool isPlacing() const
+    {
+        return m_placing;
     }
 
     /// Space: plays the selection, or pauses.
@@ -149,6 +154,8 @@ Q_SIGNALS:
     void leaveRequested();
     /// A clip was written to @p path.
     void saved(const QString &path, const QString &message);
+    /// isSaving() has ended, in whatever way.
+    void savingEnded();
 
 private:
     void build();
@@ -194,7 +201,10 @@ private:
     QString m_staged;
     QString m_target;
     bool m_keepExisting = false;
+    QStringList m_replaced; ///< the file of the same name the user agreed to replace
     bool m_stopped = false;
+    bool m_placing = false;
+    qint64 m_length = 0; ///< of the clip that was written
     QString m_cutDone; ///< the helper's "done …" line
     QString m_cutError;
     QByteArray m_pending; ///< a line not yet complete

@@ -16,6 +16,7 @@
 
 #include "../krglobal.h"
 #include "../krservices.h"
+#include "../paneroenglish.h"
 
 #include <QApplication>
 #include <QAtomicInt>
@@ -249,6 +250,7 @@ void Checksum::create(const QString &path, const QStringList &fileNames)
     popup.addButton(i18n("Close"), QIcon(), Close, PaneroPopup::Cancel);
     QPushButton *save = popup.addButton(i18n("Save"), QIcon::fromTheme(QStringLiteral("document-save")), Save, PaneroPopup::Primary);
     save->setEnabled(false);
+    popup.setInitialFocus(method->button(current));
 
     // the work: list the files (worker thread), then run the tool (process)
     auto stop = QSharedPointer<QAtomicInt>::create(0);
@@ -295,7 +297,7 @@ void Checksum::create(const QString &path, const QStringList &fileNames)
             return;
         }
         process = new ChecksumProcess(&popup, path);
-        process->setProgram(KrServices::fullPathName(toolFor(key)), files);
+        process->setProgram(KrServices::fullPathName(toolFor(key)), QStringList{QStringLiteral("--")} + files); // (a file can be named "-c")
         QObject::connect(process.data(), &ChecksumProcess::resultReady, &popup, [&]() {
             lines = process->stdOutput();
             const QStringList errors = process->errOutput();
@@ -372,7 +374,7 @@ void Checksum::verify(const QString &path, const QString &checksumFile)
 
     // the files are listed relative to the checksum file
     auto *process = new ChecksumProcess(&popup, info.absolutePath());
-    process->setProgram(KrServices::fullPathName(toolFor(key)), {QStringLiteral("--strict"), QStringLiteral("-c"), info.fileName()});
+    process->setProgram(KrServices::fullPathName(toolFor(key)), {QStringLiteral("--strict"), QStringLiteral("-c"), QStringLiteral("--"), info.fileName()});
     QObject::connect(process, &ChecksumProcess::resultReady, &popup, [&]() {
         const QStringList output = process->stdOutput();
         const QStringList errors = process->errOutput();
@@ -421,6 +423,7 @@ ChecksumProcess::ChecksumProcess(QObject *parent, const QString &path)
     setStandardOutputFile(m_tmpOutFile.fileName());
     setStandardErrorFile(m_tmpErrFile.fileName());
     setWorkingDirectory(path);
+    setProcessEnvironment(paneroEnglishEnvironment()); // countCheck() reads "OK" and "FAILED"
     connect(this, &ChecksumProcess::errorOccurred, this, &ChecksumProcess::slotError);
     connect(this, static_cast<void (QProcess::*)(int, QProcess::ExitStatus)>(&QProcess::finished), this, &ChecksumProcess::slotFinished);
 }

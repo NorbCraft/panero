@@ -8,6 +8,7 @@
 #define PANEROQUICKVIEWWIDGETS_H
 
 #include <QAbstractScrollArea>
+#include <QLabel>
 #include <QTextBrowser>
 #include <QCache>
 #include <QImage>
@@ -15,6 +16,28 @@
 #include <QPoint>
 #include <QSet>
 #include <QVector>
+
+/// The name and the details in Quick View's header. The name comes first: the details take
+/// what it leaves, but some of the room also beside a very long name. Both are shortened
+/// with "…", and they never make the panel wider.
+class QuickHeaderText : public QWidget
+{
+    Q_OBJECT
+public:
+    explicit QuickHeaderText(QWidget *parent = nullptr);
+    void setName(const QString &name, const QString &tip);
+    void setDetails(const QString &details);
+    QSize sizeHint() const override;
+    QSize minimumSizeHint() const override;
+
+protected:
+    void resizeEvent(QResizeEvent *event) override;
+
+private:
+    void arrange();
+    QLabel *m_name;
+    QLabel *m_details;
+};
 
 /// A continuous PDF viewport. Only visible pages are requested and painted.
 class QuickPdfView : public QAbstractScrollArea
@@ -60,13 +83,20 @@ public:
     void paintLineNumbers(QPaintEvent *event);
     /// colours of the syntax theme; invalid colours = the normal palette
     void setThemeColors(const QColor &background, const QColor &text);
+    /// The text with very long lines in pieces; @p breaks are the lines that go on the one
+    /// before: they have no number, and copying puts them together again.
+    void setText(const QString &text, const QVector<int> &breaks);
+    /// The file's line (from 1) that line @p block of the view belongs to.
+    int fileLine(int block) const;
 
 protected:
     void resizeEvent(QResizeEvent *event) override;
+    QMimeData *createMimeDataFromSelection() const override;
 
 private:
     void updateMargins();
     QWidget *m_numbers = nullptr;
+    QVector<int> m_breaks;
 };
 
 #endif // PANEROQUICKVIEWWIDGETS_H

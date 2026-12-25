@@ -10,13 +10,16 @@
 #include "paneromodebar.h"
 #include "panerotoolicons.h"
 #include "paneroimagecanvas.h"
-#include "panerotrashfirst.h"
+#include "paneronewfiles.h"
 #include "panerosavepopup.h"
 #include "panerotoolchrome.h"
 
 #include "paneroimagedecoder.h"
 
+#include "../Dialogs/paneropopup.h"
+#include "../Dialogs/paneropopupparts.h"
 #include "../FileSystem/paneroslowpaths.h"
+#include "../Print/paneroprintjob.h"
 #include "../Print/paneroprintrender.h"
 #include "../Print/paneroprintsheetview.h"
 
@@ -44,7 +47,6 @@
 #include <QLabel>
 #include <QMainWindow>
 #include <QMenu>
-#include <QMessageBox>
 #include <QPainter>
 #include <QPointer>
 #include <QPrintDialog>
@@ -74,13 +76,33 @@ constexpr double mmPerInch = 25.4;
 const char *configGroup = "Panero Print";
 /// Preview sides: small for the sheets (every photo), large for the crop.
 constexpr int smallSide = 720;
+/// With so many photos the small pictures are smaller: they are all kept.
+constexpr int manyPhotos = 100;
+constexpr int smallSideOfMany = 480;
 constexpr int largeSide = 3072;
 constexpr int largeKept = 2;
 
 struct PrinterList {
-    QStringList names;
-    QString defaultName;
+    QStringList names; ///< the default printer first
+    QStringList labels;
 };
+
+/// Call from a worker: CUPS asks each printer, and a network printer may take seconds (review 6-14).
+PrinterList readPrinters()
+{
+    PrinterList list;
+    if (qEnvironmentVariableIsSet("PANERO_PRINT_NO_PRINTERS"))
+        return list;
+    list.names = QPrinterInfo::availablePrinterNames();
+    const QString first = QPrinterInfo::defaultPrinterName();
+    if (list.names.removeOne(first))
+        list.names.prepend(first);
+    for (const QString &name : qAsConst(list.names)) {
+        const QString description = QPrinterInfo::printerInfo(name).description();
+        list.labels << (description.isEmpty() ? name : description);
+    }
+    return list;
+}
 
 /// Papers a printer offers, with their minimum margins. Call from a worker
 /// (CUPS may ask the network).
@@ -156,39 +178,9 @@ QToolButton *linkButton(const QString &text, const QString &toolTip, QWidget *pa
     button->setAutoRaise(true);
     button->setToolButtonStyle(Qt::ToolButtonTextOnly);
     QPalette accent = button->palette();
-    accent.setColor(QPalette::ButtonText, accent.color(QPalette::Highlight));
+    accent.setColor(QPalette::ButtonText, accent.color(QPalette::Link));
     button->setPalette(accent);
     return button;
-}
-
-/// [−] field [+]: the field has no arrows (Panero's fields), the buttons step.
-QWidget *stepper(QAbstractSpinBox *field, QWidget *parent)
-{
-    auto *box = new QWidget(parent);
-    auto *row = new QHBoxLayout(box);
-    row->setContentsMargins(0, 0, 0, 0);
-    row->setSpacing(4);
-    paneroStyleField(field);
-    field->setAlignment(Qt::AlignCenter);
-    field->setKeyboardTracking(false);
-    field->setParent(box);
-    auto button = [box](const QString &text, const QString &name) {
-        auto *b = new QToolButton(box);
-        b->setText(text);
-        b->setAccessibleName(name);
-        b->setAutoRaise(true);
-        b->setAutoRepeat(true);
-        b->setFixedSize(28, 28);
-        return b;
-    };
-    auto *less = button(QStringLiteral("−"), i18n("Less"));
-    auto *more = button(QStringLiteral("+"), i18n("More"));
-    QObject::connect(less, &QToolButton::clicked, field, &QAbstractSpinBox::stepDown);
-    QObject::connect(more, &QToolButton::clicked, field, &QAbstractSpinBox::stepUp);
-    row->addWidget(less);
-    row->addWidget(field, 1);
-    row->addWidget(more);
-    return box;
 }
 
 QString centreOf(const QWidget *w)
@@ -338,7 +330,7 @@ void PaneroPrintMode::buildBars(QMainWindow *window)
     m_bar = new PaneroModeBar(i18n("Print"), QStringLiteral("imagePrintBar"), window);
     auto *close = new QAction(PaneroToolIcons::icon(QStringLiteral("window-close")), i18n("Close"), this);
     close->setToolTip(i18n("Leave (Esc); the photos and crops stay until the viewer closes"));
-    m_bar->addButton(close, Qt::ToolButtonTextBesideIcon);
+    m_bar->addFixed(close);
     m_bar->addStretch();
     m_title = m_bar->addTitle();
     m_bar->addStretch();
@@ -369,7 +361,7 @@ void PaneroPrintMode::buildBars(QMainWindow *window)
     m_zoomIn = zoomButton(QStringLiteral("+"), i18n("Zoom in (Ctrl+wheel)"));
     m_cropBar->addGap();
     // Cancel beside the main button, as in every mode (D-066)
-    m_cropBar->addButton(cancel, Qt::ToolButtonTextBesideIcon);
+    m_cropBar->addFixed(cancel);
     auto *done = new QAction(PaneroToolIcons::icon(QStringLiteral("dialog-ok-apply")), i18n("Done"), this);
     done->setToolTip(i18n("Keep this crop for printing (Enter)"));
     m_doneButton = m_cropBar->addPrimary(done);
@@ -393,6 +385,7 @@ QWidget *PaneroPrintMode::buildPanel()
     m_targetTitle = paneroSectionTitle(i18n("Print to"), m_targetBox);
     target->addWidget(m_targetTitle);
     m_target = new QComboBox(m_targetBox);
+    PaneroPopupParts::styleField(m_target);
     m_target->setAccessibleName(i18n("Print to"));
     target->addWidget(m_target);
     m_targetNote = new QLabel(m_targetBox);
@@ -512,7 +505,7 @@ QWidget *PaneroPrintMode::buildPanel()
     m_gap->setRange(0, 20);
     m_gap->setSuffix(i18nc("@item unit suffix", " mm"));
     m_gap->setAccessibleName(i18n("Space between photos"));
-    auto *gapBox = stepper(m_gap, m_arrangeBox);
+    auto *gapBox = paneroStepper(m_gap, m_arrangeBox);
     gapBox->setFixedWidth(130);
     gapRow->addWidget(gapBox);
     arrange->addLayout(gapRow);
@@ -527,7 +520,9 @@ QWidget *PaneroPrintMode::buildPanel()
     });
     m_guides = new QCheckBox(i18n("Cut guides"), m_arrangeBox);
     m_guides->setToolTip(i18n("Thin marks at the corners of each photo, where to cut"));
-    arrange->addWidget(m_guides);
+    auto *arrangeRow = new QHBoxLayout; // (one row: the panel fits a screen of 1000 pixels)
+    arrangeRow->addWidget(m_guides, 1);
+    arrange->addLayout(arrangeRow);
     connect(m_guides, &QCheckBox::toggled, this, [this](bool on) {
         if (m_updating)
             return;
@@ -538,7 +533,7 @@ QWidget *PaneroPrintMode::buildPanel()
     });
     m_arrange = new QPushButton(QIcon::fromTheme(QStringLiteral("view-grid")), i18n("Arrange Again"), m_arrangeBox);
     m_arrange->setToolTip(i18n("Place all photos again, on as few sheets as possible"));
-    arrange->addWidget(m_arrange, 0, Qt::AlignLeft);
+    arrangeRow->addWidget(m_arrange);
     connect(m_arrange, &QPushButton::clicked, this, [this]() {
         m_layout.manual = false;
         m_layout.arrange();
@@ -635,6 +630,7 @@ QWidget *PaneroPrintMode::buildPanel()
     m_customWidth->setAccessibleName(i18n("Custom width"));
     m_customHeight->setAccessibleName(i18n("Custom height"));
     m_unit = new QComboBox(m_customRow);
+    PaneroPopupParts::styleField(m_unit);
     m_unit->addItem(i18nc("@item unit", "cm"), 10.0);
     m_unit->addItem(i18nc("@item unit", "mm"), 1.0);
     m_unit->addItem(i18nc("@item unit", "in"), mmPerInch);
@@ -676,8 +672,9 @@ QWidget *PaneroPrintMode::buildPanel()
     m_copies = new QSpinBox;
     m_copies->setRange(1, 99);
     m_copies->setAccessibleName(i18n("Copies"));
-    auto *copiesBox = stepper(m_copies, m_photoControls);
+    auto *copiesBox = paneroStepper(m_copies, m_photoControls);
     copiesBox->setFixedWidth(120);
+    m_copies->setKeyboardTracking(true); // Print right after typing prints that many
     copiesRow->addWidget(copiesBox);
     controls->addLayout(copiesRow);
     connect(m_copies, QOverload<int>::of(&QSpinBox::valueChanged), this, [this](int copies) {
@@ -788,7 +785,7 @@ QWidget *PaneroPrintMode::buildCropPanel()
 
     auto *reset = new QPushButton(i18n("Reset"), page);
     paneroFlatTextButton(reset);
-    reset->setToolTip(i18n("The whole photo again, centred, level and unturned"));
+    reset->setToolTip(i18n("The whole photo again, centered, level and unturned"));
     layout->addWidget(reset, 0, Qt::AlignLeft);
     connect(reset, &QPushButton::clicked, this, [this]() {
         PaneroPrintItem *item = m_layout.item(m_cropItem);
@@ -951,33 +948,27 @@ void PaneroPrintMode::saveSettings()
 
 void PaneroPrintMode::loadPrinters()
 {
-    m_printersLoaded = true;
+    if (m_printersLoading)
+        return;
+    m_printersLoading = true;
     // In the background: CUPS can take a moment.
     auto *watcher = new QFutureWatcher<PrinterList>(this);
     connect(watcher, &QFutureWatcher<PrinterList>::finished, this, [this, watcher]() {
         const PrinterList list = watcher->result();
         watcher->deleteLater();
-        QStringList names = list.names;
-        // The default printer first.
-        if (names.removeOne(list.defaultName))
-            names.prepend(list.defaultName);
-        for (const QString &name : qAsConst(names)) {
-            const QPrinterInfo info = QPrinterInfo::printerInfo(name);
-            m_printers << QStringLiteral("printer:") + name;
-            m_printerLabels << (info.description().isEmpty() ? name : info.description());
-        }
+        m_printersLoading = false;
         trace(QStringLiteral("printers %1").arg(list.names.size()));
+        QStringList printers;
+        for (const QString &name : list.names)
+            printers << QStringLiteral("printer:") + name;
+        if (printers == m_printers && list.labels == m_printerLabels)
+            return; // the list is as it was
+        m_printers = printers;
+        m_printerLabels = list.labels;
         fillTargets();
         targetChanged();
     });
-    watcher->setFuture(QtConcurrent::run([]() {
-        PrinterList list;
-        if (!qEnvironmentVariableIsSet("PANERO_PRINT_NO_PRINTERS")) {
-            list.names = QPrinterInfo::availablePrinterNames();
-            list.defaultName = QPrinterInfo::defaultPrinterName();
-        }
-        return list;
-    }));
+    watcher->setFuture(QtConcurrent::run(&readPrinters));
 }
 
 void PaneroPrintMode::fillTargets()
@@ -1020,6 +1011,7 @@ void PaneroPrintMode::begin(Kind kind, const QStringList &include, const QString
     const bool switched = !m_begun || kind != m_kind;
     if (m_begun && switched)
         saveSettings();
+    m_leftOut.clear();
     // Print starts again with the photos asked for; Photo Sheet keeps its
     // photos. The crops are kept either way (m_memory).
     if (switched || kind == Kind::Print) {
@@ -1041,8 +1033,7 @@ void PaneroPrintMode::begin(Kind kind, const QStringList &include, const QString
     m_unsaved = kind == Kind::Sheet;
     m_layout.manual = false;
     addItems(include);
-    if (!m_printersLoaded)
-        loadPrinters();
+    loadPrinters();
     // Create PDF… (DOC-4): Print with "Save as PDF", each photo on its own page.
     // The target stays "pdf" while it lasts (the printers, read later, fill the
     // list again); Print… afterwards starts with its own target, which
@@ -1204,6 +1195,8 @@ void PaneroPrintMode::removeItem(int id)
     if (!item)
         return;
     remember(*item);
+    if (m_small.size() > manyPhotos)
+        m_small.remove(item->path); // read again when it comes back
     m_layout.removeItem(id);
     m_previewKeys.remove(id);
     m_sheet->setPreviewImage(id, QImage());
@@ -1269,7 +1262,7 @@ void PaneroPrintMode::requestPreview(const QString &path, bool large)
                     cancelCrop();
                 removeItem(id);
                 m_memory.remove(path);
-                showProblem(photo.error.isEmpty() ? i18n("%1 could not be read and was left out.", QFileInfo(path).fileName()) : photo.error);
+                leftOut(path, photo.error);
                 trace(QStringLiteral("unreadable %1").arg(QFileInfo(path).fileName()));
                 relayout();
                 Q_EMIT includedChanged();
@@ -1301,8 +1294,9 @@ void PaneroPrintMode::requestPreview(const QString &path, bool large)
         if (m_cropItem && id == m_cropItem)
             showCropImage();
     });
-    watcher->setFuture(QtConcurrent::run([path, large]() {
-        return PaneroPrintRender::load(path, QSize(large ? largeSide : smallSide, large ? largeSide : smallSide));
+    const int side = large ? largeSide : m_layout.items.size() > manyPhotos ? smallSideOfMany : smallSide;
+    watcher->setFuture(QtConcurrent::run([path, side]() {
+        return PaneroPrintRender::load(path, QSize(side, side));
     }));
 }
 
@@ -1766,9 +1760,9 @@ void PaneroPrintMode::refreshPanel()
         croppedCount += other.cropped;
     if (print && m_layout.items.size() > 1)
         m_cropState->setText(croppedCount ? i18np("One photo cropped by you", "%1 photos cropped by you", croppedCount)
-                                          : i18n("Centred automatically"));
+                                          : i18n("Centered automatically"));
     else
-        m_cropState->setText(item->cropped ? i18n("Cropped by you") : i18n("Centred automatically"));
+        m_cropState->setText(item->cropped ? i18n("Cropped by you") : i18n("Centered automatically"));
     m_cropButton->setToolTip(print && m_layout.items.size() > 1
                                  ? i18n("Crop the photo shown (C); choose another in the strip to crop it. The photos themselves are not changed.")
                                  : i18n("Choose the part of the photo to print, straighten or turn it (C). The photo itself is not changed."));
@@ -1779,6 +1773,24 @@ void PaneroPrintMode::refreshPanel()
     m_quality->setVisible(!ppi.isEmpty());
     m_remove->setVisible(!print);
     m_updating = false;
+}
+
+void PaneroPrintMode::leftOut(const QString &path, const QString &reason)
+{
+    // Always which one (review 6-11); several come one after the other, into one message.
+    m_leftOut.append(QFileInfo(path).fileName());
+    const int count = m_leftOut.size();
+    constexpr int named = 6;
+    QStringList names;
+    for (int i = 0; i < qMin(count, named); ++i)
+        names << QStringLiteral("“%1”").arg(m_leftOut.at(i));
+    if (count > named)
+        names << i18np("one more", "%1 more", count - named);
+    if (count == 1)
+        showProblem(i18n("%1 could not be read and was left out.", names.first()) + (reason.isEmpty() ? QString() : QLatin1Char('\n') + reason));
+    else
+        showProblem(i18np("%1 photo could not be read and was left out: %2", "%1 photos could not be read and were left out: %2", count,
+                          names.join(QStringLiteral(", "))));
 }
 
 void PaneroPrintMode::showProblem(const QString &text)
@@ -2161,11 +2173,7 @@ void PaneroPrintMode::runOutput(const QString &what, const std::function<QString
         watcher->deleteLater();
         setBusy(false);
         if (!error.isEmpty()) {
-            m_notice->clearActions();
-            m_notice->setType(PaneroPanelNotice::Error);
-            m_notice->setText(error);
-            m_notice->show();
-            trace(QStringLiteral("output failed: %1").arg(error));
+            showError(error, m_cancel.loadAcquire() != 0);
             return;
         }
         done();
@@ -2185,6 +2193,15 @@ void PaneroPrintMode::runOutput(const QString &what, const std::function<QString
             return cancel->loadAcquire() == 0;
         });
     }));
+}
+
+void PaneroPrintMode::showError(const QString &error, bool stopped)
+{
+    m_notice->clearActions();
+    m_notice->setType(stopped ? PaneroPanelNotice::Information : PaneroPanelNotice::Error);
+    m_notice->setText(stopped ? i18n("Stopped. Nothing was printed or saved.") : error);
+    m_notice->show();
+    trace(QStringLiteral("output failed: %1").arg(error));
 }
 
 void PaneroPrintMode::showResult(const QString &text, const QStringList &saved, bool openFile)
@@ -2240,27 +2257,26 @@ bool PaneroPrintMode::confirmLeave(const std::function<void()> &afterSave)
         return true;
     const bool sheet = m_kind == Kind::Sheet;
     const int photos = m_layout.items.size();
-    QMessageBox box(QMessageBox::Question, sheet ? i18n("Close Photo Sheet") : i18n("Close Print"),
-                    sheet ? i18n("Save the photo sheet before closing?") : i18n("Save or print before closing?"), QMessageBox::NoButton, m_window);
-    box.setInformativeText(sheet ? i18np("Your photo and its crop are lost if you close without saving.",
-                                         "Your %1 photos and their crops are lost if you close without saving.", photos)
-                                 : i18n("Your print settings and crops are lost if you close without saving."));
-    QPushButton *cancel = box.addButton(QMessageBox::Cancel);
-    QPushButton *discard = box.addButton(i18n("Close &Without Saving"), QMessageBox::DestructiveRole);
-    QPushButton *save = nullptr;
+    enum { Cancel = 1, Discard, Save };
+    PaneroPopup popup(m_window, PaneroPopup::Question,
+                      sheet ? i18n("Save the photo sheet before closing?") : i18n("Save or print before closing?"),
+                      sheet ? i18np("Without saving, your photo and its crop are lost.",
+                                    "Without saving, your %1 photos and their crops are lost.", photos)
+                            : i18n("Without saving, your print settings and crops are lost."));
+    popup.setWindowTitle(sheet ? i18n("Close Photo Sheet") : i18n("Close Print"));
+    popup.addButton(i18n("Cancel"), QIcon(), Cancel, PaneroPopup::Cancel);
+    popup.addButton(i18n("&Don't Save"), QIcon(), Discard, PaneroPopup::Secondary);
     // Save… is the panel's own button (Save JPEG…, Save PDF…, Print…).
     if (m_active && m_goAction->isEnabled())
-        save = box.addButton(m_goAction->text(), QMessageBox::AcceptRole);
-    box.setDefaultButton(save ? save : cancel);
-    box.setEscapeButton(cancel);
+        popup.addButton(m_goAction->text(), QIcon(), Save, PaneroPopup::Primary);
     trace(QStringLiteral("leave asked"));
-    box.exec();
-    if (box.clickedButton() == discard) {
+    const int answer = popup.run();
+    if (answer == Discard) {
         trace(QStringLiteral("leave without saving"));
         m_unsaved = false;
         return true;
     }
-    if (save && box.clickedButton() == save) {
+    if (answer == Save) {
         trace(QStringLiteral("leave save"));
         output(afterSave);
         return false;
@@ -2343,34 +2359,67 @@ QString PaneroPrintMode::suggestedName() const
 void PaneroPrintMode::saveFiles(const PaneroPrintLayout &layout, const PaneroSavePopup::Result &chosen, bool pdf, bool sheets, double ppi,
                                 const std::function<void()> &succeeded)
 {
+    // Written under hidden names first: a photo of these sheets may be the very file that is
+    // replaced, and a failed or cancelled save must leave everything as it was (3-6).
     const QStringList files = chosen.files;
-    const bool keep = chosen.keepExisting;
+    const QString suffix = QFileInfo(files.first()).suffix();
+    QVector<PaneroNewFiles::File> staged;
+    QStringList hidden;
+    for (const QString &file : files) {
+        hidden << PaneroNewFiles::stagedName(QFileInfo(file).absolutePath(), QStringLiteral("print"), suffix);
+        staged.append({hidden.last(), file});
+    }
+    auto written = QSharedPointer<QStringList>::create();
+    const auto cleaned = [staged, written](QString error) {
+        if (!error.isEmpty()) {
+            for (const PaneroNewFiles::File &file : staged) {
+                QFile::remove(file.staged);
+                error.replace(file.staged, file.target);
+            }
+        }
+        return error;
+    };
+    QPointer<PaneroPrintMode> self(this);
+    const auto place = [self, staged, written, chosen](const std::function<void(const QStringList &)> &placed) {
+        QVector<PaneroNewFiles::File> finished;
+        for (const PaneroNewFiles::File &file : staged) {
+            if (written->contains(file.staged))
+                finished.append(file);
+        }
+        PaneroNewFiles::place(finished, chosen.keepExisting, chosen.replaced, self, [self, placed](const PaneroNewFiles::Placed &result) {
+            if (!result.error.isEmpty())
+                self->showError(result.error);
+            else
+                placed(result.paths());
+        });
+    };
     if (pdf) {
-        auto written = QSharedPointer<QString>::create();
-        const QString file = files.first();
+        const QString title = QFileInfo(files.first()).completeBaseName();
         trace(QStringLiteral("save pdf ppi=%1").arg(ppi));
-        runOutput(i18n("Saving the PDF…"), [layout, file, keep, written, ppi](const PaneroPrintRender::Progress &progress) {
-            const QFileInfo info(file);
-            *written = keep ? PaneroPrintRender::freeName(info.absolutePath(), info.completeBaseName(), info.suffix()) : file;
-            return PaneroPrintRender::writePdf(layout, *written, progress, ppi);
-        }, [this, written, succeeded]() {
-            trace(QStringLiteral("saved pdf %1").arg(*written));
-            const QString name = QFileInfo(*written).fileName();
-            // Create PDF… makes a PDF to keep or send; Print's PDF is for printing elsewhere
-            showResult(m_pdfStart ? i18n("Saved %1.", name) : i18n("Saved %1. Print it at the actual size (100 %, not “Fit to page”).", name),
-                       {*written}, true);
-            succeeded();
+        runOutput(i18n("Saving the PDF…"), [layout, hidden, written, cleaned, title, ppi](const PaneroPrintRender::Progress &progress) {
+            *written = hidden;
+            return cleaned(PaneroPrintRender::writePdf(layout, hidden.first(), progress, ppi, title));
+        }, [this, place, succeeded]() {
+            place([this, succeeded](const QStringList &paths) {
+                trace(QStringLiteral("saved pdf %1").arg(paths.first()));
+                const QString name = QFileInfo(paths.first()).fileName();
+                // Create PDF… makes a PDF to keep or send; Print's PDF is for printing elsewhere
+                showResult(m_pdfStart ? i18n("Saved %1.", name) : i18n("Saved %1. Print it at the actual size (100 %, not “Fit to page”).", name),
+                           paths, true);
+                succeeded();
+            });
         });
         return;
     }
     const QString folder = chosen.folder;
-    auto written = QSharedPointer<QStringList>::create();
-    runOutput(i18n("Saving the JPEG files…"), [layout, files, sheets, keep, written](const PaneroPrintRender::Progress &progress) {
-        return PaneroPrintRender::writeImages(layout, files, sheets, keep, progress, written.data());
-    }, [this, folder, written, succeeded]() {
-        trace(QStringLiteral("saved images %1").arg(written->join(QLatin1Char('|'))));
-        showResult(i18np("Saved one JPEG file in %2.", "Saved %1 JPEG files in %2.", written->size(), folder), *written);
-        succeeded();
+    runOutput(i18n("Saving the JPEG files…"), [layout, hidden, sheets, cleaned, written](const PaneroPrintRender::Progress &progress) {
+        return cleaned(PaneroPrintRender::writeImages(layout, hidden, sheets, false, progress, written.data()));
+    }, [this, folder, place, succeeded]() {
+        place([this, folder, succeeded](const QStringList &paths) {
+            trace(QStringLiteral("saved images %1").arg(paths.join(QLatin1Char('|'))));
+            showResult(i18np("Saved one JPEG file in %2.", "Saved %1 JPEG files in %2.", paths.size(), folder), paths);
+            succeeded();
+        });
     });
 }
 
@@ -2427,16 +2476,7 @@ void PaneroPrintMode::output(const std::function<void()> &afterSave)
                 return;
             }
             self->trace(QStringLiteral("save chosen %1").arg(result.files.join(QLatin1Char('|'))));
-            // the files it replaces go to the Trash first (W2)
-            paneroTrashFirst(self, result.replaced, [self, layout, pdf, sheets, ppi, succeeded, result](const QString &error) {
-                if (!self)
-                    return;
-                if (!error.isEmpty()) {
-                    self->showResult(error, {}, false);
-                    return;
-                }
-                self->saveFiles(layout, result, pdf, sheets, ppi, succeeded);
-            });
+            self->saveFiles(layout, result, pdf, sheets, ppi, succeeded);
         });
         return;
     }
@@ -2478,9 +2518,17 @@ void PaneroPrintMode::output(const std::function<void()> &afterSave)
     }
     PaneroPrintRender::setUpPrinter(printer.data(), layout);
     const QString printerName = m_target->currentText();
-    runOutput(i18n("Sending to the printer…"), [layout, printer](const PaneroPrintRender::Progress &progress) {
+#ifdef Q_OS_WIN
+    const auto work = [layout, printer](const PaneroPrintRender::Progress &progress) {
         return PaneroPrintRender::print(printer.data(), layout, progress);
-    }, [this, printerName, succeeded]() {
+    };
+#else
+    const PaneroPrintJob::Job job = PaneroPrintJob::jobOf(*printer, suggestedName());
+    const auto work = [layout, job](const PaneroPrintRender::Progress &progress) {
+        return PaneroPrintJob::send(layout, job, progress);
+    };
+#endif
+    runOutput(i18n("Sending to the printer…"), work, [this, printerName, succeeded]() {
         trace(QStringLiteral("printed"));
         showResult(i18n("Sent to %1.", printerName), QStringList());
         succeeded();

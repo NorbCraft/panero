@@ -24,6 +24,7 @@ class PaneroDeleteQuestion
 public:
     enum Kind {
         Trash,           ///< Move to Trash (only when "Confirm Trash" is on)
+        TrashFromFolders, ///< Move to Trash, items of several folders at once: always asked (D-070 Q3)
         Permanent,       ///< Delete Permanently (Shift+Delete, or Trash off)
         NoTrash,         ///< Move to Trash asked where there is none: permanent
         TooLargeForTrash, ///< Move to Trash refused: the items are too large for it

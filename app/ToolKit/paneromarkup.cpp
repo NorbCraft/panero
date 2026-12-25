@@ -44,13 +44,48 @@ QStringList lines(const QString &text)
     return text.split(QLatin1Char('\n'));
 }
 
-/// @p area of @p source blurred or in blocks of @p step pixels.
+/// @p area of @p source blurred or in blocks of about @p step pixels. Both start from the mean of
+/// each block; nothing finer than that is left in the result.
 QImage obscured(const QImage &source, const QRect &area, double step, bool pixelate)
 {
     const QImage part = source.copy(area);
     const QSize small(qMax(1, int(area.width() / step)), qMax(1, int(area.height() / step)));
-    const Qt::TransformationMode mode = pixelate ? Qt::FastTransformation : Qt::SmoothTransformation;
-    return part.scaled(small, Qt::IgnoreAspectRatio, mode).scaled(part.size(), Qt::IgnoreAspectRatio, mode);
+    const QImage means = part.scaled(small, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    if (pixelate)
+        return means.scaled(part.size(), Qt::IgnoreAspectRatio, Qt::FastTransformation);
+    // in two steps: no blocks show through the blur
+    return means.scaled(small * 2, Qt::IgnoreAspectRatio, Qt::SmoothTransformation).scaled(part.size(), Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+}
+
+/// Kinds that are a box between two corners.
+bool isBox(const PaneroMarkupItem &item)
+{
+    switch (item.kind) {
+    case PaneroMarkupItem::Kind::Rectangle:
+    case PaneroMarkupItem::Kind::Ellipse:
+    case PaneroMarkupItem::Kind::Blur:
+    case PaneroMarkupItem::Kind::Pixelate:
+        return item.points.size() >= 2;
+    default:
+        return false;
+    }
+}
+
+QPointF turnedPoint(const QPointF &point, const QPointF &centre, double degrees)
+{
+    const double radians = degrees * M_PI / 180.0;
+    const QPointF p = point - centre;
+    return centre + QPointF(p.x() * std::cos(radians) - p.y() * std::sin(radians), p.x() * std::sin(radians) + p.y() * std::cos(radians));
+}
+
+/// The four corners of a box item in the pixels of @p target.
+QPolygonF corners(const PaneroMarkupItem &item, const QRectF &target)
+{
+    const QRectF box = QRectF(toTarget(item.points.at(0), target), toTarget(item.points.at(1), target)).normalized();
+    QPolygonF polygon;
+    for (const QPointF &corner : {box.topLeft(), box.topRight(), box.bottomRight(), box.bottomLeft()})
+        polygon << (qFuzzyIsNull(item.angle) ? corner : turnedPoint(corner, box.center(), item.angle));
+    return polygon;
 }
 
 /// The arrow's head: a filled triangle at @p head pointing away from @p tail.
@@ -81,7 +116,8 @@ double segmentDistance(const QPointF &point, const QPointF &a, const QPointF &b)
 
 bool PaneroMarkupItem::operator==(const PaneroMarkupItem &other) const
 {
-    return kind == other.kind && points == other.points && colour == other.colour && width == other.width && text == other.text;
+    return kind == other.kind && points == other.points && colour == other.colour && width == other.width && text == other.text
+        && qAbs(angle - other.angle) < 1e-9;
 }
 
 double PaneroMarkupOps::lineWidth(const PaneroMarkupItem &item, const QSizeF &size)
@@ -111,6 +147,10 @@ QRectF PaneroMarkupOps::bounds(const PaneroMarkupItem &item, const QSizeF &size)
             width = qMax(width, metrics.horizontalAdvance(line));
         const double height = metrics.lineSpacing() * all.size();
         return QRectF(item.points.first(), QSizeF(width / qMax(1.0, size.width()), height / qMax(1.0, size.height())));
+    }
+    if (isBox(item) && !qFuzzyIsNull(item.angle) && !size.isEmpty()) {
+        const QRectF box = corners(item, QRectF(QPointF(), size)).boundingRect();
+        return QRectF(box.left() / size.width(), box.top() / size.height(), box.width() / size.width(), box.height() / size.height());
     }
     // QRectF::united skips empty rectangles, so the corners by hand
     QPointF low = item.points.first();
@@ -154,7 +194,37 @@ PaneroMarkupItem PaneroMarkupOps::moved(const PaneroMarkupItem &item, const QPoi
     return result;
 }
 
-void PaneroMarkupOps::paint(QPainter &painter, const QRectF &target, const PaneroMarkup &items, const QImage &source, const QRectF &sourceArea)
+PaneroMarkup PaneroMarkupOps::rotated(const PaneroMarkup &items, double degrees, const QSizeF &size)
+{
+    if (qFuzzyIsNull(degrees) || size.isEmpty())
+        return items;
+    const QPointF centre(size.width() / 2, size.height() / 2);
+    // a distance in frame units is another one across than down: turned in pixels
+    const auto turned = [&](const QPointF &unit) {
+        const QPointF point = turnedPoint(QPointF(unit.x() * size.width(), unit.y() * size.height()), centre, degrees);
+        return QPointF(point.x() / size.width(), point.y() / size.height());
+    };
+    PaneroMarkup result = items;
+    for (PaneroMarkupItem &item : result) {
+        if (item.points.isEmpty())
+            continue;
+        if (isBox(item) || item.kind == PaneroMarkupItem::Kind::Text) {
+            const QPointF middle = isBox(item) ? (item.points.at(0) + item.points.at(1)) / 2 : bounds(item, size).center();
+            item = moved(item, turned(middle) - middle);
+            if (isBox(item))
+                item.angle += degrees;
+            if (qAbs(item.angle) < 1e-9)
+                item.angle = 0;
+            continue;
+        }
+        for (QPointF &point : item.points)
+            point = turned(point);
+    }
+    return result;
+}
+
+void PaneroMarkupOps::paint(QPainter &painter, const QRectF &target, const PaneroMarkup &items, const QImage &source, const QRectF &sourceArea,
+                            double photoPixel)
 {
     if (items.isEmpty() || target.isEmpty())
         return;
@@ -174,7 +244,8 @@ void PaneroMarkupOps::paint(QPainter &painter, const QRectF &target, const Paner
             if (item.points.size() < 2 || source.isNull() || shown.isEmpty())
                 break;
             // the area on the painter, then in the source's pixels
-            const QRectF on = QRectF(toTarget(item.points.at(0), target), toTarget(item.points.at(1), target)).normalized().intersected(shown);
+            const QPolygonF covered = corners(item, target);
+            const QRectF on = covered.boundingRect().intersected(shown);
             const double sx = source.width() / shown.width();
             const double sy = source.height() / shown.height();
             const QRect area = QRect(QPoint(int(std::floor((on.left() - shown.left()) * sx)), int(std::floor((on.top() - shown.top()) * sy))),
@@ -182,12 +253,22 @@ void PaneroMarkupOps::paint(QPainter &painter, const QRectF &target, const Paner
                                    .intersected(source.rect());
             if (area.width() < 2 || area.height() < 2)
                 break;
-            // the same look at any size: a fortieth (blocks) or a fiftieth
-            // (blur) of the frame's short edge, in the source's pixels
-            const double step = qMax(2.0, shortEdge(size) / (item.kind == PaneroMarkupItem::Kind::Pixelate ? 40.0 : 50.0) * qMin(sx, sy));
+            // The same look at any size: a fortieth of the frame's short edge, in the source's
+            // pixels. A line of text in a low picture, or large letters in any, need more: a third
+            // of the area's own short side, and never less than 12 pixels of the photo (5-5).
+            const QRectF box = QRectF(toTarget(item.points.at(0), target), toTarget(item.points.at(1), target)).normalized();
+            const double step = qMax(qMax(shortEdge(size) / 40.0, shortEdge(box.size()) / 3.0) * qMin(sx, sy), 12.0 * qMax(photoPixel, 0.05));
             const QImage done = obscured(source, area, step, item.kind == PaneroMarkupItem::Kind::Pixelate);
             const QRectF to(shown.left() + area.left() / sx, shown.top() + area.top() / sy, area.width() / sx, area.height() / sy);
+            painter.save();
+            if (!qFuzzyIsNull(item.angle)) {
+                QPainterPath clip;
+                clip.addPolygon(covered);
+                clip.closeSubpath();
+                painter.setClipPath(clip, Qt::IntersectClip);
+            }
             painter.drawImage(to, done);
+            painter.restore();
             break;
         }
         case PaneroMarkupItem::Kind::Rectangle:
@@ -195,12 +276,17 @@ void PaneroMarkupOps::paint(QPainter &painter, const QRectF &target, const Paner
             if (item.points.size() < 2)
                 break;
             const QRectF box = QRectF(toTarget(item.points.at(0), target), toTarget(item.points.at(1), target)).normalized();
+            painter.save();
+            painter.translate(box.center());
+            painter.rotate(item.angle);
+            painter.translate(-box.center());
             painter.setPen(pen);
             painter.setBrush(Qt::NoBrush);
             if (item.kind == PaneroMarkupItem::Kind::Rectangle)
                 painter.drawRect(box);
             else
                 painter.drawEllipse(box);
+            painter.restore();
             break;
         }
         case PaneroMarkupItem::Kind::Arrow: {
@@ -280,6 +366,8 @@ QString PaneroMarkupOps::toJson(const PaneroMarkup &items)
         object.insert(QStringLiteral("w"), item.width);
         if (!item.text.isEmpty())
             object.insert(QStringLiteral("t"), item.text);
+        if (!qFuzzyIsNull(item.angle))
+            object.insert(QStringLiteral("a"), item.angle);
         array.append(object);
     }
     return QString::fromUtf8(QJsonDocument(array).toJson(QJsonDocument::Compact));
@@ -310,6 +398,7 @@ PaneroMarkup PaneroMarkupOps::fromJson(const QString &json)
         item.colour = QColor(object.value(QStringLiteral("c")).toString());
         item.width = qBound(1, object.value(QStringLiteral("w")).toInt(2), 3);
         item.text = object.value(QStringLiteral("t")).toString();
+        item.angle = object.value(QStringLiteral("a")).toDouble();
         if (!item.points.isEmpty())
             items.append(item);
     }

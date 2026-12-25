@@ -186,7 +186,7 @@ for f in /usr/bin/panero /usr/lib/x86_64-linux-gnu/panero/plugins/kf5/kio/*.so; 
     check "all shared libraries resolve for $(basename "$f")" bash -c "! ldd '$f' | grep -q 'not found'"
 done
 check "no file outside the expected Panero paths" bash -c "! dpkg -L panero | grep -v -E \
-'^/(\.|usr|usr/bin|usr/lib|usr/lib/x86_64-linux-gnu|usr/lib/x86_64-linux-gnu/libexec|usr/share|etc|etc/xdg)$|^/usr/share/lintian(/overrides(/panero)?)?$|^/usr/bin/panero$|/panero(/|$)|^/usr/share/(applications|metainfo|icons/hicolor/[^/]+/apps)/io\.github\.norbcraft\.panero\.|^/usr/share/locale/[^/]+/LC_MESSAGES/panero\.mo$|^/usr/share/man/man1/panero\.1\.gz$|^/etc/xdg/panero_kio_isorc$|^/usr/share/knotifications5(/panero\.notifyrc)?$|^/usr/share/dbus-1(/services(/org\.freedesktop\.impl\.portal\.desktop\.panero\.service)?)?$|^/usr/share/xdg-desktop-portal(/portals(/panero\.portal)?)?$|^/usr/share/(applications|metainfo|icons|icons/hicolor|icons/hicolor/[^/]+|icons/hicolor/[^/]+/apps|locale|locale/[^/]+|locale/[^/]+/LC_MESSAGES|man|man/man1|doc|doc/HTML|doc/HTML/[^/]+|kxmlgui5)$'"
+'^/(\.|usr|usr/bin|usr/lib|usr/lib/x86_64-linux-gnu|usr/lib/x86_64-linux-gnu/libexec|usr/share|etc|etc/xdg)$|^/usr/share/lintian(/overrides(/panero)?)?$|^/usr/bin/panero$|/panero(/|$)|^/usr/share/(applications|metainfo|icons/hicolor/[^/]+/apps)/io\.github\.norbcraft\.panero\.|^/usr/share/locale/[^/]+/LC_MESSAGES/panero\.mo$|^/usr/share/man/man1/panero\.1\.gz$|^/etc/xdg/panero_kio_isorc$|^/usr/share/knotifications5(/panero\.notifyrc)?$|^/usr/share/dbus-1(/services(/(org\.freedesktop\.impl\.portal\.desktop\.panero|io\.github\.norbcraft\.panero\.Cloud)\.service)?)?$|^/usr/share/xdg-desktop-portal(/portals(/panero\.portal)?)?$|^/usr/share/(applications|metainfo|icons|icons/hicolor|icons/hicolor/[^/]+|icons/hicolor/[^/]+/apps|locale|locale/[^/]+|locale/[^/]+/LC_MESSAGES|man|man/man1|doc|doc/HTML|doc/HTML/[^/]+|kxmlgui5)$'"
 
 apt_install desktop-file-utils appstream >/dev/null
 # Panero's own rclone and keyring helper (dev/CLOUD-SECURITY-AUDIT.md R1/R2)
@@ -200,6 +200,8 @@ check "panero-portal installed" test -x "$libexec/panero-portal"
 check "panero.portal installed, with an empty UseIn" bash -c "grep -qx 'DBusName=org.freedesktop.impl.portal.desktop.panero' /usr/share/xdg-desktop-portal/portals/panero.portal && grep -qx 'UseIn=' /usr/share/xdg-desktop-portal/portals/panero.portal"
 check "the portal backend's D-Bus activation points at panero-portal" \
   grep -qx "Exec=$libexec/panero-portal" /usr/share/dbus-1/services/org.freedesktop.impl.portal.desktop.panero.service
+check "the dialogs' cloud service starts Panero minimised (D-069)" \
+  grep -qx "Exec=/usr/bin/panero --background" /usr/share/dbus-1/services/io.github.norbcraft.panero.Cloud.service
 check "panero-cloud-key fails cleanly without a keyring" bash -c "! $libexec/panero-cloud-key > /tmp/key.out 2>/tmp/key.err && test ! -s /tmp/key.out"
 check "rclone license and dependency list installed" test -s /usr/share/doc/panero/rclone/COPYING -a -s /usr/share/doc/panero/rclone/dependencies.txt
 # the Win11 icon theme (D-020), light and dark, with its license
@@ -383,9 +385,12 @@ check "apt install ./$OLD_DEB (old version)" apt_install "./$OLD_DEB"
 old_v=$(installed_version); info "installed: $old_v"
 home=$(mktemp -d)
 mkdir -p "$home/.config" && echo -e "[Look&Feel]\nFilelist Icon Size=22" > "$home/.config/panerorc"
-check "apt install ./$NEW_DEB upgrades the package" apt_install "./$NEW_DEB"
-new_v=$(installed_version); info "installed: $new_v"
-check "version changed $old_v -> $new_v and dpkg considers it newer" dpkg --compare-versions "$new_v" gt "$old_v"
+new_v=$(dpkg-deb -f "./$NEW_DEB" Version); down=()
+if dpkg --compare-versions "$new_v" lt "$old_v"; then # only a test build that was never public (D-073)
+    info "a downgrade: apt has to be told"; down=(--allow-downgrades)
+fi
+check "apt install ./$NEW_DEB replaces the package" apt_install "${down[@]}" "./$NEW_DEB"
+check "version changed $old_v -> $new_v" test "$(installed_version)" = "$new_v" -a "$new_v" != "$old_v"
 check "dpkg --verify panero after upgrade" dpkg --verify panero
 check "no Panero file lost in the upgrade" bash -c "dpkg -L panero | while read -r f; do [ -e \"\$f\" ] || { echo missing \$f; exit 1; }; done"
 out=$(run_panero_version); echo "$out" | sed 's/^/    /'

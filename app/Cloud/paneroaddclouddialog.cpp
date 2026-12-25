@@ -116,7 +116,7 @@ public:
         setWindowTitle(i18n("Sign in to %1", service));
         setModal(true);
         auto *layout = new QVBoxLayout(this);
-        layout->addWidget(new QLabel(i18n("<b>Sign in to %1 in your browser...</b>", service.toHtmlEscaped()), this));
+        layout->addWidget(new QLabel(i18n("<b>Sign in to %1 in your browser…</b>", service.toHtmlEscaped()), this));
         auto *text = new QLabel(i18n("Your web browser opens the sign-in page of %1. Check that the address in the browser belongs to %1, "
                                      "sign in there and allow access, then come back here: Panero continues by itself. Panero never sees "
                                      "your password.",
@@ -287,7 +287,7 @@ QList<PaneroAddCloudDialog::Provider> PaneroAddCloudDialog::providers()
         {QStringLiteral("onedrive"), i18n("OneDrive"), {QStringLiteral("goa-account-ms365"), QStringLiteral("goa-account-microsoft"), QStringLiteral("folder-onedrive"), QStringLiteral("onedrive")}, Kind::OAuth},
         {QStringLiteral("dropbox"), i18n("Dropbox"), {QStringLiteral("dropbox"), QStringLiteral("folder-dropbox")}, Kind::OAuth},
         {QStringLiteral("pcloud"), i18n("pCloud"), {QStringLiteral("pcloud"), QStringLiteral("folder-cloud")}, Kind::OAuth},
-        {QStringLiteral("box"), i18n("Box"), {QStringLiteral("box"), QStringLiteral("folder-cloud")}, Kind::OAuth},
+        {QStringLiteral("box"), i18n("Box"), {QStringLiteral("folder-cloud")}, Kind::OAuth},
         {QStringLiteral("webdav"), i18n("Nextcloud / WebDAV"), {QStringLiteral("goa-account-owncloud"), QStringLiteral("nextcloud"), QStringLiteral("folder-cloud")}, Kind::WebDav},
         {QString(), i18n("Import from rclone…"), {QStringLiteral("document-import")}, Kind::Import},
         {QString(), i18n("Other services…"), {QStringLiteral("utilities-terminal")}, Kind::Other},
@@ -304,7 +304,6 @@ PaneroAddCloudDialog::PaneroAddCloudDialog(QWidget *parent)
 
     m_list = new QListWidget(this);
     m_list->setIconSize(QSize(32, 32));
-    m_list->setMinimumWidth(210);
     m_list->setSpacing(2);
     m_providers = providers();
     for (const Provider &p : qAsConst(m_providers)) {
@@ -312,6 +311,9 @@ PaneroAddCloudDialog::PaneroAddCloudDialog(QWidget *parent)
         auto *item = new QListWidgetItem(icon, p.title, m_list);
         item->setData(Qt::UserRole, p.type);
     }
+    // as wide as the longest name, also with a large font
+    m_list->setFixedWidth(qMax(210, m_list->sizeHintForColumn(0) + 2 * (m_list->frameWidth() + m_list->spacing()) + 8));
+    m_list->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     main->addWidget(m_list);
 
     auto *right = new QVBoxLayout;
@@ -336,6 +338,7 @@ PaneroAddCloudDialog::PaneroAddCloudDialog(QWidget *parent)
     m_vendor->addItem(i18n("Other WebDAV server"), QStringLiteral("other"));
     m_url = new QLineEdit(this);
     m_url->setPlaceholderText(QStringLiteral("https://cloud.example.com"));
+    connect(m_url, &QLineEdit::editingFinished, this, &PaneroAddCloudDialog::takeSignInFromAddress);
     m_user = new QLineEdit(this);
     m_password = new QLineEdit(this);
     m_password->setEchoMode(QLineEdit::Password);
@@ -599,7 +602,7 @@ void PaneroAddCloudDialog::updateState()
         else if (exists)
             m_nameHint->setText(i18n("A cloud drive named \"%1\" already exists.", remote));
         else
-            m_nameHint->setText(i18n("Internal name: %1", remote));
+            m_nameHint->setText(remote == m_name->text().trimmed() ? QString() : i18n("rclone knows it as %1.", remote));
         ok = !m_name->text().trimmed().isEmpty() && !exists;
         if (p.kind == Kind::WebDav)
             ok = ok && !m_url->text().trimmed().isEmpty() && !m_user->text().trimmed().isEmpty() && !m_password->text().isEmpty();
@@ -677,6 +680,7 @@ bool PaneroAddCloudDialog::createRemote(const Provider &p, const QString &remote
             PaneroCloudSetup::deleteRemote(remote);
         return false;
     }
+    takeSignInFromAddress();
     const QString vendor = m_vendor->currentData().toString();
     const QString address = PaneroCloudSetup::webDavAddress(m_url->text(), vendor, m_user->text());
     const QUrl url(address);
@@ -697,6 +701,20 @@ bool PaneroAddCloudDialog::createRemote(const Provider &p, const QString &remote
     if (ok)
         m_password->clear();
     return ok;
+}
+
+void PaneroAddCloudDialog::takeSignInFromAddress()
+{
+    QString user, password;
+    const QString address = PaneroCloudUtils::withoutSignIn(m_url->text(), &user, &password);
+    if (address == m_url->text())
+        return;
+    m_url->setText(address);
+    if (!user.isEmpty())
+        m_user->setText(user);
+    if (!password.isEmpty())
+        m_password->setText(password);
+    PaneroSecretStore::wipe(password);
 }
 
 bool PaneroAddCloudDialog::runImport()
@@ -721,16 +739,20 @@ bool PaneroAddCloudDialog::runImport()
             return false;
         }
     }
-    QStringList imported;
+    QStringList imported, skipped;
     QString error;
-    if (!PaneroCloudSetup::importRemotes(names, m_importDelete->isChecked(), &imported, &error)) {
+    if (!PaneroCloudSetup::importRemotes(names, m_importDelete->isChecked(), &imported, &skipped, &error)) {
         m_error->setText(i18n("Could not import: %1", error));
         m_error->animatedShow();
         return false;
     }
     cloud->refreshNow();
     m_created = cloud->entry(QLatin1String("rclone:") + imported.value(0));
-    PaneroMessage::information(this, i18n("Imported: %1", imported.join(QLatin1String(", "))), i18n("Import"));
+    QString said = i18n("Imported: %1", imported.join(QLatin1String(", ")));
+    if (!skipped.isEmpty())
+        said += QLatin1String("\n\n")
+            + i18n("Not imported: %1. This sign-in names a server that is not pCloud's. It is still in your rclone file.", skipped.join(QLatin1String(", ")));
+    PaneroMessage::information(this, said, i18n("Import"));
     return true;
 }
 

@@ -7,6 +7,7 @@
 #include "../app/ImageViewer/paneroimagesimilar.h"
 
 #include <QPainter>
+#include <QTemporaryDir>
 #include <QtTest>
 
 /// Similar photos (PH-8): the hash, the sharpness and the groups.
@@ -18,6 +19,8 @@ private Q_SLOTS:
     void hashes();
     void sharpness();
     void groups();
+    void smallCopiesNeverWin();
+    void oneShotInSeveralFiles();
 };
 
 namespace
@@ -118,6 +121,56 @@ void PaneroImageSimilarTest::groups()
     QCOMPARE(photos.at(PaneroImageSimilar::best(photos, found.at(0))).path, QStringLiteral("b"));
     QCOMPARE(found.at(1).size(), 2);
     QCOMPARE(photos.at(PaneroImageSimilar::best(photos, found.at(1))).path, QStringLiteral("f"));
+}
+
+/// 5-3: a small copy is crisper at the size photos are compared at
+void PaneroImageSimilarTest::smallCopiesNeverWin()
+{
+    const QDateTime t0(QDate(2026, 3, 9), QTime(10, 0, 0));
+    const auto sized = [&t0](const QString &name, const QSize &size, double sharpness) {
+        PaneroImageSimilar::Photo p = photo(name, t0, 1, sharpness);
+        p.size = size;
+        return p;
+    };
+    const QVector<PaneroImageSimilar::Photo> photos{
+        sized(QStringLiteral("/p/mail.jpg"), QSize(800, 600), 412),
+        sized(QStringLiteral("/p/original.jpg"), QSize(3000, 2250), 370),
+        sized(QStringLiteral("/p/web.jpg"), QSize(1600, 1200), 900),
+        sized(QStringLiteral("/p/second.jpg"), QSize(3000, 2200), 380),
+    };
+    const QVector<int> group{0, 1, 2, 3};
+    QCOMPARE(photos.at(PaneroImageSimilar::best(photos, group)).path, QStringLiteral("/p/second.jpg"));
+    QCOMPARE(photos.at(PaneroImageSimilar::best(photos, {0, 1})).path, QStringLiteral("/p/original.jpg"));
+
+    // the same with files
+    QTemporaryDir directory;
+    const QString original = directory.filePath(QStringLiteral("a.jpg"));
+    const QString copy = directory.filePath(QStringLiteral("b.jpg"));
+    const QImage image = blurred(scene(QSize(3000, 2250), QColor(160, 60, 40)).scaled(600, 450)).scaled(3000, 2250, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    QVERIFY(image.save(original, "JPEG", 90));
+    QImage crisp = scene(QSize(800, 600), QColor(160, 60, 40));
+    QVERIFY(crisp.save(copy, "JPEG", 90));
+    const QVector<PaneroImageSimilar::Photo> read{PaneroImageSimilar::analyse(copy), PaneroImageSimilar::analyse(original)};
+    QVERIFY(read.at(0).valid && read.at(1).valid && read.at(0).sharpness > read.at(1).sharpness);
+    QCOMPARE(PaneroImageSimilar::best(read, {0, 1}), 1);
+}
+
+/// 5-3: a RAW file and its camera JPEG, a photo and its edited copy: both stay
+void PaneroImageSimilarTest::oneShotInSeveralFiles()
+{
+    const QDateTime t0(QDate(2026, 3, 9), QTime(10, 0, 0));
+    QVector<PaneroImageSimilar::Photo> photos{
+        photo(QStringLiteral("/p/IMG_1.cr2"), t0, 1, 10),
+        photo(QStringLiteral("/p/IMG_1.jpg"), t0, 1, 20),
+        photo(QStringLiteral("/p/IMG_1-edited.jpg"), t0, 1, 30),
+        photo(QStringLiteral("/p/IMG_1-edited (2).jpg"), t0, 1, 5),
+    };
+    QVERIFY(PaneroImageSimilar::groups(photos).isEmpty()); // one photo, not four
+    photos << photo(QStringLiteral("/p/IMG_2.cr2"), t0.addSecs(1), 1, 2) << photo(QStringLiteral("/p/IMG_2.jpg"), t0.addSecs(1), 1, 3);
+    const auto found = PaneroImageSimilar::groups(photos);
+    QCOMPARE(found.size(), 1);
+    QCOMPARE(found.at(0).size(), 6);
+    QCOMPARE(PaneroImageSimilar::others(photos, found.at(0)), (QStringList{QStringLiteral("/p/IMG_2.cr2"), QStringLiteral("/p/IMG_2.jpg")}));
 }
 
 QTEST_GUILESS_MAIN(PaneroImageSimilarTest)

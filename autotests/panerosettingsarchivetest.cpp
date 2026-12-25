@@ -14,6 +14,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QProcess>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -187,9 +188,9 @@ private Q_SLOTS:
     {
         const QString archive = m_tmp.path() + QStringLiteral("/export.tar.gz");
         QString error;
-        QVERIFY2(writeArchive(archive, collect(m_source), QStringLiteral("0.1.1"), &error), qPrintable(error));
+        QVERIFY2(writeArchive(archive, collect(m_source), QStringLiteral("0.1.1"), Lists::LeaveOut, &error), qPrintable(error));
         QVERIFY(QFileInfo::exists(archive));
-        QVERIFY(!QFileInfo::exists(archive + QStringLiteral(".part")));
+        QCOMPARE(QDir(m_tmp.path()).entryList({QStringLiteral("export*")}, QDir::Files | QDir::Hidden), QStringList{QStringLiteral("export.tar.gz")});
         // no secret in the file
         KCompressionDevice gz(new QFile(archive), true, KCompressionDevice::GZip);
         QVERIFY(gz.open(QIODevice::ReadOnly));
@@ -212,6 +213,102 @@ private Q_SLOTS:
         QCOMPARE(readFile(stageDir + QStringLiteral("/kxmlgui5/panero/paneroui.rc")),
                  QByteArray("<gui version=\"35\" name=\"panero\"/>\n"));
         QVERIFY(!QFileInfo::exists(stageDir + QStringLiteral("/PANERO-SETTINGS.txt")));
+    }
+
+    void onlyTheUserMayReadTheExport() // review 8-17: names of folders and servers are in it
+    {
+#ifdef Q_OS_WIN
+        QSKIP("Windows has no such rights");
+#endif
+        const QString archive = m_tmp.path() + QStringLiteral("/rights.tar.gz");
+        writeFile(archive, "an older export"); // everyone may read this one
+        QFile::setPermissions(archive, QFile::ReadOwner | QFile::WriteOwner | QFile::ReadGroup | QFile::ReadOther);
+        QString error;
+        QVERIFY2(writeArchive(archive, collect(m_source), QStringLiteral("0.1.1"), Lists::LeaveOut, &error), qPrintable(error));
+        QVERIFY(readFile(archive).size() > 100);
+        const QFile::Permissions others = QFile::ReadGroup | QFile::WriteGroup | QFile::ExeGroup | QFile::ReadOther | QFile::WriteOther | QFile::ExeOther;
+        QVERIFY(!(QFile::permissions(archive) & others));
+
+        // a folder that cannot be written to: the message, nothing left
+        const QString missing = m_tmp.path() + QStringLiteral("/not-there/export.tar.gz");
+        QVERIFY(!writeArchive(missing, collect(m_source), QStringLiteral("0.1.1"), Lists::LeaveOut, &error));
+        QVERIFY(!error.isEmpty());
+    }
+
+    void leavesOutWhatTheUserDid() // review 8-11
+    {
+        const QByteArray settings = "[Look&Feel]\nShow Hidden=true\n\n[Panero]\nWay=1\n";
+        const QByteArray personal = "[Look&Feel]\nShow Hidden=true\n\n"
+                                    "[Panero]\nRecent Destinations=/home/me/doctor\nWay=1\n"
+                                    "[Panero Recent]\nUrls=file:///home/me/doctor\n"
+                                    "[Private]\nPopularUrls=file:///home/me/doctor\ncmdline history[$e]=rm doctor\n"
+                                    "[Startup][Left Tab Bar][Tabs][Tab0][History]\nEntrys=file:///home/me/doctor\n"
+                                    "[Text Places]\ndoctor=3\n"
+                                    "[Search]\nContainsText History=doctor\nSearchFor Completion=doctor\n"
+                                    "[PDF]\nRecent Files=/home/me/doctor.pdf\nChooser Folders=/home/me/doctor\n";
+        QCOMPARE(withoutPersonal(settings), settings);
+        const QByteArray kept = withoutPersonal(personal);
+        QVERIFY2(!kept.contains("doctor"), kept.constData());
+        QVERIFY(kept.startsWith(settings));
+
+        Locations source;
+        source.configDir = m_tmp.path() + QStringLiteral("/p/config");
+        source.dataDir = m_tmp.path() + QStringLiteral("/p/share");
+        writeFile(source.configDir + QStringLiteral("/panerorc"), personal);
+        for (const Lists lists : {Lists::LeaveOut, Lists::Include}) {
+            const QString archive = m_tmp.path() + QStringLiteral("/personal.tar.gz");
+            QString error;
+            QVERIFY2(writeArchive(archive, collect(source), QStringLiteral("1"), lists, &error), qPrintable(error));
+            Contents contents;
+            QVERIFY2(readArchive(archive, m_target, &contents, &error), qPrintable(error));
+            const QString stageDir = m_tmp.path() + QStringLiteral("/personal-stage");
+            QVERIFY2(stage(archive, contents, stageDir, &error), qPrintable(error));
+            QCOMPARE(readFile(stageDir + QStringLiteral("/config/panerorc")).contains("doctor"), lists == Lists::Include);
+        }
+    }
+
+    void importKeepsEveryOlderFile() // review 8-12
+    {
+        const QString dir = m_tmp.path() + QStringLiteral("/i"), target = dir + QStringLiteral("/config/panerorc");
+        const QString stageDir = dir + QStringLiteral("/stage");
+        writeFile(target, "mine");
+        const auto import = [&](const QByteArray &data, const QString &limit) {
+            QDir(stageDir).removeRecursively();
+            writeFile(stageDir + QStringLiteral("/config/panerorc"), data);
+            QProcess sh; // with a limit: a disk that is full after a few bytes
+            sh.start(QStringLiteral("/bin/sh"), {QStringLiteral("-c"), limit + QString::fromLatin1(importScript()), QStringLiteral("import"),
+                                                 QStringLiteral("99999999"), QStringLiteral("true"), stageDir,
+                                                 QStringLiteral("config/panerorc"), target});
+            return sh.waitForFinished();
+        };
+        QVERIFY(import("first import", QString()));
+        QCOMPARE(readFile(target), QByteArray("first import"));
+        QVERIFY(import("second import", QString()));
+        QCOMPARE(readFile(target), QByteArray("second import"));
+        QCOMPARE(readFile(target + QStringLiteral(".before-import")), QByteArray("mine"));
+        QCOMPARE(readFile(target + QStringLiteral(".before-import-2")), QByteArray("first import"));
+        QVERIFY(QFileInfo::exists(stageDir + QStringLiteral("/applied")));
+
+        QVERIFY(import(QByteArray(20000, 'x'), QStringLiteral("ulimit -f 4\n")));
+        QCOMPARE(readFile(target), QByteArray("second import"));
+        QCOMPARE(readFile(stageDir + QStringLiteral("/failed")), QByteArray("config/panerorc\n"));
+        QVERIFY(!QFileInfo::exists(target + QStringLiteral(".new")));
+    }
+
+    void importWritesThroughALink()
+    {
+        const QString dir = m_tmp.path() + QStringLiteral("/l"), dotfile = dir + QStringLiteral("/dotfiles/panerorc");
+        const QString target = dir + QStringLiteral("/config/panerorc"), stageDir = dir + QStringLiteral("/stage");
+        writeFile(dotfile, "mine");
+        QVERIFY(QDir().mkpath(dir + QStringLiteral("/config")) && QFile::link(dotfile, target));
+        writeFile(stageDir + QStringLiteral("/config/panerorc"), "imported");
+        QProcess sh;
+        sh.start(QStringLiteral("/bin/sh"), {QStringLiteral("-c"), QString::fromLatin1(importScript()), QStringLiteral("import"),
+                                             QStringLiteral("99999999"), QStringLiteral("true"), stageDir, QStringLiteral("config/panerorc"), target});
+        QVERIFY(sh.waitForFinished());
+        QVERIFY(QFileInfo(target).isSymLink());
+        QCOMPARE(readFile(dotfile), QByteArray("imported"));
+        QCOMPARE(readFile(target + QStringLiteral(".before-import")), QByteArray("mine"));
     }
 
     void acceptsAHandMadeExport()

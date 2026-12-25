@@ -9,10 +9,13 @@
 #include "krarc.h"
 #include "../../app/panerowording.h"
 #include "../../app/defaults.h"
+#include "paneroarchivebus.h"
 
 // QtCore
 #include <QByteArray>
 #include <QCoreApplication>
+#include <QDBusConnection>
+#include <QDBusMessage>
 #include <QDebug>
 #include <QDir>
 #include <QFile>
@@ -20,6 +23,7 @@
 #include <QMimeDatabase>
 #include <QMimeType>
 #include <QRegExp>
+#include <QTemporaryDir>
 #include <QTemporaryFile>
 #include <QTextCodec>
 #include <qplatformdefs.h>
@@ -33,7 +37,6 @@
 #include <kio_version.h>
 
 #include <errno.h>
-#include "../../app/compat.h"
 
 #ifdef Q_OS_WIN
 // Windows _mkdir() has no permission argument
@@ -42,17 +45,12 @@
 #endif
 
 #define MAX_IPC_SIZE           (1024*32)
-#define TRIES_WITH_PASSWORDS   3
 
 // Pseudo plugin class to embed meta data
 class KIOPluginForMetaData : public QObject
 {
     Q_OBJECT
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
     Q_PLUGIN_METADATA(IID "org.kde.kio.worker.krarc" FILE "krarc.json")
-#else
-    Q_PLUGIN_METADATA(IID "org.kde.kio.slave.krarc" FILE "krarc.json")
-#endif
 
 };
 
@@ -117,28 +115,18 @@ extern "C"
 
 #endif // KRARC_ENABLED
 
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
     class DummyWorker : public KIO::WorkerBase
-#else
-    class DummySlave : public KIO::SlaveBase
-#endif
     {
     public:
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
         DummyWorker(const QByteArray &pool_socket, const QByteArray &app_socket) :
                 WorkerBase("kio_krarc", pool_socket, app_socket) {
-#else
-        DummySlave(const QByteArray &pool_socket, const QByteArray &app_socket) :
-                SlaveBase("kio_krarc", pool_socket, app_socket) {
-            error((int)ERR_SLAVE_DEFINED, QString("krarc is disabled."));
-#endif
 
         }
     };
 
     int Q_DECL_EXPORT kdemain(int argc, char **argv) {
         if (argc != 4) {
-            qWarning() << "Usage: kio_krarc  protocol domain-socket1 domain-socket2" << QT_ENDL;
+            qWarning() << "Usage: kio_krarc  protocol domain-socket1 domain-socket2" << Qt::endl;
             exit(-1);
         }
 
@@ -148,26 +136,14 @@ extern "C"
         app.setApplicationName(QStringLiteral("kio_krarc"));
 
 #ifdef KRARC_ENABLED
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
         kio_krarcProtocol worker(argv[2], argv[3]);
-#else
-        kio_krarcProtocol slave(argv[2], argv[3]);
-#endif
 
 #else
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
         DummyWorker worker(argv[2], argv[3]);
-#else
-        DummySlave slave(argv[2], argv[3]);
-#endif
 
 #endif
 
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
         worker.dispatchLoop();
-#else
-        slave.dispatchLoop();
-#endif
 
         return 0;
     }
@@ -176,12 +152,9 @@ extern "C"
 
 #ifdef KRARC_ENABLED
 kio_krarcProtocol::kio_krarcProtocol(const QByteArray &pool_socket, const QByteArray &app_socket)
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
-        : WorkerBase("kio_krarc", pool_socket, app_socket), archiveChanged(true), arcFile(nullptr), extArcReady(false),
-#else
-        : SlaveBase("kio_krarc", pool_socket, app_socket), archiveChanged(true), arcFile(nullptr), extArcReady(false),
-#endif
-        password(QString()), codec(nullptr)
+        : WorkerBase("kio_krarc", pool_socket, app_socket), encrypted(false), namesEncrypted(false), listedEncrypted(false),
+        archiveChanged(true), archiveChanging(false), newArchiveURL(true), noencoding(false), decompressedLen(0), arcFile(nullptr),
+        extArcReady(false), programAsks(false), checked7zEncrypted(false), checked7zNames(false), codec(nullptr)
 {
     KRFUNC;
     KConfigGroup group(&krConf, "General");
@@ -193,13 +166,34 @@ kio_krarcProtocol::kio_krarcProtocol(const QByteArray &pool_socket, const QByteA
         QDir().mkdir(tmpDirPath);
     }
 
-    arcTempDir = tmpDirPath + DIR_SEPARATOR;
-    QString dirName = "krArc" + QDateTime::currentDateTime().toString(Qt::ISODate);
-    dirName.replace(QRegExp(":"), "_");
-    tmpDir.mkdir(dirName);
-    arcTempDir = arcTempDir + dirName + DIR_SEPARATOR;
+    // Panero: a folder of its own for every worker. Two that started in the same second
+    // shared one, and with it the unpacked contents of a package.
+    QTemporaryDir own(tmpDirPath + QStringLiteral("/krArc-XXXXXX"));
+    own.setAutoRemove(false); // ~kio_krarcProtocol does
+    arcTempDir = own.path() + DIR_SEPARATOR;
 
     krArcCodec = new KrArcCodec(QTextCodec::codecForLocale());
+}
+
+/// A call to the Panero that started this worker.
+static QDBusMessage messageToPanero(const char *method)
+{
+    return QDBusMessage::createMethodCall(qEnvironmentVariable(PaneroArchiveBus::NameVariable), QLatin1String(PaneroArchiveBus::ObjectPath),
+                                          QLatin1String(PaneroArchiveBus::Interface), QLatin1String(method));
+}
+
+/// Whether the names of the files in a rar archive are encrypted, too.
+static bool rarNamesEncrypted(const QString &path)
+{
+    QFile file(path);
+    const QByteArray start = file.open(QIODevice::ReadOnly) ? file.read(13) : QByteArray();
+    return start.size() > 10 && start.at(9) == char(0x73) && (start.at(10) & 0x80);
+}
+
+/// What stands before the name of a file that is packed, so that it is never an option of zip.
+static QString packedName(const QString &arcType)
+{
+    return arcType == QLatin1String("zip") ? QStringLiteral("./") : QString();
 }
 
 /* ---------------------------------------------------------------------------------- */
@@ -210,21 +204,64 @@ kio_krarcProtocol::~kio_krarcProtocol()
     KProcess proc;
     proc << fullPathName("rm") << "-rf" << arcTempDir;
     proc.start();
-    proc.waitForFinished();
+    proc.waitForFinished(-1);
+}
+
+bool kio_krarcProtocol::runProgram(KrLinecountingProcess &proc, bool withPassword, bool encodedNames)
+{
+    QByteArray input;
+    if (withPassword && programAsks && !password.isEmpty()) {
+        input = password.toLocal8Bit() + '\n';
+        input += input; // 7z asks twice when it packs
+    }
+    if (encodedNames) {
+        SET_KRCODEC
+        proc.start();
+        RESET_KRCODEC
+    } else {
+        proc.start();
+    }
+    if (!proc.waitForStarted(-1))
+        return false;
+    if (!input.isEmpty())
+        proc.write(input);
+    proc.closeWriteChannel();
+    return proc.waitForFinished(-1); // a big archive takes its time
+}
+
+bool kio_krarcProtocol::zipBy7z() const
+{
+#ifdef Q_OS_WIN
+    return false; // everything is 7z there (setArcFile)
+#else
+    // 7z takes only plain characters for the password of a zip
+    return arcType == QLatin1String("zip") && !password.isEmpty() && !const_cast<kio_krarcProtocol *>(this)->find7zExecutable().isEmpty()
+        && std::all_of(password.cbegin(), password.cend(), [](QChar c) { return c.unicode() >= 0x20 && c.unicode() < 0x7f; });
+#endif
+}
+
+QString kio_krarcProtocol::zipPattern(const QString &name)
+{
+    QString pattern;
+    for (int i = 0; i < name.length(); ++i) {
+        const QChar c = name.at(i);
+        if (c == QLatin1Char('\\'))
+            pattern += QStringLiteral("\\\\");
+        else if (c == QLatin1Char('[') || c == QLatin1Char('*') || c == QLatin1Char('?') || (i == 0 && c == QLatin1Char('-')))
+            pattern += QLatin1Char('[') + c + QLatin1Char(']'); // at the start: not an option
+        else
+            pattern += c;
+    }
+    return pattern;
 }
 
 /* ---------------------------------------------------------------------------------- */
 
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
 KIO::WorkerResult kio_krarcProtocol::checkWriteSupport()
-#else
-bool kio_krarcProtocol::checkWriteSupport()
-#endif
 {
     KRFUNC;
     krConf.reparseConfiguration();
     if (KConfigGroup(&krConf, "kio_krarc").readEntry("EnableWrite", false))
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
         return WorkerResult::pass();
 
     return WorkerResult::fail(ERR_UNSUPPORTED_ACTION,
@@ -234,19 +271,6 @@ bool kio_krarcProtocol::checkWriteSupport()
                                           i18n("krarc: write support is disabled.\n"
                                                "You can enable it on the 'Archives' page in Settings.")));
 }
-#else
-        return true;
-    else {
-        error(ERR_UNSUPPORTED_ACTION,
-              PANERO_TEXT(i18n("Changing files inside archives is switched off.\n"
-                               "Switch it on in Settings › Advanced › Archives (\"Enable Write Support\"), "
-                               "or extract the archive, change the files and compress them again."),
-                          i18n("krarc: write support is disabled.\n"
-                               "You can enable it on the 'Archives' page in Settings.")));
-        return false;
-    }
-}
-#endif
 
 void kio_krarcProtocol::receivedData(KProcess *, QByteArray &d)
 {
@@ -257,29 +281,19 @@ void kio_krarcProtocol::receivedData(KProcess *, QByteArray &d)
     decompressedLen += d.length();
 }
 
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
 KIO::WorkerResult kio_krarcProtocol::mkdir(const QUrl &url, int permissions)
-#else
-void kio_krarcProtocol::mkdir(const QUrl &url, int permissions)
-#endif
 {
     KRFUNC;
     const QString path = getPath(url);
     KRDEBUG(path);
 
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
     const auto writeSupportResult = checkWriteSupport();
     if (!writeSupportResult.success())
         return writeSupportResult;
-#else
-    if (!checkWriteSupport())
-        return;
-#endif
 
     // In case of KIO::mkpath call there is a mkdir call for every path element.
     // Therefore the path all the way up to our archive needs to be checked for existence
     // and reported as success.
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
     if (QDir().exists(path)) {
         return WorkerResult::pass();
     }
@@ -289,36 +303,16 @@ void kio_krarcProtocol::mkdir(const QUrl &url, int permissions)
         return setArcFileResult;
     }
 
-    if (newArchiveURL && !initDirDict(url)) {
-        return WorkerResult::fail(ERR_CANNOT_ENTER_DIRECTORY, path);
+    if (newArchiveURL) {
+        const auto opened = initDirDict(url);
+        if (!opened.success())
+            return opened;
     }
 
     if (putCmd.isEmpty()) {
         return WorkerResult::fail(ERR_UNSUPPORTED_ACTION,
                                   i18n("Creating folders is not supported with %1 archives", arcType));
     }
-#else
-    if (QDir().exists(path)) {
-        finished();
-        return;
-    }
-
-    if (!setArcFile(url)) {
-        error(ERR_CANNOT_ENTER_DIRECTORY, path);
-        return;
-    }
-
-    if (newArchiveURL && !initDirDict(url)) {
-        error(ERR_CANNOT_ENTER_DIRECTORY, path);
-        return;
-    }
-
-    if (putCmd.isEmpty()) {
-        error(ERR_UNSUPPORTED_ACTION,
-              i18n("Creating folders is not supported with %1 archives", arcType));
-        return;
-    }
-#endif
 
     const QString arcFilePath = getPath(arcFile->url());
 
@@ -328,13 +322,12 @@ void kio_krarcProtocol::mkdir(const QUrl &url, int permissions)
 
         if (dirDict.find(arcDir) == dirDict.end())
             addNewDir(arcDir);
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
         return WorkerResult::pass();
-#else
-        finished();
-        return;
-#endif
     }
+
+    const auto asked = needPassword();
+    if (!asked.success())
+        return asked;
 
     QString arcDir  = findArcDirectory(url);
     QString tempDir = arcDir.mid(1) + path.mid(path.lastIndexOf(DIR_SEPARATOR) + 1);
@@ -354,66 +347,44 @@ void kio_krarcProtocol::mkdir(const QUrl &url, int permissions)
 
     // pack the directory
     KrLinecountingProcess proc;
-    proc << putCmd << arcFilePath << localeEncodedString(tempDir);
-    infoMessage(i18n("Creating %1...", url.fileName()));
+    proc << putCmd << arcFilePath << packedName(arcType) + localeEncodedString(tempDir);
+    infoMessage(i18n("Creating %1…", url.fileName()));
     QDir::setCurrent(arcTempDir);
-
-    SET_KRCODEC
-    proc.start();
-    RESET_KRCODEC
-
-    proc.waitForFinished();
+    const bool ran = runProgram(proc, true, true);
 
     // delete the temp directory
     QDir().rmdir(arcTempDir);
 
-    if (proc.exitStatus() != QProcess::NormalExit || !checkStatus(proc.exitCode()))  {
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
+    if (!ran || proc.exitStatus() != QProcess::NormalExit || !checkStatus(proc.exitCode()))  {
         return WorkerResult::fail(ERR_CANNOT_WRITE, path + "\n\n" + proc.getErrorMsg());
-#else
-        error(ERR_CANNOT_WRITE, path + "\n\n" + proc.getErrorMsg());
-        return;
-#endif
     }
 
     //  force a refresh of archive information
-    initDirDict(url, true);
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
+    (void)initDirDict(url, true);
     return WorkerResult::pass();
-#else
-    finished();
-#endif
 
 }
 
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
 KIO::WorkerResult kio_krarcProtocol::put(const QUrl &url, int permissions, KIO::JobFlags flags)
-#else
-void kio_krarcProtocol::put(const QUrl &url, int permissions, KIO::JobFlags flags)
-#endif
 {
     KRFUNC;
     KRDEBUG(getPath(url));
 
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
     const auto writeSupportResult = checkWriteSupport();
     if (!writeSupportResult.success())
         return writeSupportResult;
-#else
-    if (!checkWriteSupport())
-        return;
-#endif
 
     bool overwrite = !!(flags & KIO::Overwrite);
     bool resume = !!(flags & KIO::Resume);
 
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
     const auto setArcFileResult = setArcFile(url);
     if (!setArcFileResult.success()) {
         return setArcFileResult;
     }
-    if (newArchiveURL && !initDirDict(url)) {
-        return WorkerResult::fail(ERR_CANNOT_ENTER_DIRECTORY, getPath(url));
+    if (newArchiveURL) {
+        const auto opened = initDirDict(url);
+        if (!opened.success())
+            return opened;
     }
 
     if (putCmd.isEmpty()) {
@@ -422,26 +393,10 @@ void kio_krarcProtocol::put(const QUrl &url, int permissions, KIO::JobFlags flag
     if (!overwrite && findFileEntry(url)) {
         return WorkerResult::fail(ERR_FILE_ALREADY_EXIST, getPath(url));
     }
-#else
-    if (!setArcFile(url)) {
-        error(ERR_CANNOT_ENTER_DIRECTORY, getPath(url));
-        return;
-    }
-    if (newArchiveURL && !initDirDict(url)) {
-        error(ERR_CANNOT_ENTER_DIRECTORY, getPath(url));
-        return;
-    }
 
-    if (putCmd.isEmpty()) {
-        error(ERR_UNSUPPORTED_ACTION,
-              i18n("Writing to %1 archives is not supported", arcType));
-        return;
-    }
-    if (!overwrite && findFileEntry(url)) {
-        error(ERR_FILE_ALREADY_EXIST, getPath(url));
-        return;
-    }
-#endif
+    const auto asked = needPassword();
+    if (!asked.success())
+        return asked;
 
     QString arcDir  = findArcDirectory(url);
     if (arcDir.isEmpty())
@@ -495,77 +450,47 @@ void kio_krarcProtocol::put(const QUrl &url, int permissions, KIO::JobFlags flag
     ::close(fd);
 
     if (isIncomplete) {
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
         return WorkerResult::fail(ERR_CANNOT_WRITE, getPath(url));
-#else
-        error(ERR_CANNOT_WRITE, getPath(url));
-        return;
-#endif
 
     }
 
     // pack the file
     KrLinecountingProcess proc;
-    proc << putCmd << getPath(arcFile->url()) << localeEncodedString(tempFile);
-    infoMessage(i18n("Packing %1...", url.fileName()));
+    proc << putCmd << getPath(arcFile->url()) << packedName(arcType) + localeEncodedString(tempFile);
+    infoMessage(i18n("Packing %1…", url.fileName()));
     QDir::setCurrent(arcTempDir);
-
-    SET_KRCODEC
-    proc.start();
-    RESET_KRCODEC
-
-    proc.waitForFinished();
+    const bool ran = runProgram(proc, true, true);
 
     // remove the files
     QDir().rmdir(arcTempDir);
 
-    if (proc.exitStatus() != QProcess::NormalExit || !checkStatus(proc.exitCode()))  {
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
+    if (!ran || proc.exitStatus() != QProcess::NormalExit || !checkStatus(proc.exitCode()))  {
         return WorkerResult::fail(ERR_CANNOT_WRITE, getPath(url) + "\n\n" + proc.getErrorMsg());
-#else
-        error(ERR_CANNOT_WRITE, getPath(url) + "\n\n" + proc.getErrorMsg());
-        return;
-#endif
     }
     //  force a refresh of archive information
-    initDirDict(url, true);
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
+    (void)initDirDict(url, true);
     return WorkerResult::pass();
-#else
-    finished();
-#endif
 }
 
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
 KIO::WorkerResult kio_krarcProtocol::get(const QUrl &url)
-#else
-void kio_krarcProtocol::get(const QUrl &url)
-#endif
 {
     KRFUNC;
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
-    return get(url, TRIES_WITH_PASSWORDS);
-#else
-    get(url, TRIES_WITH_PASSWORDS);
-#endif
+    return get(url, false);
 }
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
-KIO::WorkerResult kio_krarcProtocol::get(const QUrl &url, int tries)
-#else
-void kio_krarcProtocol::get(const QUrl &url, int tries)
-#endif
+KIO::WorkerResult kio_krarcProtocol::get(const QUrl &url, bool wrongPassword)
 {
     KRFUNC;
     KRDEBUG(getPath(url));
     bool decompressToFile = false;
 
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
     const auto setArcFileResult = setArcFile(url);
     if (!setArcFileResult.success()) {
         return setArcFileResult;
     }
-    if (newArchiveURL && !initDirDict(url)) {
-        return WorkerResult::fail(ERR_CANNOT_ENTER_DIRECTORY, getPath(url));
+    if (newArchiveURL) {
+        const auto opened = initDirDict(url);
+        if (!opened.success())
+            return opened;
     }
 
     if (getCmd.isEmpty()) {
@@ -579,31 +504,10 @@ void kio_krarcProtocol::get(const QUrl &url, int tries)
     if (KFileItem(*entry, url).isDir()) {
         return WorkerResult::fail(KIO::ERR_IS_DIRECTORY, getPath(url));
     }
-#else
-    if (!setArcFile(url)) {
-        error(ERR_CANNOT_ENTER_DIRECTORY, getPath(url));
-        return;
-    }
-    if (newArchiveURL && !initDirDict(url)) {
-        error(ERR_CANNOT_ENTER_DIRECTORY, getPath(url));
-        return;
-    }
 
-    if (getCmd.isEmpty()) {
-        error(ERR_UNSUPPORTED_ACTION,
-              i18n("Retrieving data from %1 archives is not supported", arcType));
-        return;
-    }
-    UDSEntry* entry = findFileEntry(url);
-    if (!entry) {
-        error(KIO::ERR_DOES_NOT_EXIST, getPath(url));
-        return;
-    }
-    if (KFileItem(*entry, url).isDir()) {
-        error(KIO::ERR_IS_DIRECTORY, getPath(url));
-        return;
-    }
-#endif
+    const auto asked = needPassword(wrongPassword);
+    if (!asked.success())
+        return asked;
 
     KIO::filesize_t expectedSize = KFileItem(*entry, url).size();
     // for RPM files extract the cpio file first
@@ -612,16 +516,10 @@ void kio_krarcProtocol::get(const QUrl &url, int tries)
         cpio << "rpm2cpio" << getPath(arcFile->url(), QUrl::StripTrailingSlash);
         cpio.setStandardOutputFile(arcTempDir + "contents.cpio");
 
-        cpio.start();
-        cpio.waitForFinished();
+        runProgram(cpio);
 
         if (cpio.exitStatus() != QProcess::NormalExit || !checkStatus(cpio.exitCode())) {
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
             return WorkerResult::fail(ERR_CANNOT_READ, getPath(url) + "\n\n" + cpio.getErrorMsg());
-#else
-            error(ERR_CANNOT_READ, getPath(url) + "\n\n" + cpio.getErrorMsg());
-            return;
-#endif
         }
         extArcReady = true;
     }
@@ -631,16 +529,10 @@ void kio_krarcProtocol::get(const QUrl &url, int tries)
         dpkg << cmd << "--fsys-tarfile" << getPath(arcFile->url(), QUrl::StripTrailingSlash);
         dpkg.setStandardOutputFile(arcTempDir + "contents.cpio");
 
-        dpkg.start();
-        dpkg.waitForFinished();
+        runProgram(dpkg);
 
         if (dpkg.exitStatus() != QProcess::NormalExit || !checkStatus(dpkg.exitCode())) {
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
             return WorkerResult::fail(ERR_CANNOT_READ, getPath(url) + "\n\n" + dpkg.getErrorMsg());
-#else
-            error(ERR_CANNOT_READ, getPath(url) + "\n\n" + dpkg.getErrorMsg());
-            return;
-#endif
         }
         extArcReady = true;
     }
@@ -666,70 +558,58 @@ void kio_krarcProtocol::get(const QUrl &url, int tries)
             mimeType(mt.name());
 
         QString escapedFilename = file;
-        if(arcType == "zip") // left bracket needs to be escaped
-            escapedFilename.replace('[', "[[]");
+        if (arcType == "zip" && !programAsks) // unzip reads a pattern
+            escapedFilename = zipPattern(file);
         proc << getCmd << getPath(arcFile->url());
         if (arcType != "gzip" && arcType != "bzip2" && arcType != "lzma" && arcType != "xz") proc << localeEncodedString(escapedFilename);
         connect(&proc, &KrLinecountingProcess::newOutputData, this, &kio_krarcProtocol::receivedData);
         proc.setMerge(false);
     }
-    infoMessage(i18n("Unpacking %1...", url.fileName()));
+    infoMessage(i18n("Unpacking %1…", url.fileName()));
     // change the working directory to our arcTempDir
     QDir::setCurrent(arcTempDir);
 
-    SET_KRCODEC
     proc.setTextModeEnabled(false);
-    proc.start();
-    RESET_KRCODEC
-
     // Wait until the external unpacker has finished
-    if (!proc.waitForFinished(-1)) {
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
+    if (!runProgram(proc, true, true)) {
         return WorkerResult::fail(KIO::ERR_SLAVE_DEFINED,
                                   i18n("An error has happened, related to the external program '%1'. "
                                        "The error message is: '%2'.",
                                        cmd,
                                        proc.errorString()));
-#else
-        error(KIO::ERR_SLAVE_DEFINED, i18n("An error has happened, related to the external program '%1'. "
-                                           "The error message is: '%2'.", cmd, proc.errorString()));
-        return;
-#endif
+    }
+
+    if (arcType == "zip" && programAsks && decompressedLen == 0 && expectedSize > 0 && proc.exitStatus() == QProcess::NormalExit
+        && proc.exitCode() == 0) {
+        // 7z read the names in the archive in another way than unzip, which listed them
+        KrLinecountingProcess unzip;
+        unzip << fullPathName("unzip") << "-p" << "-P" << password << getPath(arcFile->url()) << zipPattern(file);
+        connect(&unzip, &KrLinecountingProcess::newOutputData, this, &kio_krarcProtocol::receivedData);
+        unzip.setMerge(false);
+        runProgram(unzip, false);
     }
 
     if (!extArcReady && !decompressToFile) {
         if (proc.exitStatus() != QProcess::NormalExit || !checkStatus(proc.exitCode()) || (arcType != "bzip2" && arcType != "lzma" && arcType != "xz" && expectedSize != decompressedLen)) {
-            if (encrypted && tries) {
-                invalidatePassword();
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
-                return get(url, tries - 1);
+            if (saysWrongPassword(proc)) {
+                if (decompressedLen == 0)
+                    return get(url, true);
+                // a part of what it is not has gone out already: the next time it is asked again
+                QDBusMessage forget = messageToPanero("forget");
+                forget << arcPath << password;
+                QDBusConnection::sessionBus().call(forget, QDBus::NoBlock);
+                password.clear();
+                return WorkerResult::fail(KIO::ERR_SLAVE_DEFINED, i18n("That is not the password of “%1”.", arcFile->url().fileName()));
             }
             return WorkerResult::fail(KIO::ERR_ACCESS_DENIED, getPath(url) + "\n\n" + proc.getErrorMsg());
-#else
-                get(url, tries - 1);
-                return;
-            }
-            error(KIO::ERR_ACCESS_DENIED, getPath(url) + "\n\n" + proc.getErrorMsg());
-            return;
-#endif
         }
     } else {
         if (proc.exitStatus() != QProcess::NormalExit || !checkStatus(proc.exitCode()) || !QFileInfo::exists(arcTempDir + file)) {
             if (decompressToFile)
                 QFile(arcTempDir + file).remove();
-            if (encrypted && tries) {
-                invalidatePassword();
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
-                return get(url, tries - 1);
-            }
+            if (saysWrongPassword(proc))
+                return get(url, true);
             return WorkerResult::fail(KIO::ERR_ACCESS_DENIED, getPath(url));
-#else
-                get(url, tries - 1);
-                return;
-            }
-            error(KIO::ERR_ACCESS_DENIED, getPath(url));
-            return;
-#endif
         }
         // the following block is ripped from KDE file KIO::Slave
         // $Id: krarc.cpp,v 1.43 2007/01/13 13:39:51 ckarai Exp $
@@ -737,7 +617,6 @@ void kio_krarcProtocol::get(const QUrl &url, int tries)
         QT_STATBUF buff;
         if (QT_LSTAT(_path.data(), &buff) == -1) {
             if (errno == EACCES)
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
                 return WorkerResult::fail(KIO::ERR_ACCESS_DENIED, getPath(url));
             return WorkerResult::fail(KIO::ERR_DOES_NOT_EXIST, getPath(url));
         }
@@ -751,26 +630,6 @@ void kio_krarcProtocol::get(const QUrl &url, int tries)
         if (fd < 0) {
             return WorkerResult::fail(KIO::ERR_CANNOT_OPEN_FOR_READING, getPath(url));
         }
-#else
-                error(KIO::ERR_ACCESS_DENIED, getPath(url));
-            else
-                error(KIO::ERR_DOES_NOT_EXIST, getPath(url));
-            return;
-        }
-        if (S_ISDIR(buff.st_mode)) {
-            error(KIO::ERR_IS_DIRECTORY, getPath(url));
-            return;
-        }
-        if (!S_ISREG(buff.st_mode)) {
-            error(KIO::ERR_CANNOT_OPEN_FOR_READING, getPath(url));
-            return;
-        }
-        int fd = QT_OPEN(_path.data(), O_RDONLY);
-        if (fd < 0) {
-            error(KIO::ERR_CANNOT_OPEN_FOR_READING, getPath(url));
-            return;
-        }
-#endif
         // Determine the mimetype of the file to be retrieved, and emit it.
         // This is mandatory in all slaves (for KRun/BrowserRun to work).
         QMimeDatabase db;
@@ -800,14 +659,8 @@ void kio_krarcProtocol::get(const QUrl &url, int tries)
             if (n == -1) {
                 if (errno == EINTR)
                     continue;
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
                 ::close(fd);
                 return WorkerResult::fail(KIO::ERR_CANNOT_READ, getPath(url));
-#else
-                error(KIO::ERR_CANNOT_READ, getPath(url));
-                ::close(fd);
-                return;
-#endif
             }
             if (n == 0)
                 break; // Finished
@@ -824,37 +677,20 @@ void kio_krarcProtocol::get(const QUrl &url, int tries)
         ::close(fd);
         processedSize(buff.st_size);
 
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
         if (decompressToFile)
             QFile(arcTempDir + file).remove();
         return WorkerResult::pass();
-#else
-        finished();
-
-        if (decompressToFile)
-            QFile(arcTempDir + file).remove();
-        return;
-#endif
     }
     // send empty buffer to mark EOF
     data(QByteArray());
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
     return WorkerResult::pass();
-#else
-    finished();
-#endif
 }
 
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
 KIO::WorkerResult kio_krarcProtocol::del(QUrl const & url, bool isFile)
-#else
-void kio_krarcProtocol::del(QUrl const & url, bool isFile)
-#endif
 {
     KRFUNC;
     KRDEBUG(getPath(url));
 
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
     const auto writeSupportResult = checkWriteSupport();
     if (!writeSupportResult.success())
         return writeSupportResult;
@@ -863,8 +699,10 @@ void kio_krarcProtocol::del(QUrl const & url, bool isFile)
     if (!setArcFileResult.success()) {
         return setArcFileResult;
     }
-    if (newArchiveURL && !initDirDict(url)) {
-        return WorkerResult::fail(ERR_CANNOT_ENTER_DIRECTORY, getPath(url));
+    if (newArchiveURL) {
+        const auto opened = initDirDict(url);
+        if (!opened.success())
+            return opened;
     }
 
     if (delCmd.isEmpty()) {
@@ -876,101 +714,49 @@ void kio_krarcProtocol::del(QUrl const & url, bool isFile)
             return WorkerResult::fail(KIO::ERR_DOES_NOT_EXIST, getPath(url));
         }
     }
-#else
-    if (!checkWriteSupport())
-        return;
 
-    if (!setArcFile(url)) {
-        error(ERR_CANNOT_ENTER_DIRECTORY, getPath(url));
-        return;
+    if (namesEncrypted) {
+        const auto asked = needPassword();
+        if (!asked.success())
+            return asked;
     }
-    if (newArchiveURL && !initDirDict(url)) {
-        error(ERR_CANNOT_ENTER_DIRECTORY, getPath(url));
-        return;
-    }
-
-    if (delCmd.isEmpty()) {
-        error(ERR_UNSUPPORTED_ACTION,
-              i18n("Deleting files from %1 archives is not supported", arcType));
-        return;
-    }
-    if (!findFileEntry(url)) {
-        if ((arcType != "arj" && arcType != "lha") || isFile) {
-            error(KIO::ERR_DOES_NOT_EXIST, getPath(url));
-            return;
-        }
-    }
-#endif
 
     QString file = getPath(url).mid(getPath(arcFile->url()).length() + 1);
     if (!isFile && file.right(1) != DIR_SEPARATOR) {
         if (arcType == "zip") file = file + DIR_SEPARATOR;
     }
     KrLinecountingProcess proc;
-    proc << delCmd << getPath(arcFile->url()) << localeEncodedString(file);
-    infoMessage(i18n("Deleting %1...", url.fileName()));
-
-    SET_KRCODEC
-    proc.start();
-    RESET_KRCODEC
-
-    proc.waitForFinished();
+    proc << delCmd << getPath(arcFile->url()) << (arcType == "zip" ? zipPattern(file) : localeEncodedString(file));
+    infoMessage(i18n("Deleting %1…", url.fileName()));
+    runProgram(proc, true, true);
     if (proc.exitStatus() != QProcess::NormalExit || !checkStatus(proc.exitCode()))  {
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
         return WorkerResult::fail(ERR_CANNOT_WRITE, getPath(url) + "\n\n" + proc.getErrorMsg());
-#else
-        error(ERR_CANNOT_WRITE, getPath(url) + "\n\n" + proc.getErrorMsg());
-        return;
-#endif
 
     }
     //  force a refresh of archive information
-    initDirDict(url, true);
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
+    (void)initDirDict(url, true);
     return WorkerResult::pass();
-#else
-    finished();
-#endif
 
 }
 
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
 KIO::WorkerResult kio_krarcProtocol::stat(const QUrl &url)
-#else
-void kio_krarcProtocol::stat(const QUrl &url)
-#endif
 {
     KRFUNC;
     KRDEBUG(getPath(url));
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
     const auto setArcFileResult = setArcFile(url);
     if (!setArcFileResult.success()) {
         return setArcFileResult;
     }
-    if (newArchiveURL && !initDirDict(url)) {
-        return WorkerResult::fail(ERR_CANNOT_ENTER_DIRECTORY, getPath(url));
+    if (newArchiveURL) {
+        const auto opened = initDirDict(url);
+        if (!opened.success())
+            return opened;
     }
 
     if (listCmd.isEmpty()) {
         return WorkerResult::fail(ERR_UNSUPPORTED_ACTION,
                                   i18n("Accessing files is not supported with %1 archives", arcType));
     }
-#else
-    if (!setArcFile(url)) {
-        error(ERR_CANNOT_ENTER_DIRECTORY, getPath(url));
-        return;
-    }
-    if (newArchiveURL && !initDirDict(url)) {
-        error(ERR_CANNOT_ENTER_DIRECTORY, getPath(url));
-        return;
-    }
-
-    if (listCmd.isEmpty()) {
-        error(ERR_UNSUPPORTED_ACTION,
-              i18n("Accessing files is not supported with %1 archives", arcType));
-        return;
-    }
-#endif
 
     QString path = getPath(url, QUrl::StripTrailingSlash);
     QUrl newUrl = url;
@@ -990,59 +776,34 @@ void kio_krarcProtocol::stat(const QUrl &url)
         if (result.isValid())
             mime = result.name();
         statEntry(KFileItem(QUrl::fromLocalFile(path), mime, buff.st_mode).entry());
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
         return WorkerResult::pass();
-#else
-        finished();
-        return;
-#endif
 
     }
     UDSEntry* entry = findFileEntry(newUrl);
     if (entry) {
         statEntry(*entry);
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
         return WorkerResult::pass();
     }
     return WorkerResult::fail(KIO::ERR_DOES_NOT_EXIST, path);
-#else
-        finished();
-    } else error(KIO::ERR_DOES_NOT_EXIST, path);
-#endif
 }
 
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
 KIO::WorkerResult kio_krarcProtocol::copy(const QUrl &url, const QUrl &dest, int, KIO::JobFlags flags)
-#else
-void kio_krarcProtocol::copy(const QUrl &url, const QUrl &dest, int, KIO::JobFlags flags)
-#endif
 {
     KRDEBUG("source: " << url.path() << " dest: " << dest.path());
 
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
     const auto writeSupportResult = checkWriteSupport();
     if (!writeSupportResult.success())
         return writeSupportResult;
-#else
-    if (!checkWriteSupport())
-        return;
-#endif
 
     bool overwrite = !!(flags & KIO::Overwrite);
 
-    // KDE HACK: opening the password dlg in copy causes error for the COPY, and further problems
-    // that's why encrypted files are not allowed to copy
-    if (!encrypted && dest.isLocalFile())
+    if (dest.isLocalFile())
         do {
             if (url.fileName() != dest.fileName())
                 break;
 
-            if (QTextCodec::codecForLocale()->name() != codec->name())
-                break;
-
             //the file exists and we don't want to overwrite
             if ((!overwrite) && (QFile(getPath(dest)).exists())) {
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
                 return WorkerResult::fail((int)ERR_FILE_ALREADY_EXIST, QString(QFile::encodeName(getPath(dest))));
             };
 
@@ -1050,23 +811,15 @@ void kio_krarcProtocol::copy(const QUrl &url, const QUrl &dest, int, KIO::JobFla
             if (!setArcFileResult.success()) {
                 return setArcFileResult;
             }
-            if (newArchiveURL && !initDirDict(url)) {
-                return WorkerResult::fail(ERR_CANNOT_ENTER_DIRECTORY, getPath(url));
+            if (newArchiveURL) {
+                const auto opened = initDirDict(url);
+                if (!opened.success())
+                    return opened;
             }
-#else
-                error((int)ERR_FILE_ALREADY_EXIST, QString(QFile::encodeName(getPath(dest))));
-                return;
-            };
-
-            if (!setArcFile(url)) {
-                error(ERR_CANNOT_ENTER_DIRECTORY, getPath(url));
-                return;
-            }
-            if (newArchiveURL && !initDirDict(url)) {
-                error(ERR_CANNOT_ENTER_DIRECTORY, getPath(url));
-                return;
-            }
-#endif
+            // a protected file is read with get(), which asks for the password; and the
+            // program would write the name in its own encoding
+            if (encrypted || QTextCodec::codecForLocale()->name() != codec->name())
+                break;
 
             UDSEntry* entry = findFileEntry(url);
             if (copyCmd.isEmpty() || !entry)
@@ -1083,11 +836,7 @@ void kio_krarcProtocol::copy(const QUrl &url, const QUrl &dest, int, KIO::JobFla
 
             QDir::setCurrent(destDir);
 
-            QString escapedFilename = file;
-            if(arcType == "zip") {
-                // left bracket needs to be escaped
-                escapedFilename.replace('[', "[[]");
-            }
+            const QString escapedFilename = arcType == "zip" ? zipPattern(file) : file; // unzip reads a pattern
 
             KrLinecountingProcess proc;
             proc << copyCmd << getPath(arcFile->url(), QUrl::StripTrailingSlash) << escapedFilename;
@@ -1095,75 +844,47 @@ void kio_krarcProtocol::copy(const QUrl &url, const QUrl &dest, int, KIO::JobFla
                 proc.setStandardInputFile("/dev/ptmx");
             proc.setOutputChannelMode(KProcess::SeparateChannels); // without this output redirection has no effect
 
-            infoMessage(i18n("Unpacking %1...", url.fileName()));
-            proc.start();
-            proc.waitForFinished();
+            infoMessage(i18n("Unpacking %1…", url.fileName()));
+            runProgram(proc);
             if (proc.exitStatus() != QProcess::NormalExit || !checkStatus(proc.exitCode()))  {
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
                 return WorkerResult::fail(KIO::ERR_CANNOT_WRITE, getPath(dest, QUrl::StripTrailingSlash) + "\n\n" + proc.getErrorMsg());
-#else
-                error(KIO::ERR_CANNOT_WRITE, getPath(dest, QUrl::StripTrailingSlash) + "\n\n" + proc.getErrorMsg());
-                return;
-#endif
             }
             if (!QFileInfo::exists(getPath(dest, QUrl::StripTrailingSlash))) {
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
                 return WorkerResult::fail(KIO::ERR_CANNOT_WRITE, getPath(dest, QUrl::StripTrailingSlash));
-#else
-                error(KIO::ERR_CANNOT_WRITE, getPath(dest, QUrl::StripTrailingSlash));
-                return;
-#endif
             }
 
             processedSize(KFileItem(*entry, url).size());
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
             QDir::setCurrent(QDir::rootPath());   /* for being able to umount devices after copying*/
             return WorkerResult::pass();
-#else
-            finished();
-            QDir::setCurrent(QDir::rootPath());   /* for being able to umount devices after copying*/
-            return;
-#endif
 
         } while (0);
 
-    if (encrypted)
-        KRDEBUG("ERROR: " << url.path() << " is encrypted.");
     if (!dest.isLocalFile())
         KRDEBUG("ERROR: " << dest.path() << " is not a local file.");
 
     // if the destination is an archive, avoid that get/put is tried instead - which will fail
     if (dest.scheme() == "krarc") {
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
         return WorkerResult::fail(ERR_UNKNOWN, i18n("Copying from archive to archive is not supported."));
-#else
-        error(ERR_UNKNOWN, i18n("Copying from archive to archive is not supported."));
-        return;
-#endif
     }
     // CMD_COPY is no more in KF5 - replaced with 74 value (as stated in https://invent.kde.org/frameworks/kio/-/blob/master/src/core/commands_p.h)
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
     return WorkerResult::fail(ERR_UNSUPPORTED_ACTION, unsupportedActionErrorString("kio_krarc", 74));
-#else
-    error(ERR_UNSUPPORTED_ACTION, unsupportedActionErrorString(mProtocol, 74));
-#endif
 }
 
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
 KIO::WorkerResult kio_krarcProtocol::rename(const QUrl& src, const QUrl& dest, KIO::JobFlags flags)
-#else
-void kio_krarcProtocol::rename(const QUrl& src, const QUrl& dest, KIO::JobFlags flags)
-#endif
 {
     Q_UNUSED(flags);
 
     KRDEBUG("renaming from: " << src.path() << " to: " << dest.path());
     KRDEBUG("command: " << arcPath);
 
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
     const auto writeSupportResult = checkWriteSupport();
     if (!writeSupportResult.success())
         return writeSupportResult;
+
+    // Panero: this worker may have looked at another archive last, or at none
+    const auto setArcFileResult = setArcFile(src);
+    if (!setArcFileResult.success())
+        return setArcFileResult;
 
     if (renCmd.isEmpty()) {
         return WorkerResult::fail(KIO::ERR_CANNOT_RENAME, src.fileName());
@@ -1172,49 +893,27 @@ void kio_krarcProtocol::rename(const QUrl& src, const QUrl& dest, KIO::JobFlags 
     if (src.fileName() == dest.fileName()) {
         return WorkerResult::pass();
     }
-#else
-    if (!checkWriteSupport()) {
-        return;
-    }
 
-    if (renCmd.isEmpty()) {
-        error(KIO::ERR_CANNOT_RENAME, src.fileName());
-        return;
+    if (namesEncrypted) {
+        const auto asked = needPassword();
+        if (!asked.success())
+            return asked;
     }
-
-    if (src.fileName() == dest.fileName()) {
-        return;
-    }
-#endif
 
     KrLinecountingProcess proc;
-    proc << renCmd << arcPath << src.path().remove(arcPath + '/') << dest.path().remove(arcPath + '/');
-    proc.start();
-    proc.waitForFinished();
+    proc << renCmd << arcPath << src.path().mid(arcPath.length() + 1) << dest.path().mid(arcPath.length() + 1);
+    runProgram(proc);
 
     if (proc.exitStatus() != QProcess::NormalExit || !checkStatus(proc.exitCode()))  {
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
         return WorkerResult::fail(KIO::ERR_CANNOT_RENAME, src.fileName());
     }
 
     return WorkerResult::pass();
-#else
-        error(KIO::ERR_CANNOT_RENAME, src.fileName());
-        return;
-    }
-
-    finished();
-#endif
 }
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
 KIO::WorkerResult kio_krarcProtocol::listDir(const QUrl &url)
-#else
-void kio_krarcProtocol::listDir(const QUrl &url)
-#endif
 {
     KRFUNC;
     KRDEBUG(getPath(url));
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
     const auto setArcFileResult = setArcFile(url);
     if (!setArcFileResult.success()) {
         return setArcFileResult;
@@ -1222,16 +921,6 @@ void kio_krarcProtocol::listDir(const QUrl &url)
     if (listCmd.isEmpty()) {
         return WorkerResult::fail(ERR_UNSUPPORTED_ACTION,
                                   i18n("Listing folders is not supported for %1 archives", arcType));
-#else
-    if (!setArcFile(url)) {
-        error(ERR_CANNOT_ENTER_DIRECTORY, getPath(url));
-        return;
-    }
-    if (listCmd.isEmpty()) {
-        error(ERR_UNSUPPORTED_ACTION,
-              i18n("Listing folders is not supported for %1 archives", arcType));
-        return;
-#endif
 
     }
     QString path = getPath(url);
@@ -1243,56 +932,30 @@ void kio_krarcProtocol::listDir(const QUrl &url)
             QUrl redir;
             redir.setPath(getPath(url));
             redirection(redir);
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
             return WorkerResult::pass();
         }
         // maybe it's an archive !
         return WorkerResult::fail(ERR_IS_FILE, path);
     }
-    if (!initDirDict(url)) {
-        return WorkerResult::fail(ERR_CANNOT_ENTER_DIRECTORY, getPath(url));
-    }
-#else
-            finished();
-        } else { // maybe it's an archive !
-            error(ERR_IS_FILE, path);
-        }
-        return;
-    }
-    if (!initDirDict(url)) {
-        error(ERR_CANNOT_ENTER_DIRECTORY, getPath(url));
-        return;
-    }
-#endif
+    const auto opened = initDirDict(url);
+    if (!opened.success())
+        return opened;
 
     QString arcDir = path.mid(getPath(arcFile->url()).length());
     arcDir.truncate(arcDir.lastIndexOf(DIR_SEPARATOR));
     if (arcDir.right(1) != DIR_SEPARATOR) arcDir = arcDir + DIR_SEPARATOR;
 
     if (dirDict.find(arcDir) == dirDict.end()) {
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
         return WorkerResult::fail(ERR_CANNOT_ENTER_DIRECTORY, getPath(url));
-#else
-        error(ERR_CANNOT_ENTER_DIRECTORY, getPath(url));
-        return;
-#endif
 
     }
     UDSEntryList* dirList = dirDict[ arcDir ];
     totalSize(dirList->size());
     listEntries(*dirList);
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
     return WorkerResult::pass();
-#else
-    finished();
-#endif
 }
 
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
 KIO::WorkerResult kio_krarcProtocol::setArcFile(const QUrl &url)
-#else
-bool kio_krarcProtocol::setArcFile(const QUrl &url)
-#endif
 {
     KRFUNC;
     KRDEBUG(url.fileName());
@@ -1316,18 +979,14 @@ bool kio_krarcProtocol::setArcFile(const QUrl &url)
             password.clear();
             extArcReady = false;
             arcFile = newArcFile;
+            listedEncrypted = false;
         } else { // same old file
             delete newArcFile;
             archiveChanged = false;
-            if (encrypted && password.isNull())
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
-                (void)initArcParameters();
-#else
-                initArcParameters();
-#endif
         }
     } else { // it's a new file...
         extArcReady = false;
+        listedEncrypted = false;
 
         // new archive file means new dirDict, too
         dirDict.clear();
@@ -1350,12 +1009,7 @@ bool kio_krarcProtocol::setArcFile(const QUrl &url)
         }
         if (!arcFile) {
             // KRDEBUG("ERROR: " << path << " does not exist.");
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
             return WorkerResult::fail(KIO::ERR_DOES_NOT_EXIST, url.toString());
-#else
-            error(ERR_DOES_NOT_EXIST, path);
-            return false; // file not found
-#endif
 
         }
         currentCharset = metaData("Charset");
@@ -1377,7 +1031,11 @@ bool kio_krarcProtocol::setArcFile(const QUrl &url)
     archiveChanging = (currTime == (time_t)arcFile->time(KFileItem::ModificationTime).toTime_t());
 
     arcPath = getPath(arcFile->url(), QUrl::StripTrailingSlash);
+    namesEncrypted = false;
     arcType = detectArchive(encrypted, arcPath);
+    if (arcType == "rar" && encrypted)
+        namesEncrypted = rarNamesEncrypted(arcPath);
+    encrypted = encrypted || listedEncrypted;
 
     if (arcType == "tbz")
         arcType = "bzip2";
@@ -1404,57 +1062,48 @@ bool kio_krarcProtocol::setArcFile(const QUrl &url)
     return initArcParameters();
 }
 
-bool kio_krarcProtocol::initDirDict(const QUrl &url, bool forced)
+KIO::WorkerResult kio_krarcProtocol::initDirDict(const QUrl &url, bool forced)
 {
     KRFUNC;
     KRDEBUG(getPath(url));
-    // set the archive location
-    //if( !setArcFile(getPath(url)) ) return false;
     // no need to rescan the archive if it's not changed
-        // KRDEBUG("achiveChanged: " << archiveChanged << " forced: " << forced);
-    if (!archiveChanged && !forced) {
-        // KRDEBUG("doing nothing.");
-        return true;
-    }
+    if (!archiveChanged && !forced)
+        return WorkerResult::pass();
 
     extArcReady = false;
 
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
     const auto setArcFileResult = setArcFile(url);
-    if (!setArcFileResult.success()) { /* if the archive was changed refresh the file information */
-        return false;
-    }
-#else
-    if (!setArcFile(url))
-        return false;   /* if the archive was changed refresh the file information */
-#endif
+    if (!setArcFileResult.success()) /* if the archive was changed refresh the file information */
+        return setArcFileResult;
 
-    // write the temp file
-    KrLinecountingProcess proc;
+    // the list goes to a file, which is parsed below
     QTemporaryFile temp;
+    if (!temp.open())
+        return WorkerResult::fail(ERR_CANNOT_ENTER_DIRECTORY, getPath(url));
 
-    // parse the temp file
-    if (!temp.open()) {
-#if KSERVICE_VERSION < QT_VERSION_CHECK(5, 96, 0)
-        error(ERR_CANNOT_READ, temp.fileName());
-#endif
-        return false;
-    }
-
-    if (arcType == "rpm") {
+    for (bool wrong = false;; wrong = true) {
+        if (namesEncrypted) {
+            const auto asked = needPassword(wrong);
+            if (!asked.success()) {
+                leaveArchive();
+                return asked;
+            }
+        }
+        KrLinecountingProcess proc;
         proc << listCmd << arcPath;
         proc.setStandardOutputFile(temp.fileName());
-    } else {
-        proc << listCmd << getPath(arcFile->url(), QUrl::StripTrailingSlash);
-        proc.setStandardOutputFile(temp.fileName());
-    }
-    if (arcType == "ace" && QFile("/dev/ptmx").exists())    // Don't remove, unace crashes if missing!!!
-        proc.setStandardInputFile("/dev/ptmx");
+        if (arcType == "ace" && QFile("/dev/ptmx").exists())    // Don't remove, unace crashes if missing!!!
+            proc.setStandardInputFile("/dev/ptmx");
 
-    proc.setOutputChannelMode(KProcess::SeparateChannels); // without this output redirection has no effect
-    proc.start();
-    proc.waitForFinished();
-    if (proc.exitStatus() != QProcess::NormalExit || !checkStatus(proc.exitCode())) return false;
+        proc.setOutputChannelMode(KProcess::SeparateChannels); // without this output redirection has no effect
+        runProgram(proc);
+        if (proc.exitStatus() == QProcess::NormalExit && checkStatus(proc.exitCode()))
+            break;
+        if (namesEncrypted && saysWrongPassword(proc))
+            continue;
+        leaveArchive();
+        return WorkerResult::fail(ERR_CANNOT_ENTER_DIRECTORY, getPath(url));
+    }
 
     // clear the dir dictionary
     QHashIterator< QString, KIO::UDSEntryList *> lit(dirDict);
@@ -1476,6 +1125,7 @@ bool kio_krarcProtocol::initDirDict(const QUrl &url, bool forced)
 
     char buf[1000];
     QString line;
+    listedEncrypted = false;
 
     int lineNo = 0;
     bool invalidLine = false;
@@ -1497,8 +1147,10 @@ bool kio_krarcProtocol::initDirDict(const QUrl &url, bool forced)
             if (invalidLine)
                 continue;
             else {
-                if (line[0] == '*') // encrypted archives starts with '*'
+                if (line[0] == '*') { // encrypted archives starts with '*'
                     line[0] = ' ';
+                    listedEncrypted = true;
+                }
             }
         }
         if (arcType == "ace") {
@@ -1531,9 +1183,10 @@ bool kio_krarcProtocol::initDirDict(const QUrl &url, bool forced)
     // close and delete our file
     temp.close();
 
+    encrypted = encrypted || listedEncrypted;
     archiveChanged = false;
     // KRDEBUG("done.");
-    return true;
+    return WorkerResult::pass();
 }
 
 QString kio_krarcProtocol::findArcDirectory(const QUrl &url)
@@ -1544,7 +1197,7 @@ QString kio_krarcProtocol::findArcDirectory(const QUrl &url)
     QString path = getPath(url);
     if (path.right(1) == DIR_SEPARATOR) path.truncate(path.length() - 1);
 
-    if (!initDirDict(url)) {
+    if (!initDirDict(url).success()) {
         return QString();
     }
     QString arcDir = path.mid(getPath(arcFile->url()).length());
@@ -1639,12 +1292,7 @@ UDSEntryList* kio_krarcProtocol::addNewDir(const QString& path)
     if (name == "." || name == "..") { // entries with these names wouldn't be displayed
         // don't translate since this is an internal error
         QString err = QString("Cannot handle path: ") + path;
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
         KRDEBUG("ERROR: " << err);
-#else
-        // KRDEBUG("ERROR: " << err);
-        error(KIO::ERR_INTERNAL, err);
-#endif
         exit();
     }
 
@@ -1687,8 +1335,11 @@ void kio_krarcProtocol::parseLine(int lineNo, QString line)
         nextWord(line); nextWord(line);
         // size
         size = nextWord(line).toLong();
-        // ignore the next 2 fields
-        nextWord(line);nextWord(line);
+        // text or binary: "t", "b", in capitals when it is encrypted ("Tx")
+        const QString kind = nextWord(line);
+        listedEncrypted = listedEncrypted || kind.startsWith(QLatin1Char('T')) || kind.startsWith(QLatin1Char('B'));
+        // how it is packed
+        nextWord(line);
         // date & time
         QString d = nextWord(line);
         QDate qdate(d.mid(0, 4).toInt(), d.mid(4, 2).toInt(), d.mid(6, 2).toInt());
@@ -1971,11 +1622,7 @@ void kio_krarcProtocol::parseLine(int lineNo, QString line)
     dir->append(entry);
 }
 
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
 KIO::WorkerResult kio_krarcProtocol::initArcParameters()
-#else
-bool kio_krarcProtocol::initArcParameters()
-#endif
 {
     KRFUNC;
     KRDEBUG("arcType: " << arcType);
@@ -1989,6 +1636,7 @@ bool kio_krarcProtocol::initArcParameters()
     delCmd  = QStringList();
     putCmd  = QStringList();
     renCmd  = QStringList();
+    programAsks = false;
 
     if (arcType == "zip") {
         noencoding = true;
@@ -2007,10 +1655,14 @@ bool kio_krarcProtocol::initArcParameters()
 
         QString a7zExecutable = find7zExecutable();
         if (!a7zExecutable.isEmpty()) {
-            renCmd  << a7zExecutable << "rn";
+            renCmd  << a7zExecutable << "rn" << "-y" << "-spd" << "--";
         }
 
-        if (!getPassword().isEmpty()) {
+        if (zipBy7z()) {
+            programAsks = true;
+            getCmd = QStringList() << a7zExecutable << "e" << "-y" << "-so" << "-spd" << "--";
+            putCmd = QStringList() << a7zExecutable << "a" << "-tzip" << "-y" << "-spd" << "-p" << "--";
+        } else if (!password.isEmpty()) {
             getCmd  << "-P" << password;
             copyCmd << "-P" << password;
             putCmd  << "-P" << password;
@@ -2032,7 +1684,7 @@ bool kio_krarcProtocol::initArcParameters()
             delCmd  << fullPathName("rar") << "d";
             putCmd  << fullPathName("rar") << "-r" << "a";
         }
-        if (!getPassword().isEmpty()) {
+        if (!password.isEmpty()) {
             getCmd  << QString("-p%1").arg(password);
             listCmd << QString("-p%1").arg(password);
             copyCmd << QString("-p%1").arg(password);
@@ -2083,7 +1735,7 @@ bool kio_krarcProtocol::initArcParameters()
         copyCmd << fullPathName("arj") << "-jyov" << "-v" << "e";
         delCmd  << fullPathName("arj") << "d";
         putCmd  << fullPathName("arj") << "-r" << "a";
-        if (!getPassword().isEmpty()) {
+        if (!password.isEmpty()) {
             getCmd  << QString("-g%1").arg(password);
             copyCmd << QString("-g%1").arg(password);
             putCmd  << QString("-g%1").arg(password);
@@ -2102,7 +1754,7 @@ bool kio_krarcProtocol::initArcParameters()
         copyCmd << fullPathName("unace") << "e" << "-o";
         delCmd  = QStringList();
         putCmd  = QStringList();
-        if (!getPassword().isEmpty()) {
+        if (!password.isEmpty()) {
             getCmd  << QString("-p%1").arg(password);
             copyCmd << QString("-p%1").arg(password);
         }
@@ -2117,64 +1769,40 @@ bool kio_krarcProtocol::initArcParameters()
         noencoding = true;
         cmd = find7zExecutable();
         if (cmd.isEmpty()) {
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
             return WorkerResult::fail(KIO::ERR_CANNOT_LAUNCH_PROCESS, {});
-#else
-            return false;
-#endif
         }
 
-        listCmd << cmd << "l" << "-y";
-        getCmd  << cmd << "e" << "-y";
-        copyCmd << cmd << "e" << "-y";
-        delCmd  << cmd << "d" << "-y";
-        putCmd  << cmd << "a" << "-y";
-        renCmd  << cmd << "rn";
-        if (!getPassword().isEmpty()) {
-            getCmd  << QString("-p%1").arg(password);
-            listCmd << QString("-p%1").arg(password);
-            copyCmd << QString("-p%1").arg(password);
-            if (!putCmd.isEmpty()) {
-                putCmd << QString("-p%1").arg(password);
-                delCmd << QString("-p%1").arg(password);
-            }
-        }
+        // -spd and --: a name is a name, not a pattern, a list of names or an option.
+        // 7z asks for the password when it needs one (runProgram); -p alone makes it
+        // encrypt what it adds.
+        programAsks = true;
+        listCmd << cmd << "l" << "-y" << "--";
+        getCmd  << cmd << "e" << "-y" << "-spd" << "--";
+        copyCmd << cmd << "e" << "-y" << "-spd" << "--";
+        delCmd  << cmd << "d" << "-y" << "-spd" << "--";
+        putCmd  << cmd << "a" << "-y" << "-spd";
+        if (!password.isEmpty())
+            putCmd << "-p";
+        putCmd << "--";
+        renCmd  << cmd << "rn" << "-y" << "-spd" << "--";
     }
     // checking if it's an absolute path
 #ifdef Q_OS_WIN
     if (cmd.length() > 2 && cmd[ 0 ].isLetter() && cmd[ 1 ] == ':')
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
         return WorkerResult::pass();
-#else
-        return true;
-#endif
 
 #else
     if (cmd.startsWith(DIR_SEPARATOR))
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
         return WorkerResult::pass();
-#else
-        return true;
-#endif
 
 #endif
     if (QStandardPaths::findExecutable(cmd).isEmpty()) {
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
         KRDEBUG("Failed to find cmd: " << cmd);
         return WorkerResult::fail(
             KIO::ERR_CANNOT_LAUNCH_PROCESS,
             cmd + i18n("\nMake sure that the %1 binary is installed properly on your system.", cmd));
     }
     return WorkerResult::pass();
-#else
-        error(KIO::ERR_CANNOT_LAUNCH_PROCESS,
-              cmd +
-              i18n("\nMake sure that the %1 binary is installed properly on your system.", cmd));
-        KRDEBUG("Failed to find cmd: " << cmd);
-        return false;
-    }
-    return true;
-#endif
 
 }
 
@@ -2191,29 +1819,28 @@ void kio_krarcProtocol::checkIf7zIsEncrypted(bool &encrypted, QString fileName)
     // changes must also be applied to `KrArcHandler::checkIf7zIsEncrypted()`
 
     KRFUNC;
-    if (encryptedArchPath == fileName)
-        encrypted = true;
-    else {  // we try to find whether the 7z archive is encrypted
+    const QFileInfo file(fileName);
+    const QString state = QStringLiteral("%1\n%2\n%3").arg(fileName).arg(file.lastModified().toMSecsSinceEpoch()).arg(file.size());
+    if (checked7z != state) { // we try to find whether the 7z archive is encrypted
         // this is hard as the headers are also compressed
         QString a7zExecutable = find7zExecutable();
         if (a7zExecutable.isEmpty()) {
             return;
         }
 
-        lastData = encryptedArchPath = "";
+        lastData.clear();
+        checked7zEncrypted = checked7zNames = false;
 
         KrLinecountingProcess proc;
         // Note: That command uses information given in a comment from
         // https://stackoverflow.com/questions/5248572/how-do-i-know-if-7zip-used-aes256
-        proc << a7zExecutable << "l" << "-slt" << fileName;
+        proc << a7zExecutable << "l" << "-slt" << "--" << fileName;
         connect(&proc, &KrLinecountingProcess::newOutputData, this, &kio_krarcProtocol::check7zOutputForPassword);
-        proc.start();
-        proc.waitForFinished();
-        encrypted = this->encrypted;
-
-        if (encrypted)
-            encryptedArchPath = fileName;
+        runProgram(proc, false);
+        checked7z = state;
     }
+    encrypted = checked7zEncrypted;
+    namesEncrypted = checked7zNames;
 }
 
 void kio_krarcProtocol::check7zOutputForPassword(KProcess * proc, QByteArray & buf)
@@ -2236,96 +1863,55 @@ void kio_krarcProtocol::check7zOutputForPassword(KProcess * proc, QByteArray & b
         if (line.isEmpty())
             continue;
 
-        if ((line.contains("password") && line.contains("enter"))  ||
-             line == QStringLiteral("encrypted = +")) {
+        // (a file may be called "enter password.txt")
+        const bool names = line.startsWith(QLatin1String("enter password"));
+        if (names || line == QStringLiteral("encrypted = +")) {
             KRDEBUG("Encrypted 7z archive found!");
-            encrypted = true;
+            checked7zEncrypted = true;
+            checked7zNames = names;
             proc->kill();
             return;
         }
     }
 }
 
-void kio_krarcProtocol::invalidatePassword()
+KIO::WorkerResult kio_krarcProtocol::needPassword(bool wrong)
 {
     KRFUNC;
-    KRDEBUG(getPath(arcFile->url(), QUrl::StripTrailingSlash) + DIR_SEPARATOR);
+    if (!encrypted || (!wrong && !password.isEmpty()))
+        return WorkerResult::pass();
 
-    if (!encrypted)
-        return;
-
-    KIO::AuthInfo authInfo;
-    authInfo.caption = i18n("Krarc Password Dialog");
-    authInfo.username = "archive";
-    authInfo.readOnly = true;
-    authInfo.keepPassword = true;
-    authInfo.verifyPath = true;
-    QString fileName = getPath(arcFile->url(), QUrl::StripTrailingSlash);
-    authInfo.url = QUrl::fromLocalFile(ROOT_DIR);
-    authInfo.url.setHost(fileName /*.replace('/','_')*/);
-    authInfo.url.setScheme("krarc");
-
+    // Panero asks, with its own pop-up, and knows the ones given before (D-072)
+    QDBusMessage ask = messageToPanero("password");
+    ask << arcPath << (wrong ? password : QString()) << (metaData(QLatin1String(PaneroArchiveBus::MayAsk)) != QLatin1String("0"));
     password.clear();
-
-    cacheAuthentication(authInfo);
+    const QString name = arcFile->url().fileName();
+    const QDBusMessage reply = QDBusConnection::sessionBus().call(ask, QDBus::Block, INT_MAX); // as long as the user needs
+    const QVariantList answer = reply.type() == QDBusMessage::ReplyMessage ? reply.arguments() : QVariantList();
+    const int what = answer.size() == 2 ? answer.at(0).toInt() : int(PaneroArchiveBus::NotAsked);
+    if (what == PaneroArchiveBus::Cancelled)
+        return WorkerResult::fail(ERR_USER_CANCELED, name);
+    if (what != PaneroArchiveBus::Given || answer.at(1).toString().isEmpty())
+        return WorkerResult::fail(ERR_SLAVE_DEFINED, i18n("“%1” is protected with a password.", name));
+    password = answer.at(1).toString();
+    return initArcParameters(); // the commands with the password
 }
 
-QString kio_krarcProtocol::getPassword()
+bool kio_krarcProtocol::saysWrongPassword(KrLinecountingProcess &proc) const
 {
-    KRFUNC;
-    KRDEBUG("Encrypted: " << encrypted);
+    if (!encrypted || password.isEmpty())
+        return false;
+    // unzip, 7z and unrar say it; arj and unace fail in other words
+    return arcType == "arj" || arcType == "ace"
+        || (proc.getErrorMsg() + proc.getLastOutput()).contains(QLatin1String("password"), Qt::CaseInsensitive);
+}
 
-    if (!password.isNull())
-        return password;
-    if (!encrypted)
-        return (password = "");
-
-    KIO::AuthInfo authInfo;
-    authInfo.caption = i18n("Krarc Password Dialog");
-    authInfo.username = "archive";
-    authInfo.readOnly = true;
-    authInfo.keepPassword = true;
-    authInfo.verifyPath = true;
-    QString fileName = getPath(arcFile->url(), QUrl::StripTrailingSlash);
-    authInfo.url = QUrl::fromLocalFile(ROOT_DIR);
-    authInfo.url.setHost(fileName /*.replace('/','_')*/);
-    authInfo.url.setScheme("krarc");
-
-    if (checkCachedAuthentication(authInfo) && !authInfo.password.isNull()) {
-        // KRDEBUG(authInfo.password);
-        return (password = authInfo.password);
-    }
-
-    authInfo.password.clear();
-
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
-    int errCode = openPasswordDialog(authInfo, i18n("Accessing the file requires a password."));
-    if (!errCode && !authInfo.password.isNull()) {
-        // KRDEBUG(authInfo.password);
-        return (password = authInfo.password);
-    } else {
-        password.clear();
-    }
-#else
-
-#if KIO_VERSION_MINOR >= 24
-    int errCode = openPasswordDialogV2(authInfo, i18n("Accessing the file requires a password."));
-    if (!errCode && !authInfo.password.isNull()) {
-#else
-    if (openPasswordDialog(authInfo, i18n("Accessing the file requires a password.")) && !authInfo.password.isNull()) {
-#endif
-        // KRDEBUG(authInfo.password);
-        return (password = authInfo.password);
-#if KIO_VERSION_MINOR >= 24
-    } else {
-        error(errCode, QString());
-#endif
-    }
-
-#endif
-
-    // KRDEBUG(password);
-    return password;
+void kio_krarcProtocol::leaveArchive()
+{
+    delete arcFile;
+    arcFile = nullptr;
+    password.clear();
+    archiveChanged = true;
 }
 
 QString kio_krarcProtocol::localeEncodedString(QString str)

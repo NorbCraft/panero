@@ -148,6 +148,8 @@ PaneroActivitySource PaneroActivity::cloudOverall() const
         all.state = only.state;
         all.status = only.status;
         all.detail = only.detail;
+        all.actionText = only.actionText;
+        all.action = only.action;
     } else if (!problems.isEmpty()) {
         all.state = PaneroActivitySource::Error;
         all.status = i18n("Needs attention");
@@ -489,8 +491,10 @@ void PaneroActivity::setCloudSource(const PaneroActivitySource &source)
     } else {
         const PaneroActivitySource &old = m_cloud[source.id];
         if (old.label == source.label && old.state == source.state && old.status == source.status && old.detail == source.detail
-            && old.folder == source.folder)
+            && old.folder == source.folder && old.actionText == source.actionText) {
+            m_cloud[source.id].action = source.action; // it may concern another folder now
             return;
+        }
     }
     m_cloud.insert(source.id, source);
     scheduleChanged();
@@ -527,6 +531,16 @@ void PaneroActivity::setTransfer(const PaneroActivityTransfer &transfer)
     }
     m_singles.prepend(transfer);
     scheduleChanged();
+}
+
+QList<PaneroActivityTransfer> PaneroActivity::writing() const
+{
+    QList<PaneroActivityTransfer> result;
+    for (const PaneroActivityTransfer &t : m_singles) {
+        if (t.writes)
+            result.append(t);
+    }
+    return result;
 }
 
 void PaneroActivity::removeTransfer(const QString &key)

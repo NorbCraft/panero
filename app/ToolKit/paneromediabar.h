@@ -135,6 +135,8 @@ protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
+    /// The wheel changes the volume where it is asked for (the Player; not Quick View or Photos).
+    bool volumeScrolls() const;
     void updateTimes();
     QHBoxLayout *m_row;
     int m_leadingCount = 0;

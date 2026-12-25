@@ -146,6 +146,16 @@ k shift+F10
 tw_check "a row has its menu" wait_more "ui: space menu" "$before"
 tw_check "… Show in Panel and Move to Trash" bash -c "grep 'ui: space menu' '$LOG' | tail -1 | grep -q 'menu Show in Panel|Move to Trash\$'"
 k Escape
+# the panel's file keys mean the list while it has the keyboard (review 10-8)
+all=$(find "$S" | LC_ALL=C sort)
+before=$(count 'popup tone=question heading="Move “loose.bin” to the Trash?"')
+k F8
+tw_check "F8 asks about the row of the list" popup_open 'Move “loose.bin” to the Trash?' "$before"
+k Escape
+before=$(count "ui: space file key refused"); popups=$(count "ui: popup")
+k F2 F5 F6 shift+F8 ctrl+c
+tw_check "F2, F5, F6, Shift+F8 and Ctrl+C do nothing there" test "$(count "ui: space file key refused")" = $((before + 5)) -a "$(count "ui: popup")" = "$popups"
+tw_check "… and no file of the panel went away" test "$(find "$S" | LC_ALL=C sort)" = "$all"
 before=$(count 'popup tone=question heading="Move “loose.bin” to the Trash?"')
 k Delete
 tw_check "Delete asks once" popup_open 'Move “loose.bin” to the Trash?' "$before"

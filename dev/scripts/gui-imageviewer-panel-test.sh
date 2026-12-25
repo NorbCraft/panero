@@ -3,13 +3,14 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Test the viewer entry points and cursor return in a disposable Xvfb session.
 set -euo pipefail
+source "$(dirname "$0")/lib/test-env.sh"
 root=$(cd "$(dirname "$0")/../.." && pwd)
 build=$(realpath "${1:-$root/build}")
 stage="${PANERO_TEST_STAGE:-$build/stage}"
 [ -x "$stage/usr/bin/panero" ] || { echo "Stage the app in $stage first." >&2; exit 2; }
 
 profile=$(mktemp -d /tmp/panero-viewer-panel.XXXXXX)
-trap 'chmod u+w "$profile/blocked" 2>/dev/null || true; rm -rf "$profile"' EXIT
+test_on_exit 'chmod u+w "$profile/blocked" 2>/dev/null || true; test_remove "$profile"'
 PANERO_DEV_HOME="$profile" "$root/dev/scripts/dev-seed-config.sh" >/dev/null
 chmod 700 "$profile"
 mkdir -p "$profile"/{data,cache,left,right,multiframe,single,blocked,panero-cloud/fixture}
@@ -215,6 +216,9 @@ xvfb-run -a -s '-screen 0 1400x960x24' dbus-run-session -- bash -euo pipefail -c
     viewer=$(photo red)
     [[ ! -e "$profile/left/green.png" && -f "$profile/left/blue.png" ]]
     echo "PASS  Trash removes only the displayed photo and advances to the next"
+    # the panel has to see the photo go, or its mark is still there after Undo: at once with
+    # a file watcher, within half a second when none is free on this computer
+    sleep 1.2
 
     focus "$viewer"
     key Escape
@@ -227,13 +231,18 @@ xvfb-run -a -s '-screen 0 1400x960x24' dbus-run-session -- bash -euo pipefail -c
     [[ -f "$profile/left/green.png" ]]
     echo "PASS  The file manager Undo restores the Trashed photo"
     key F5
+    wait_window "^Copy" >/dev/null
     "$root/dev/scripts/xfocus-top.sh" >/dev/null
     key Return
-    for _ in $(seq 1 32); do
+    for _ in $(seq 1 80); do
         [[ -f "$profile/right/blue.png" ]] && break
         sleep .15
     done
-    [[ -f "$profile/right/blue.png" && ! -e "$profile/right/green.png" && ! -e "$profile/right/red.png" ]]
+    if ! [[ -f "$profile/right/blue.png" && ! -e "$profile/right/green.png" && ! -e "$profile/right/red.png" ]]; then
+        echo "FAIL  the copy of the marked photo; the other folder has: $(ls "$profile/right" | tr "\n" " ")"
+        grep "ui:" "$profile/panero.log" | tail -25
+        exit 1
+    fi
     echo "PASS  The viewer mark survives closing and is used by file-manager copy"
 
     left_folder() {

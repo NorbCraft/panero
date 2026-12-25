@@ -14,7 +14,7 @@
 #include <QVector>
 
 struct PaneroImageFrame {
-    enum class Status { Ready, NeedsExplicitLoad, TooLarge, Error };
+    enum class Status { Ready, NeedsExplicitLoad, TooLarge, Error, Gone };
 
     Status status = Status::Error;
     QImage image;
@@ -22,6 +22,7 @@ struct PaneroImageFrame {
     QString error;
     QVector<QPair<QImage, int>> animation;
     int loops = 0;
+    QString animationNote; ///< why it shows only its first picture
     int pageCount = 1;
     bool canEdit = false;
     qint64 sourceBytes = -1;
@@ -46,6 +47,7 @@ class PaneroImageDecoder : public QObject
 public:
     explicit PaneroImageDecoder(QObject *parent = nullptr);
     static bool supportsPath(const QString &path);
+    /// @p path was changed: what was read of it, or is being read, is out of date.
     void forget(const QString &path);
 
     /// Size of the preview frame decoded for @p bounds (device pixels):
@@ -87,6 +89,7 @@ private:
     };
 
     void startNext();
+    void dropCached(const QString &path);
     void cacheFrame(const Request &request, const PaneroImageFrame &frame);
     /// True when @p done delivers the image @p wanted asks for.
     static bool covers(const Request &done, const Request &wanted);
@@ -97,6 +100,7 @@ private:
     QVector<CachedFrame> m_cache;
     Request m_active{};
     bool m_running = false;
+    bool m_stale = false; ///< the running decode reads a file that was changed meanwhile
 };
 
 #endif // PANEROIMAGEDECODER_H

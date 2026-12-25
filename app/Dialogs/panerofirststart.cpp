@@ -15,6 +15,7 @@
 #include "../paneroimport.h"
 #include "../paneronavigation.h"
 #include "../paneroonepanel.h"
+#include "../panerorecent.h"
 #ifndef Q_OS_WIN
 #include "../panerodefaultfilemanager.h"
 #include "../panerodefaultprograms.h"
@@ -323,7 +324,7 @@ PaneroFirstStart::PaneroFirstStart(QWidget *parent, bool offerKrusaderImport)
     m_back = new QPushButton(i18n("&Back"), this);
     connect(m_back, &QPushButton::clicked, this, [this]() { goTo(m_pages->currentIndex() - 1); });
     buttons->addWidget(m_back);
-    m_skip = new QPushButton(i18n("&Skip"), this);
+    m_skip = new QPushButton(i18n("&Skip This Step"), this);
     m_skip->setToolTip(i18n("Keep the defaults of this step"));
     connect(m_skip, &QPushButton::clicked, this, &PaneroFirstStart::skip);
     buttons->addWidget(m_skip);
@@ -666,7 +667,7 @@ void PaneroFirstStart::updateState()
     // the first step's Next needs a way of working, unless the Krusader settings bring theirs (Skip keeps the default)
     const bool working = m_pages->currentIndex() == 0;
     m_next->setEnabled(!working || importing || m_cards->checkedButton());
-    m_next->setToolTip(m_next->isEnabled() ? QString() : i18n("Choose how you want to work first, or Skip"));
+    m_next->setToolTip(m_next->isEnabled() ? QString() : i18n("Choose how you want to work first, or Skip This Step"));
 }
 
 void PaneroFirstStart::save()
@@ -711,7 +712,7 @@ void PaneroFirstStart::save()
         }
         if (!leftOut.isEmpty())
             KConfigGroup(krConfig, "Panero Pins").writeEntry("Left Out Defaults", leftOut);
-        PaneroSettings::setShowRecent(m_recent->isChecked());
+        PaneroRecent::setShown(m_recent->isChecked());
         if (m_fromHelp)
             PaneroSettings::applyShowHidden(m_hidden->isChecked());
         else

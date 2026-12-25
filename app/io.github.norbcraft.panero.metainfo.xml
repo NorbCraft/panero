@@ -20,10 +20,26 @@
       <li>Two independent panels with tabs, breadcrumbs, drive selector and a folder tree</li>
       <li>Persistent marks separate from the keyboard cursor; right-click marks, holding the right button opens the context menu</li>
       <li>Compact, adjustable rows with alternating backgrounds and an Extension column</li>
-      <li>Archive handling, remote protocols, search, synchronizer and internal viewer/editor from Krusader</li>
+      <li>Archives as folders, servers, phones and cloud drives (OneDrive, Google Drive, Dropbox and more), search, folder synchronization</li>
+      <li>Quick View, and tools of its own: Panero Photos (viewer, editor, printing), Panero PDF, Panero Player and Panero Text</li>
+      <li>Undo for file operations, with their progress and history under Activity</li>
       <li>Content comparison with KDiff3</li>
     </ul>
   </description>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Two panels, with pins and the folder tree</caption>
+      <image>https://raw.githubusercontent.com/NorbCraft/panero/main/docs/screenshots/details-light.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>The dark appearance</caption>
+      <image>https://raw.githubusercontent.com/NorbCraft/panero/main/docs/screenshots/details-dark.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Photos as thumbnails</caption>
+      <image>https://raw.githubusercontent.com/NorbCraft/panero/main/docs/screenshots/thumbnails.png</image>
+    </screenshot>
+  </screenshots>
   <launchable type="desktop-id">io.github.norbcraft.panero.desktop</launchable>
   <url type="homepage">https://github.com/NorbCraft/panero</url>
   <url type="bugtracker">https://github.com/NorbCraft/panero/issues</url>
@@ -37,79 +53,9 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
-    <release version="0.12.0~dev.1" date="2026-12-22" type="development">
+    <release version="0.5.0" date="2026-12-25">
       <description>
-        <p>Test build: Panero Text, an editor for text, code and Markdown with a preview beside the text; Extract Here into a folder named like the archive; Send by E-mail starts the mail program itself; the Name column can be widened; copying from a phone no longer freezes the window.</p>
-      </description>
-    </release>
-    <release version="0.11.0~dev.1" date="2026-12-22" type="development">
-      <description>
-        <p>Test build: Find in the panel, Find Duplicates, What Takes Space, Recent files, metadata columns, Send by E-mail, Copy Share Link and Extract To in the file manager; a welcome assistant; Panero's Open and Save dialogs for other programs; tabs in Panero PDF.</p>
-      </description>
-    </release>
-    <release version="0.10.0~dev.1" date="2026-12-21" type="development">
-      <description>
-        <p>Test build: Find Similar Photos and Markup in Panero Photos; Fill and Sign in Panero PDF (forms, signatures, highlights and notes); Trim in Panero Player; a phone's folders open quickly; every window in Panero's look; red marks in the tools; Import and Convert and Resize taken out.</p>
-      </description>
-    </release>
-    <release version="0.9.0~dev.1" date="2026-12-19" type="development">
-      <description>
-        <p>Test build: Import from a phone, camera or card; Convert and Resize, a slideshow with videos, star ratings and Paste Edit to Marked Photos in Panero Photos; Multi-Rename by the date taken; a Cloud button beside Activity; Photos opens photos from the first start; videos in full screen on Wayland.</p>
-      </description>
-    </release>
-    <release version="0.8.0~dev.2" date="2026-12-19" type="development">
-      <description>
-        <p>Test build: videos play properly on Wayland in Photos, Quick View and Panero Player (upright phone videos in their true colours); Select Text and Hand in Panero PDF; Panero PDF and Player become the default programs at the first start; the tools' icons in the taskbar; a new copy stays in the Activity button.</p>
-      </description>
-    </release>
-    <release version="0.8.0~dev.1" date="2026-12-18" type="development">
-      <description>
-        <p>Test build: Panero PDF (reading, search, printing, Pages with insert, extract and split, Combine, Create PDF from photos) and Panero Player (videos and music, Quick View plays through it, videos in Photos); Photos saves with Panero's Save popup; Edit in the photo actions; Shift+F8 deletes permanently; a setting for the Activity button.</p>
-      </description>
-    </release>
-    <release version="0.6.0~dev.4" date="2026-12-18" type="development">
-      <description>
-        <p>Test build: Panero Photos with its new look, photo actions in the right-click menu and Quick View, the function keys' Shift commands while Shift is held, the progress window in the pop-up look; Photos opens at its last size.</p>
-      </description>
-    </release>
-    <release version="0.6.0~dev.3" date="2026-12-11" type="development">
-      <description>
-        <p>Test build: a continued copy makes cut-off files whole, packing shows its progress, a failed delete or move to the Trash says why, .deb/.rpm/.war and .gz archives open like folders, Split and Combine in the right-click menu, Add to Queue.</p>
-      </description>
-    </release>
-    <release version="0.6.0~dev.2" date="2026-12-08" type="development">
-      <description>
-        <p>Test build: every question is a Panero pop-up (New Folder, Copy and Move with recent folders, "already there" with Keep Both, Compress, Extract, Split, Checksums, Folder Sizes, Connect to Server, Properties), and Print Photos shows saved files in Panero.</p>
-      </description>
-    </release>
-    <release version="0.6.0~dev.1" date="2026-12-07" type="development">
-      <description>
-        <p>Test build: interrupted copies are offered for continuing at the next start, cancelled packing removes the unfinished archive, questions in Panero's design, and Markdown formatted in Quick View.</p>
-      </description>
-    </release>
-    <release version="0.5.0~dev.5" date="2026-12-08" type="development">
-      <description>
-        <p>Test build: landscape photo sheets print correctly, photos keep clear of the printer's edge, and Print can save its papers as JPEG files.</p>
-      </description>
-    </release>
-    <release version="0.5.0~dev.4" date="2026-12-06" type="development">
-      <description>
-        <p>Test build: choose the name and folder when saving prints and photo sheets, a question before an unsaved photo sheet is closed, and the print sizes also while cropping.</p>
-      </description>
-    </release>
-    <release version="0.5.0~dev.3" date="2026-12-05" type="development">
-      <description>
-        <p>Test build: Print and Photo Sheet in the image viewer, sheets as JPEG files for photo kiosks, the crop for printing as in Edit, and easier window edges on GNOME.</p>
-      </description>
-    </release>
-    <release version="0.5.0~dev.2" date="2026-12-05" type="development">
-      <description>
-        <p>Test build: printing is a mode of the image viewer, with a large crop, real photo lab sizes and no extra margins; the system title bar is back.</p>
-      </description>
-    </release>
-    <release version="0.5.0~dev.1" date="2026-12-05" type="development">
-      <description>
-        <p>Test build: print photos at exact sizes, several on one sheet, as a PDF or as images for a photo printing service.</p>
+        <p>Panero becomes a file manager with a family of tools: Photos, PDF, Player and Text open pictures, PDFs, videos, music and texts in windows that look and work like Panero itself. Find also searches inside documents and shows its results in the panel, duplicates and what takes space are found, a second start uses the window that is open, and other programs can use Panero's Open and Save dialog. Files are written whole or not at all, and unsaved work is offered again after a crash.</p>
       </description>
     </release>
     <release version="0.4.0" date="2026-12-04">
@@ -117,89 +63,14 @@
         <p>The first public beta: a welcome page with four ways of working, Activity with the file operations and cloud transfers and their history, safer deleting, phones as drives, cloud photos in the image viewer, Panero as the default file manager, dragging files into Flatpak apps, columns that follow the window, and an AppImage for other distributions.</p>
       </description>
     </release>
-    <release version="0.4.0~dev.5" date="2026-12-04" type="development">
-      <description>
-        <p>Fixes from the owner's test: phones open again; Panero comes to the front when another application shows a folder; the Activity flyout closes by itself after a copy or move, and its window shows from where to where each operation goes; the delete question shows its whole title; a shorter user guide.</p>
-      </description>
-    </release>
-    <release version="0.4.0~dev.4" date="2026-12-04" type="development">
-      <description>
-        <p>The choices from the look test: the Activity under the toolbar button with the file operations, the cloud uploads and downloads and their history, also in a window; Panero as the default file manager (Settings, Desktop Integration); phones opened through the system first; deleting on a cloud drive always asks; one question for folders that are not empty; dragging files into mail and browser apps from Flatpak.</p>
-      </description>
-    </release>
-    <release version="0.4.0~dev.3" date="2026-12-03" type="development">
-      <description>
-        <p>Fixes from the second beta test and look prototypes: the other panel's selection turns gray, a fourth way of working (one panel, commander), red marks without a check badge, phones by the name they give themselves, more cloud thumbnails in the photo strip, and a new movable question before deleting.</p>
-      </description>
-    </release>
-    <release version="0.4.0~dev.2" date="2026-12-03" type="development">
-      <description>
-        <p>Fixes from the first beta test: the usual blue selection when a click selects, drive buttons on, Compress and Extract on the toolbar, phones by their real names, photos restored by Undo return to the viewer, and failed deletions are reported.</p>
-      </description>
-    </release>
-    <release version="0.4.0~dev.1" date="2026-12-03" type="development">
-      <description>
-        <p>Toward the first public beta: a one-page welcome, clearer wording, Panero Line icons by default, safer deleting, cloud badges on thumbnails, browsing cloud photos in the viewer, and phones in the drive list and sidebar.</p>
-      </description>
-    </release>
     <release version="0.3.0" date="2026-12-03">
       <description>
         <p>A photo editor in the image viewer: light and colour in linear light with Auto Light and Auto Colour, a histogram with handles, Sharpen and noise reduction, a crop tool with straightening, resize, zoom while editing, and saving up to 256 megapixels with the metadata kept.</p>
       </description>
     </release>
-    <release version="0.3.0~dev.6" date="2026-12-03" type="development">
-      <description>
-        <p>The histogram shows one brightness curve again. The 0.3.0 candidate.</p>
-      </description>
-    </release>
-    <release version="0.3.0~dev.5" date="2026-12-02" type="development">
-      <description>
-        <p>Noise reduction, zoom while editing, an RGB histogram, safer scrolling in the editor panel and saving photos up to 256 megapixels.</p>
-      </description>
-    </release>
-    <release version="0.3.0~dev.4" date="2026-12-02" type="development">
-      <description>
-        <p>Auto Light and Auto Colour, histogram handles, Sharpen, smooth straightening, a custom crop ratio, labelled rotate and flip buttons, and turned photos that keep their file date.</p>
-      </description>
-    </release>
-    <release version="0.3.0~dev.3" date="2026-12-02" type="development">
-      <description>
-        <p>A new crop tool that keeps the whole photo visible, Compare instead of Before, resize in percent, saving without the GPS location or with the original file date, and a full screen photo strip below the photo.</p>
-      </description>
-    </release>
-    <release version="0.3.0~dev.2" date="2026-12-02" type="development">
-      <description>
-        <p>Editor preview: new light and colour controls in linear light, fast previews, Resize in pixels, per cent, cm, mm and inches, and the editor stays open on the next photo.</p>
-      </description>
-    </release>
-    <release version="0.3.0~dev.1" date="2026-12-01" type="development">
-      <description>
-        <p>Photo editing with tone, crop, rotate and fixed sizing, plus a configurable viewer toolbar and a persistent properties pane.</p>
-      </description>
-    </release>
     <release version="0.2.0" date="2026-12-02">
       <description>
         <p>A redesigned image viewer: one header bar, direct lossless rotation with undo, large and HiDPI photos, full screen with hiding controls, one save window that keeps quality and metadata, and a double-click back to Panero.</p>
-      </description>
-    </release>
-    <release version="0.2.0~dev.4" date="2026-12-02" type="development">
-      <description>
-        <p>Image viewer fixes from testing: double-click goes back to Panero, full screen with all commands and its own photo strip setting, saved copies in the strip, aligned header buttons.</p>
-      </description>
-    </release>
-    <release version="0.2.0~dev.3" date="2026-12-02" type="development">
-      <description>
-        <p>Image viewer fixes from testing: one save window with full quality and metadata by default, full screen by double or middle click and in Edit, Ctrl+L/Ctrl+R rotation and a status line.</p>
-      </description>
-    </release>
-    <release version="0.2.0~dev.2" date="2026-12-02" type="development">
-      <description>
-        <p>Redesigned image viewer: a header bar, direct lossless rotation with undo, large and HiDPI photos, a photo context menu and an auto-hiding full screen.</p>
-      </description>
-    </release>
-    <release version="0.2.0~dev.1" date="2026-12-01" type="development">
-      <description>
-        <p>Separate image viewer with marking, Trash, image properties, Date Taken sorting and desktop Open With.</p>
       </description>
     </release>
     <release version="0.1.2" date="2026-11-30">
@@ -210,71 +81,6 @@
     <release version="0.1.1" date="2026-11-29">
       <description>
         <p>Bundled Inter and Papirus, top tabs, one-panel mode, a keyboard shortcut overview, and settings export and import.</p>
-      </description>
-    </release>
-    <release version="0.1.0~preview.13" date="2026-11-24" type="development">
-      <description>
-        <p>Quick View in the other panel, copy progress windows with a jobs button, Undo for file operations, one Settings window with a short Quick Settings, drag and drop into Flatpak apps, drive menus, a faster start and many smaller fixes on Linux and Windows.</p>
-      </description>
-    </release>
-    <release version="0.1.0~preview.12" date="2026-11-23" type="development">
-      <description>
-        <p>Windows: Explorer's right-click menu, cloud folders of OneDrive, Google Drive and Dropbox in the sidebar without downloading while browsing, Explorer's offline actions, folder icons fixed and an installer. Drive buttons with letter or icon only and a Network button. Linux: a Windows 11 icon theme option.</p>
-      </description>
-    </release>
-    <release version="0.1.0~preview.11" date="2026-11-22" type="development">
-      <description>
-        <p>Drive buttons above each panel, a built-in Multi-Rename (Ctrl+M) with Total Commander's patterns, the same sort arrows everywhere, and a Windows version built from the same code.</p>
-      </description>
-    </release>
-    <release version="0.1.0~preview.10" date="2026-11-22" type="development">
-      <description>
-        <p>Fixes a freeze while browsing cloud drives when rclone was busy, for example while another program opened files from the drive. Fewer requests to Google Drive and OneDrive.</p>
-      </description>
-    </release>
-    <release version="0.1.0~preview.9" date="2026-11-22" type="development">
-      <description>
-        <p>Smooth cloud browsing: the whole folder list is read in the background, folders never freeze Panero, changes appear by themselves. Optional own Google client ID for a fast Google Drive, folder badges, renaming cloud drives, browsing stops at the drive's top folder.</p>
-      </description>
-    </release>
-    <release version="0.1.0~preview.8" date="2026-11-22" type="development">
-      <description>
-        <p>Much faster browsing of cloud drives, Make Available Offline and Free Up Space for files and folders, Google Docs open in the browser, progress windows while adding and connecting a cloud drive.</p>
-      </description>
-    </release>
-    <release version="0.1.0~preview.7" date="2026-11-22" type="development">
-      <description>
-        <p>OneDrive sign-in works for personal accounts where Microsoft lists a drive that cannot be opened ("ObjectHandle is Invalid"): Panero uses the account's main drive.</p>
-      </description>
-    </release>
-    <release version="0.1.0~preview.6" date="2026-11-21" type="development">
-      <description>
-        <p>Fixes the OneDrive sign-in that stayed at "Waiting for the sign-in to finish", asks OneDrive only for the access shown, and shows the Google Drive and OneDrive icons.</p>
-      </description>
-    </release>
-    <release version="0.1.0~preview.5" date="2026-11-21" type="development">
-      <description>
-        <p>Safe cloud sign-in: Panero's own up-to-date rclone, sign-ins stored encrypted and unlocked by the desktop keyring, real sign-out at the provider, and offline files for cloud drives.</p>
-      </description>
-    </release>
-    <release version="0.1.0~preview.4" date="2026-11-20" type="development">
-      <description>
-        <p>Cloud drives and servers in the sidebar, Quick Settings with icon and folder colour options, progress in the panel, Copy Path and Open Terminal Here, and many fixes.</p>
-      </description>
-    </release>
-    <release version="0.1.0~preview.3" date="2026-11-19" type="development">
-      <description>
-        <p>Modern look with a menu button, one icon-only toolbar, reliable folder tree, zoom between Details and Thumbnails, folder size on Space, active panel colour and selection style options.</p>
-      </description>
-    </release>
-    <release version="0.1.0~preview.2" date="2026-11-18" type="development">
-      <description>
-        <p>Sidebar and toolbar refinements: Trash menu, Details/Thumbnails toggle, resizable pins and folder tree, drag folders to pin.</p>
-      </description>
-    </release>
-    <release version="0.1.0~preview.1" date="2026-11-17" type="development">
-      <description>
-        <p>First preview release, based on Krusader 2.8.1.</p>
       </description>
     </release>
   </releases>

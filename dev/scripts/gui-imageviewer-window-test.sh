@@ -15,13 +15,14 @@
 #
 #   dev/scripts/gui-imageviewer-window-test.sh   (after staging the build)
 set -euo pipefail
+source "$(dirname "$0")/lib/test-env.sh"
 
 root=$(cd "$(dirname "$0")/../.." && pwd)
 stage="${PANERO_TEST_STAGE:-$root/build/stage}"
 [ -x "$stage/usr/bin/panero" ] || { echo "Stage the app in $stage first." >&2; exit 2; }
 command -v gnome-shell >/dev/null || { echo "SKIP  gnome-shell is not installed"; exit 0; }
 profile=$(mktemp -d /tmp/panero-vwin.XXXXXX)
-trap 'fusermount3 -u "$profile/run/doc" 2>/dev/null || fusermount -u "$profile/run/doc" 2>/dev/null || true; rm -rf "$profile"' EXIT
+test_on_exit 'fusermount3 -u "$profile/run/doc" 2>/dev/null || fusermount -u "$profile/run/doc" 2>/dev/null || true; test_remove "$profile"'
 PANERO_DEV_HOME="$profile" "$root/dev/scripts/dev-seed-config.sh" >/dev/null
 mkdir -p "$profile"/{photos,cache,data,run}
 chmod 700 "$profile/run"
@@ -29,7 +30,8 @@ convert -size 640x480 gradient:navy-orange "$profile/photos/a.png"
 convert -size 640x480 gradient:green-yellow "$profile/photos/b.png"
 plugins=$(find "$stage/usr/lib" -type d -path '*/panero/plugins' -print -quit)
 
-env -i PATH=/usr/bin:/bin HOME="$profile" XDG_CONFIG_HOME="$profile/config" XDG_DATA_HOME="$profile/data" \
+test_system_bus "$profile/run"
+env -i PATH="${PATH%%:*}:/usr/bin:/bin" PANERO_TEST_RUN="$PANERO_TEST_RUN" DBUS_SYSTEM_BUS_ADDRESS="$DBUS_SYSTEM_BUS_ADDRESS" HOME="$profile" XDG_CONFIG_HOME="$profile/config" XDG_DATA_HOME="$profile/data" \
     XDG_CACHE_HOME="$profile/cache" XDG_RUNTIME_DIR="$profile/run" LANG=C.UTF-8 \
     XDG_DATA_DIRS="$stage/usr/share:/usr/local/share:/usr/share" PANERO_PLUGIN_DIR="$plugins" \
     PANERO_NO_FIRST_START_ASSISTANT=1 PANERO_NO_WHATS_NEW=1 PANERO_UI_TRACE=1 \
@@ -44,7 +46,7 @@ cleanup() {
     for pid in "${pids[@]}"; do kill "$pid" 2>/dev/null || true; done
     kill "$shell" 2>/dev/null || true
     wait 2>/dev/null || true
-    [[ $status == 0 ]] || { echo "--- app log:" >&2; grep 'ui: photos window' "$profile"/app*.log >&2 || true; }
+    [[ $status == 0 ]] || { echo "--- app log:" >&2; grep 'ui: photos window' "$profile"/app*.log "$profile"/max*.log >&2 || true; }
 }
 trap cleanup EXIT
 for _ in {1..80}; do
@@ -110,10 +112,23 @@ close_window "$w" app2.log
 grep -q "ui: photos window closes $saved maximized=1" "$profile/app2.log" \
     && pass "closed maximized: saved as maximized, the size before kept ($saved)" \
     || fail "saved $(grep -o 'closes .*' "$profile/app2.log")"
+# (five times: GNOME Shell forgets it for about half of the windows that ask before they are shown, 5-10)
+for round in 1 2 3 4 5; do
+    open_photo a.png "max$round.log"; w=$(photo_window a.png)
+    wait_line "$profile/max$round.log" 'ui: photos window opens .* maximized=1' || fail 'not maximized'
+    for _ in {1..20}; do [[ $(size_of "$w") == "$max" ]] && break; sleep .15; done
+    [[ $(size_of "$w") == "$max" ]] || fail "opening $round: the window is $(size_of "$w"), maximized was $max"
+    [[ $round == 5 ]] || { close_window "$w" "max$round.log"
+        grep -q 'ui: photos window closes .* maximized=1' "$profile/max$round.log" || fail "opening $round was not closed maximized"; }
+done
+pass 'the next photo opens maximized, five times in a row'
+# closed at once, before the window manager has done it: still maximized next time
+xdotool windowactivate --sync "$w"; close_window "$w" max5.log
+open_photo a.png quick.log; w=$(photo_window a.png); close_window "$w" quick.log
+grep -q 'ui: photos window closes .* maximized=1' "$profile/quick.log" || fail "closed at once: $(grep -o 'closes .*' "$profile/quick.log")"
 open_photo a.png app3.log; w=$(photo_window a.png)
-wait_line "$profile/app3.log" 'ui: photos window opens .* maximized=1' && pass 'the next photo opens maximized' || fail 'not maximized'
-sleep 1
-[[ $(size_of "$w") == "$max" ]] && pass "the window manager maximized it ($max)" || fail "the window is $(size_of "$w"), maximized was $max"
+for _ in {1..20}; do [[ $(size_of "$w") == "$max" ]] && break; sleep .15; done
+[[ $(size_of "$w") == "$max" ]] && pass "... also after one that was closed at once ($max)" || fail "the window is $(size_of "$w"), maximized was $max"
 # restoring it gives the size from before
 xdotool windowactivate --sync "$w"; sleep .3
 xdotool key super+Down; sleep 1.2

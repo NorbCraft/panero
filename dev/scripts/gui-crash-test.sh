@@ -10,6 +10,7 @@
 #
 #   dev/scripts/gui-crash-test.sh     (after dev/scripts/run-dev.sh has staged a build)
 set -uo pipefail
+source "$(dirname "$0")/lib/test-env.sh"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 OPS="$(mktemp -d /tmp/panero-crash-ops-XXXXXX)"
 DEVHOME="$(mktemp -d /tmp/panero-crash-home-XXXXXX)"
@@ -26,12 +27,7 @@ for i in range(int(sys.argv[2])):
         f.write(os.urandom(2048))
 " "$OPS/L/many" "${PANERO_CRASH_TEST_FILES:-40000}"
 : > "$LOG"
-PASS=0; FAIL=0
-check() { # name, command...
-  local name="$1"; shift
-  if "$@"; then echo "PASS  $name" | tee -a "$LOG"; PASS=$((PASS+1))
-  else echo "FAIL  $name" | tee -a "$LOG"; FAIL=$((FAIL+1)); fi
-}
+CHECK_LOG="$LOG" # (check: lib/test-env.sh)
 
 STAGE="${PANERO_TEST_STAGE:-$ROOT/build/stage}"
 LIBDIR=$(cd "$STAGE/usr/lib" && ls -d */panero | head -1)
@@ -42,9 +38,7 @@ export HOME="$DEVHOME" XDG_CONFIG_HOME="$DEVHOME/config" XDG_DATA_HOME="$DEVHOME
        PANERO_UI_TRACE=1
 JOURNAL="$XDG_STATE_HOME/panero/operations.jsonl"
 mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"; unset WAYLAND_DISPLAY
-DISP=":$((80 + RANDOM % 9))"
-Xvfb "$DISP" -screen 0 1400x900x24 -nolisten tcp >/dev/null 2>&1 & XPID=$!
-sleep 1; export DISPLAY="$DISP"
+source "$ROOT/dev/scripts/lib/xvfb.sh"; start_xvfb 1400x900x24
 
 RUN=0
 start_panero() { # -> APID (dbus-run-session), PPID_PANERO (Panero itself)

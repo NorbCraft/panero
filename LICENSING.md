@@ -6,7 +6,7 @@ This document is a readable overview. The authoritative information is in
 the per-file SPDX headers, in `.reuse/dep5` for files without headers, in the
 license texts in `LICENSES/`, and in the machine-readable Debian copyright
 file `debian/copyright` (installed as `/usr/share/doc/panero/copyright`).
-The tree passes `reuse lint` (REUSE Specification 3.0). The inventory of
+The tree passes `reuse lint` (REUSE Specification 3.0); CI checks it. The inventory of
 bundled assets and runtime dependencies is in
 [`dev/PROVENANCE.md`](dev/PROVENANCE.md).
 
@@ -51,7 +51,7 @@ bundled assets and runtime dependencies is in
 | Colour schemes, keymaps, user action examples, UI layout files | `app/*.color`, `app/*.keymap*`, `app/*.rc`, `app/layout.xml`, `app/useraction_examples.xml` | GPL-2.0-or-later | Krusader Krew; Panero contributors for renamed/edited files |
 | Panero tests, packaging, CI, scripts, user guide, development documents | `autotests/`, `debian/`, `.github/`, `dev/`, `*.md` (incl. `USER-GUIDE.md`) | GPL-2.0-or-later | Panero contributors |
 | Development hand-off material | `dev/archive/handoff/` | GPL-2.0-or-later | Panero project owner (the icon concept image in it is AI generated) |
-| rclone (bundled program for cloud drives, unmodified upstream build) | not in the source tree; pinned in `dev/rclone/` | MIT (`LICENSES/MIT.txt`); the Go modules compiled into it carry their own free licenses (see note 4) | Nick Craig-Wood and the rclone contributors |
+| rclone (bundled program for cloud drives, unmodified upstream build) | not in the source tree; pinned in `dev/rclone/` | MIT (`dev/rclone/COPYING`); the Go modules compiled into it carry their own free licenses (see note 4) | Nick Craig-Wood and the rclone contributors |
 | Papirus icon theme (Linux package: Papirus and Papirus-Dark, files/folders/drives only, unchanged icons; Panero's default file icons) | not in the source tree; release and SHA-256 pinned in `dev/icons/papirus.sha256` | GPL-3.0 (see note 6) | Papirus Development Team |
 | Win11 icon theme (Linux package, an icon option) | not in the source tree; commit and SHA-256 pinned in `dev/icons/win11.sha256` | GPL-3.0 (see note 6) | yeyushengfan258 and contributors |
 | Inter typeface (Linux package: Regular, Italic, SemiBold, Bold, unchanged; Panero's application font) | not in the source tree; release and SHA-256 pinned in `dev/fonts/inter.sha256` | SIL Open Font License 1.1 (see note 6) | The Inter Project Authors (Rasmus Andersson) |
@@ -92,8 +92,9 @@ Notes:
    unmodified as `/usr/lib/x86_64-linux-gnu/libexec/panero/rclone`. Its license
    is in `/usr/share/doc/panero/rclone/COPYING`; the Go modules compiled into
    it (various MIT, BSD, Apache-2.0, MPL-2.0 and similar licenses) are listed
-   in `/usr/share/doc/panero/rclone/dependencies.txt` and in the licenses
-   archive of each release. Its complete source code is at
+   in `/usr/share/doc/panero/rclone/dependencies.txt`, their license texts are
+   in `COPYING-modules.txt` beside it (`dev/rclone/COPYING-modules.txt` here),
+   and both are in the licenses archive of each release. Its complete source code is at
    <https://github.com/rclone/rclone> under the pinned tag.
 
 5. **Bundled 7-Zip (Windows only).** The Windows ZIP and installer contain the
@@ -109,8 +110,8 @@ Notes:
 6. **Bundled icon themes and font (Linux package).** The `.deb` contains the
    Papirus icon theme (default icons of files, folders and drives since 0.1.1,
    D-024; reduced to the folders Panero uses by
-   `dev/scripts/fetch-papirus-icons.sh`, which uses the upstream yellow folder
-   artwork by default in releases after 0.1.1), the
+   `dev/scripts/fetch-papirus-icons.sh`, which uses the upstream blue folder
+   artwork by default, D-027), the
    Win11 icon theme (an option since preview 12, D-020) and the Inter typeface
    (Panero's application font while "Panero's look" is on, D-024). Each is
    downloaded from its upstream release, checked against the SHA-256 pinned in
@@ -124,6 +125,12 @@ Notes:
    <https://github.com/yeyushengfan258/Win11-icon-theme>,
    <https://github.com/rsms/inter>.
 
+7. **libjpeg-turbo.** Panero Photos rotates and crops JPEG photos without
+   losing quality with the TurboJPEG library of Ubuntu's `libturbojpeg0-dev`,
+   which is linked into the program (`/usr/bin/panero`). Its license (IJG,
+   BSD-3-Clause and Zlib parts) is in
+   `/usr/share/doc/panero/libjpeg-turbo/copyright`.
+
 ## License texts
 
 `LICENSES/` holds the full texts of every license used in the tree:
@@ -133,7 +140,6 @@ Notes:
 - `LGPL-3.0-or-later.txt`: GNU Lesser General Public License version 3
 - `FSFAP.txt`: FSF All Permissive License
 - `ISC.txt`: ISC License (Lucide icons)
-- `MIT.txt`: MIT License (bundled rclone)
 
 The Debian package installs them, together with this file, `README.md`,
 `USER-GUIDE.md`, `AUTHORS` and `CREDITS`, in `/usr/share/doc/panero/`. Debian's packaging
@@ -143,12 +149,15 @@ tools compress the larger files there (`.gz`); read them with `zless`.
 
 | Installed file(s) | Built from | License |
 |---|---|---|
-| `/usr/bin/panero` | `app/` + `app/icons/icon-missing.svgz` | GPL-2.0-or-later; contains one LGPL-3.0-or-later icon |
+| `/usr/bin/panero` | `app/` + `app/icons/icon-missing.svgz` | GPL-2.0-or-later; contains one LGPL-3.0-or-later icon, the Lucide icons (ISC) and libjpeg-turbo (note 7) |
 | `/usr/lib/x86_64-linux-gnu/panero/plugins/kf5/kio/kio_krarc.so` | `plugins/krarc/` | GPL-2.0-or-later |
 | `/usr/lib/x86_64-linux-gnu/panero/plugins/kf5/kio/kio_iso.so` | `plugins/iso/` | GPL-2.0-or-later (GPL-2.0 only if note 1 applies) |
 | `/usr/share/panero/`, `/usr/share/kxmlgui5/panero/`, `/etc/xdg/panero_kio_isorc` | `app/`, `plugins/iso/` | GPL-2.0-or-later |
 | `/usr/share/icons/hicolor/*/apps/io.github.norbcraft.panero.*` | `app/icons/panero/` | GPL-2.0-or-later |
-| `/usr/share/applications/io.github.norbcraft.panero.desktop` | `app/` | GPL-2.0-or-later |
+| `/usr/lib/x86_64-linux-gnu/panero/plugins/tools/panero_pdf.so`, `panero_text.so` | `app/PdfTool/`, `app/TextTool/` | GPL-2.0-or-later |
+| `/usr/lib/x86_64-linux-gnu/panero/plugins/tools/panero_player.so`, `/usr/lib/x86_64-linux-gnu/libexec/panero/panero-trim` | `app/Player/` | GPL-2.0-or-later; the plugin links `libmpv2` (GPL-3.0-or-later) |
+| `/usr/lib/x86_64-linux-gnu/libexec/panero/panero-portal`, `/usr/share/xdg-desktop-portal/portals/panero.portal` | `app/Portal/` | GPL-2.0-or-later |
+| `/usr/share/applications/io.github.norbcraft.panero*.desktop`, `/usr/share/dbus-1/services/*panero*.service` | `app/` | GPL-2.0-or-later |
 | `/usr/share/metainfo/io.github.norbcraft.panero.metainfo.xml` | `app/` | FSFAP |
 | `/usr/share/locale/*/LC_MESSAGES/panero.mo` | `po/*/panero.po` | GPL-2.0-or-later |
 | `/usr/share/doc/HTML/*/panero/`, `/usr/share/man/man1/panero.1.gz` | `doc/`, `po/*/docs/` | GFDL-1.1-or-later |
@@ -157,9 +166,9 @@ tools compress the larger files there (`.gz`); read them with `zless`.
 | `/usr/share/panero/icons/Papirus*`, `/usr/share/panero/icons/Win11*` | upstream icon theme releases (note 6) | GPL-3.0 |
 | `/usr/share/panero/fonts/Inter-*.ttf` | upstream Inter release (note 6) | OFL-1.1 |
 
-Apart from rclone (note 4) and the icon themes and font (note 6), nothing else
-is bundled: no third-party libraries and no Qt or KDE plugins other than
-Panero's own two KIO workers.
+Apart from rclone (note 4), the icon themes and the font (note 6) and
+libjpeg-turbo (note 7), nothing else is bundled: no other third-party
+libraries and no Qt or KDE plugins other than Panero's own.
 
 ## Runtime dependencies are not bundled
 
@@ -168,8 +177,7 @@ zlib and libacl from the Ubuntu archive, and uses further Ubuntu packages at
 runtime (for example `kio`, `ktexteditor-katepart`, `breeze-icon-theme`
 and, for the optional KDiff3 installation, the PackageKit D-Bus service of
 `packagekit`; Panero Player and Quick View's audio and video use `libmpv2`
-and FFmpeg's libraries, loaded with the Player's plugin). Panero's look uses Qt's built-in Fusion style; no style,
-theme or font is bundled. These are installed by the package manager as separate
+and FFmpeg's libraries, loaded with the Player's plugin). Panero's look uses Qt's built-in Fusion style. These are installed by the package manager as separate
 packages, each with its own `/usr/share/doc/<package>/copyright`. Their
 licenses (mostly LGPL-2.1/LGPL-3.0, GPL-compatible) are listed in
 [`dev/PROVENANCE.md`](dev/PROVENANCE.md). Their source code is available
@@ -241,7 +249,7 @@ Panero can be inspected with `git log v2.8.1..`.
 
 Krusader was created by Shie Erlich and Rafi Yanai and is developed by the
 Krusader Krew and many contributors and translators (see `AUTHORS`,
-`CREDITS`, the original `README` and the About dialog). Panero keeps all
+`CREDITS`, the original README in `doc/krusader/` and the About dialog). Panero keeps all
 upstream copyright notices, credits, warranty disclaimers and license texts.
 
 Panero's modifications are made by the Panero contributors. Files that

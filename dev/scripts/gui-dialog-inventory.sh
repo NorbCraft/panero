@@ -14,6 +14,7 @@
 # (build/stage). Dialogs are opened through KXmlGui's D-Bus activateAction, so
 # actions without a shortcut are reached too. Pictures: build/dialog-inventory/.
 set -uo pipefail
+source "$(dirname "$0")/lib/test-env.sh"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 OUT="$ROOT/build/dialog-inventory"
 STAGE="${PANERO_TEST_STAGE:-$ROOT/build/stage}"
@@ -142,9 +143,7 @@ for theme in $THEMES; do
   echo older > "$S/Target/notes.txt"; echo secret > "$S/locked.txt"; chmod 000 "$S/locked.txt"
   (cd "$S" && zip -q docs.zip notes.txt report.txt && zip -q -P panero secret.zip report.txt)
   cp "$ROOT/dev/mockups/"*.png "$S/Holiday/" 2>/dev/null || true
-  DISP=":$((70 + RANDOM % 9))"
-  Xvfb "$DISP" -screen 0 1600x1000x24 -nolisten tcp >/dev/null 2>&1 & XPID=$!
-  sleep 1
+  source "$ROOT/dev/scripts/lib/xvfb.sh"; start_xvfb 1600x1000x24
   env HOME="$H" XDG_CONFIG_HOME="$H/config" XDG_DATA_HOME="$H/data" XDG_CACHE_HOME="$H/cache" \
       XDG_RUNTIME_DIR="$H/runtime" XDG_DATA_DIRS="$STAGE/usr/share:/usr/local/share:/usr/share" \
       PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local GIO_USE_VOLUME_MONITOR=unix GVFS_DISABLE_FUSE=1 \

@@ -26,6 +26,7 @@ class QStackedWidget;
 class QToolButton;
 class QTreeWidget;
 class PaneroImageCanvas;
+class QuickHeaderText;
 class QuickTextView;
 class PaneroMarkdownView;
 class QuickPdfView;
@@ -74,6 +75,8 @@ public:
     void loadNow();
     /// Gives the keyboard focus to the content (text, image, list, player).
     void focusContent();
+    /// Beside the files of a dialog: no buttons that open the file in a program.
+    void setOnlyShows();
     /// The content handles Esc itself (find bar open).
     bool wantsEscape() const;
     /// The page on screen: "empty", "waiting", "loading", "image", "text", "folder",
@@ -139,11 +142,11 @@ private:
     std::shared_ptr<std::atomic<bool>> m_cancel;
     bool m_waiting = false;
     bool m_forced = false; ///< a cloud file the user asked to load
+    bool m_onlyShows = false; ///< in a dialog (setOnlyShows)
 
     // header
     QLabel *m_icon = nullptr;
-    QLabel *m_name = nullptr;
-    QLabel *m_details = nullptr;
+    QuickHeaderText *m_title = nullptr; ///< the name and the details
     QToolButton *m_close = nullptr;
     QStackedWidget *m_stack = nullptr;
     QWidget *m_footer = nullptr;

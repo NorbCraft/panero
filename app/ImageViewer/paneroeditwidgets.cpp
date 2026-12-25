@@ -5,6 +5,7 @@
 */
 
 #include "paneroeditwidgets.h"
+#include "../ToolKit/panerocolours.h"
 
 #include <KLocalizedString>
 
@@ -225,7 +226,7 @@ void PaneroSlider::paintEvent(QPaintEvent *)
     const double markX = position(m_default) + 0.5;
     painter.drawLine(QPointF(markX, groove.top() - 6), QPointF(markX, groove.top() - 2));
     const QPointF centre(position(m_value), groove.center().y());
-    const QColor ring = hasFocus() ? palette().color(QPalette::Highlight) : palette().color(QPalette::Mid);
+    const QColor ring = hasFocus() ? palette().color(QPalette::Highlight) : PaneroColours::edge(palette());
     painter.setPen(QPen(ring, hasFocus() ? 2 : 1));
     painter.setBrush(palette().color(enabled ? QPalette::Active : QPalette::Disabled, QPalette::Button));
     painter.drawEllipse(centre, handleRadius, handleRadius);

@@ -10,18 +10,13 @@
 # Clear Recent, Hide Recent and showing it again from a section title's
 # menu. The desktop's list is a file written here; it is never changed.
 set -uo pipefail
+source "$(dirname "$0")/lib/test-env.sh"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 DATA="$(mktemp -d /tmp/panero-recent.XXXXXX)"
 export PANERO_DEV_HOME="$DATA/home"
 DEVHOME="$PANERO_DEV_HOME"
 SHOTS="$ROOT/build/recent-shots"
 rm -rf "$SHOTS"; mkdir -p "$SHOTS"
-PASS=0; FAIL=0
-check() { # name, command...
-  local name="$1"; shift
-  if "$@"; then echo "PASS  $name"; PASS=$((PASS+1))
-  else echo "FAIL  $name"; FAIL=$((FAIL+1)); import -window root "$SHOTS/fail-${name//[^A-Za-z0-9]/_}.png" 2>/dev/null; fi
-}
 shot() { import -window root "$SHOTS/$1.png" 2>/dev/null; }
 
 "$ROOT/dev/scripts/dev-seed-config.sh" >/dev/null
@@ -88,7 +83,7 @@ stop() {
   kill "$APID" 2>/dev/null; sleep 0.5; kill -9 "$APID" 2>/dev/null; wait "$APID" 2>/dev/null
   APID=
 }
-trap 'stop; cp "$RUNLOG" "$ROOT/build/recent-test.log" 2>/dev/null; kill "$XPID" 2>/dev/null; rm -rf "$DATA"' EXIT
+test_on_exit 'stop; cp "$RUNLOG" "$ROOT/build/recent-test.log" 2>/dev/null; kill "$XPID" 2>/dev/null; test_remove "$DATA"'
 
 : > "$RUNLOG"
 dbus-run-session -- bash -c '"$1/usr/bin/panero" --left="$2" --right="$2" & p=$!; echo $p > "$3"; wait $p' \
@@ -135,9 +130,9 @@ check "a click on a recent file shows it in its folder" wait_more "ui: reveal fo
 # Remove from Recent (its right-click menu: Show in Folder, Open, Remove from Recent, …)
 sleep 0.6
 xy=$(place report.pdf)
-[ -n "$xy" ] && click_at "$xy" 3
+check "report.pdf is in Recent" test -n "$xy" && click_at "$xy" 3
 k Down; k Down; k Down; k Return
-check "Remove from Recent takes it out" bash -c "for _ in \$(seq 1 40); do grep -E 'ui: recent [0-9]+:' '$RUNLOG' | tail -1 | grep -Eq '(: |\|)report\.pdf(\||\$)' || exit 0; sleep 0.25; done; exit 1"
+check "… Remove from Recent takes it out" bash -c "for _ in \$(seq 1 40); do grep -E 'ui: recent [0-9]+:' '$RUNLOG' | tail -1 | grep -Eq '(: |\|)report\.pdf(\||\$)' || exit 0; sleep 0.25; done; exit 1"
 
 # Clear Recent (the section's menu: Clear Recent, Hide Recent)
 sleep 0.6
@@ -167,7 +162,7 @@ k Down; k Return
 check "a section title's menu shows it again" wait_more "ui: recent section shown=1" "$before"
 sleep 0.4; shot 05-shown-again
 
-check "the desktop's list was never changed" bash -c "[ \"\$(sha256sum '$XBEL')\" = '$XBEL_SUM' ]"
+check "… the desktop's list was never changed" bash -c "[ \"\$(sha256sum '$XBEL')\" = '$XBEL_SUM' ]"
 
 stop
 check "Panero's history and the setting are kept in panerorc" \

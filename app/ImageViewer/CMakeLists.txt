@@ -42,7 +42,7 @@ endif()
 
 add_library(ImageViewer STATIC paneroimagecanvas.cpp paneroimageviewer.cpp panerophotostrip.cpp paneroimageinfo.cpp
     paneroeditwidgets.cpp paneroeditorpanel.cpp paneroimagevieweredit.cpp
-    paneroprintmode.cpp panerotrashfirst.cpp paneroslideshow.cpp paneroimageviewerrating.cpp
+    paneroprintmode.cpp paneroslideshow.cpp paneroimageviewerrating.cpp
     paneroimageviewerpaste.cpp paneroimageviewersimilar.cpp paneroimagesimilarmode.cpp paneromarkuplayer.cpp)
 target_link_libraries(ImageViewer PUBLIC Qt5::Widgets ImageViewerData ToolKit PRIVATE PaneroToolIdentity Tools Print PaneroSlowPaths Qt5::PrintSupport Qt5::DBus KF5::ConfigCore KF5::I18n KF5::KIOWidgets KF5::WidgetsAddons Qt5::Concurrent)
 
@@ -64,6 +64,8 @@ if(BUILD_TESTING)
     find_package(Qt5Test REQUIRED)
     ecm_add_test(../../autotests/paneroconverttest.cpp LINK_LIBRARIES Qt5::Test ImageViewerData)
     ecm_add_test(../../autotests/paneroimagesimilartest.cpp LINK_LIBRARIES Qt5::Test ImageViewerData)
+    ecm_add_test(../../autotests/paneroeditorpaneltest.cpp LINK_LIBRARIES Qt5::Test ImageViewer)
+    set_tests_properties(paneroeditorpaneltest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
     if(panero_exiv2_target)
         include(ECMAddTests)
         find_package(Qt5Test REQUIRED)

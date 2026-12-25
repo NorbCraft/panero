@@ -13,6 +13,8 @@
 # - Esc returns to the folder; a folder in the results opens it and Back
 #   shows the results again; Quick View shows a result; Delete moves a
 #   result to the Trash and Ctrl+Z brings it back;
+# - Compress packs the results with the folders they lie in;
+# - a middle click on a folder in the results opens it in a new tab;
 # - each panel has its own results; a cloud folder is not searched;
 # - the toolbar's search (action "find") opens Find too.
 #   dev/scripts/gui-search-test.sh   (pictures: build/search-shots)
@@ -203,6 +205,22 @@ k alt+Left
 tw_check "Back shows the results again" wait_more "ui: panel left shows virt:" "$before"
 sleep 0.6
 tw_shot 06-back
+# Compress what was found: it lies in several folders, the archive keeps them (review 1-13)
+left_panel; k ctrl+a; before=$(count "ui: popup tone=")
+k alt+shift+p
+if wait_more "ui: popup tone=" "$before" 12; then sleep 0.4; toTop; k ctrl+a; xdotool type --delay 40 found; tw_shot 07-compress; k Return; fi
+tw_check "Compress in the results packs what was found" bash -c "for _ in \$(seq 1 40); do [ -s '$TW_HOME/found.zip' ] && exit 0; sleep 0.25; done; exit 1"
+tw_check "… with the folders it lies in" bash -c \
+  "list=\$(unzip -Z1 '$TW_HOME/found.zip' 2>/dev/null); for f in 'Holiday Pictures/' 'Photos/holiday 2025.jpg' a/b/c/holiday-deep.txt; do grep -qxF \"\$f\" <<< \"\$list\" || exit 1; done"
+left_panel; act "unselect all"
+# a middle click on the folder in the results: a tab with that folder (review 8-8)
+hy=$(grep "ui: columns view" "$LOG" | tail -1 | sed -n 's/.* y=\([0-9]*\).*/\1/p')
+before=$(count "ui: panel left shows file://$F/Holiday Pictures ok=1"); virt=$(count "ui: panel left shows virt:")
+xdotool mousemove $((W_X + 320)) $((${hy:-0} + 66)); sleep 0.2; xdotool click 2
+tw_check "A middle click on a folder in the results opens it in a new tab" \
+  wait_more "ui: panel left shows file://$F/Holiday Pictures ok=1" "$before"
+sleep 0.6; tw_shot 06b-middle
+k ctrl+w; wait_more "ui: panel left shows virt:" "$virt" 8; left_panel
 
 # --- the Name column grows past the panel, to read long names (owner, p30-dev1) ---------------
 leftcols() { grep "ui: columns view" "$LOG" | awk -v mid=$((W_X + W_WIDTH / 2)) '{split($4, a, "="); if (a[2] < mid) l = $0} END {print l}'; }
@@ -216,8 +234,10 @@ if [ -n "$hx" ] && [ -n "$n0" ]; then
 fi
 c1=$(leftcols)
 echo "      before: $c0"; echo "      after:  $c1"
-tw_check "dragging the Name column's edge widens it past the panel" \
-  bash -c "[ '$(field name <<<"$c1")' -gt $((${n0:-0} + 250)) ] && [ '$(field sum <<<"$c1")' -gt '$(field width <<<"$c1")' ]"
+# only the room its longest name needs (owner, 0.12.0~dev.1: "not overly dimensioned"): these
+# names are short, so the drag to the right end must not push the other columns out
+tw_check "the Name column can be widened, not further than its longest name" \
+  bash -c "[ '$(field name <<<"$c1")' -ge '${n0:-99999}' ] && [ '$(field sum <<<"$c1")' = '$(field width <<<"$c1")' ]"
 tw_shot 06b-name-wide
 
 guard
@@ -245,6 +265,35 @@ left_panel; k BackSpace; sleep 0.6
 before=$(count "ui: search opened")
 act "find"
 tw_check "the toolbar's search (find) opens Find" wait_more "ui: search opened" "$before"
+k Escape
+
+# --- the keys of the field change the text, never the files (review 8-1) -----------------
+trashed() { ls "$XDG_DATA_HOME/Trash/files" 2>/dev/null | wc -l; }
+words() { lastline "ui: search started" | sed 's/^.*words="\(.*\)" subfolders=.*$/\1/'; }
+mkdir -p "$F/Keys/sub"; for n in 1 2 3; do echo $n > "$F/Keys/sub/report $n.txt"; done; echo x > "$F/Keys/first.txt"
+left_panel; k ctrl+l; k ctrl+a; xdotool type --delay 30 "$F/Keys"; k Return
+wait_more "ui: panel left shows file://$F/Keys ok=1" 0; sleep 0.6
+left_panel; k End; trash_before=$(trashed)
+k ctrl+f; xdotool type --delay 60 "xreport"; k Home Delete; sleep 0.8
+tw_check "Del in the Find field takes no file" test "$(trashed)" = "$trash_before" -a -e "$F/Keys/first.txt"
+before=$(count "ui: search done")
+k Return
+tw_check "… but the letter after the cursor" search "$before" "found=3 "
+tw_check "… the word is report" test "$(words)" = report
+before=$(count "ui: search done")
+k ctrl+a Delete; sleep 1
+tw_shot 08-cleared
+tw_check "after a search, Ctrl+A and Del clear the field, not the results" \
+  test "$(trashed)" = "$trash_before" -a "$(ls "$F/Keys/sub" | wc -l)" = 3
+xdotool type --delay 60 'fir`'; k Insert BackSpace Return
+tw_check "… a new word can be typed at once, \` and Insert included" search "$before" "found=1 "
+tw_check "… the word is fir" test "$(words)" = fir
+k Down; before=$(count "ui: search left"); k Return
+tw_check "Down goes into the results" wait_more "ui: panel left shows virt:" 0
+k Escape
+left_panel; k ctrl+l; k ctrl+a; xdotool type --delay 30 "$F/Keys"; k Return; sleep 1
+left_panel; k Home; xdotool type --delay 60 "first"; sleep 0.4; k Left Left Delete; sleep 0.8
+tw_check "Del in the quick search takes no file either" test "$(trashed)" = "$trash_before" -a -e "$F/Keys/first.txt"
 k Escape
 
 cp "$LOG" "$TW_ROOT/build/search-test.log" 2>/dev/null

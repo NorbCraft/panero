@@ -30,9 +30,8 @@ RadialMap::Widget::Widget(QWidget *parent)
         , m_tip(QFontMetrics(font()).height())     //needs to know cursor height
         , m_rootSegment(nullptr)   //TODO we don't delete it, *shrug*
 {
-    QPalette pal = palette();
-    pal.setColor(backgroundRole(), Qt::white);
-    setPalette(pal);
+    setBackgroundRole(QPalette::Base);
+    setAutoFillBackground(true);
 
     connect(this, &Widget::created, this, &Widget::sendFakeMouseEvent);
     connect(this, &Widget::created, this, QOverload<>::of(&Widget::update));

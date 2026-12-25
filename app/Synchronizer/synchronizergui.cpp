@@ -7,6 +7,7 @@
 
 #include "synchronizergui.h"
 #include "../Dialogs/paneromessage.h"
+#include "../ToolKit/paneromaximized.h"
 #include "../krglobal.h"
 #include "../filelisticon.h"
 #include "../defaults.h"
@@ -14,13 +15,14 @@
 #include "../Panel/listpanel.h"
 #include "../Panel/panelfunc.h"
 #include "../FileSystem/krpermhandler.h"
-#include "../KViewer/krviewer.h"
+#include "../panerofileopener.h"
 #include "../Dialogs/krspwidgets.h"
 #include "../FileSystem/krquery.h"
 #include "../krservices.h"
 #include "../krslots.h"
 #include "synchronizedialog.h"
 #include "feedtolistboxdialog.h"
+#include "../Dialogs/panerofit.h"
 #include "synchronizercolors.h"
 
 #include <limits>
@@ -375,7 +377,7 @@ void SynchronizerGUI::initGUI(const QString& profileName, QUrl leftURL, QUrl rig
 
     synchronizerGrid->addWidget(syncList, 1, 0);
 
-    synchronizerTabs->addTab(synchronizerTab, i18n("&Synchronizer"));
+    synchronizerTabs->addTab(new PaneroFit::ScrollPage(synchronizerTab), i18n("&Synchronizer"));
     synchGrid->addWidget(synchronizerTabs, 0, 0);
 
     filterTabs = FilterTabs::addTo(synchronizerTabs, FilterTabs::HasDontSearchIn);
@@ -496,7 +498,7 @@ void SynchronizerGUI::initGUI(const QString& profileName, QUrl leftURL, QUrl rig
 
     btnSynchronize = new QPushButton(this);
     btnSynchronize->setText(i18n("Synchronize"));
-    btnSynchronize->setIcon(Icon("folder-sync"));
+    btnSynchronize->setIcon(Icon("panero-sync"));
     btnSynchronize->setEnabled(false);
     buttons->addWidget(btnSynchronize);
 
@@ -588,12 +590,14 @@ void SynchronizerGUI::initGUI(const QString& profileName, QUrl leftURL, QUrl rig
     }
 
     if (group.readEntry("Window Maximized", false)) {
-        setWindowState(windowState() | Qt::WindowMaximized);
+        PaneroMaximized::ask(this);
     } else {
         int sx = group.readEntry("Window Width", -1);
         int sy = group.readEntry("Window Height", -1);
         if (sx != -1 && sy != -1) {
-            resize(sx, sy);
+            resize(PaneroFit::onScreen(this, QSize(sx, sy)));
+        } else {
+            resize(PaneroFit::onScreen(this, PaneroFit::wanted(this)));
         }
     }
 
@@ -601,6 +605,14 @@ void SynchronizerGUI::initGUI(const QString& profileName, QUrl leftURL, QUrl rig
         profileManager->loadProfile(profileName);
 
     synchronizer.setParentWidget(this);
+
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE")) {
+        QTimer::singleShot(400, this, [this]() { // where the window tests click
+            const QPoint compare = btnCompareDirs->mapToGlobal(btnCompareDirs->rect().center());
+            const QPoint go = btnSynchronize->mapToGlobal(btnSynchronize->rect().center());
+            fprintf(stderr, "ui: synchronize buttons compare=%d,%d go=%d,%d\n", compare.x(), compare.y(), go.x(), go.y());
+        });
+    }
 }
 
 SynchronizerGUI::~SynchronizerGUI()
@@ -827,10 +839,10 @@ void SynchronizerGUI::executeOperation(SynchronizerFileItem *item, int op)
     }
     break;
     case VIEW_LEFT_FILE_ID:
-        KrViewer::view(leftURL, this);   // view the file
+        PaneroFileOpener::view(leftURL);
         break;
     case VIEW_RIGHT_FILE_ID:
-        KrViewer::view(rightURL, this);   // view the file
+        PaneroFileOpener::view(rightURL);
         break;
     case COMPARE_FILES_ID:
         SLOTS->compareContent(leftURL,rightURL);
@@ -936,7 +948,7 @@ void SynchronizerGUI::closeDialog()
 
     group.writeEntry("Window Width", size().width());
     group.writeEntry("Window Height", size().height());
-    group.writeEntry("Window Maximized", isMaximized());
+    group.writeEntry("Window Maximized", PaneroMaximized::is(this));
 
     group.writeEntry("State", syncList->header()->saveState());
 
@@ -1223,25 +1235,25 @@ void SynchronizerGUI::refresh()
 
 void SynchronizerGUI::synchronize()
 {
-    int             copyToLeftNr, copyToRightNr, deleteNr;
-    KIO::filesize_t copyToLeftSize, copyToRightSize, deleteSize;
-
-    if (!synchronizer.totalSizes(&copyToLeftNr, &copyToLeftSize, &copyToRightNr, &copyToRightSize,
-                                 &deleteNr, &deleteSize)) {
-        PaneroMessage::information(parentWidget(), i18n("Synchronizer has nothing to do."));
+    SynchronizeDialog::Todo todo;
+    if (!synchronizer.totalSizes(&todo.leftNr, &todo.leftSize, &todo.rightNr, &todo.rightSize, &todo.deleteNr, &todo.deleteSize)) {
+        PaneroMessage::information(this, i18n("Synchronizer has nothing to do."));
         return;
     }
 
-    auto *sd = new SynchronizeDialog(this, &synchronizer,
-            copyToLeftNr, copyToLeftSize, copyToRightNr,
-            copyToRightSize, deleteNr, deleteSize,
-            parallelThreadsSpinBox->value());
-
-    wasSync = sd->wasSyncronizationStarted();
-    delete sd;
-
-    if (wasSync)
+    SynchronizeDialog dialog(this, &synchronizer, todo, parallelThreadsSpinBox->value());
+    const int result = dialog.exec();
+    if (result == SynchronizeDialog::NotStarted)
+        return;
+    wasSync = true;
+    if (result == SynchronizeDialog::Complete) {
         closeDialog();
+    } else if (result == SynchronizeDialog::CompareAgain) {
+        compare();
+    } else {
+        // the list no longer shows the two folders as they are
+        btnSynchronize->setEnabled(false);
+    }
 }
 
 void SynchronizerGUI::statusInfo(const QString& info)
@@ -1291,16 +1303,16 @@ void SynchronizerGUI::keyPressEvent(QKeyEvent *e)
         if (e->modifiers() == Qt::ShiftModifier && item->existsInRight()) {
             QUrl rightURL = Synchronizer::fsUrl(synchronizer.rightBaseDirectory() + rightDirName + item->rightName());
             if (isedit)
-                KrViewer::edit(rightURL, this);   // view the file
+                PaneroFileOpener::edit(rightURL);
             else
-                KrViewer::view(rightURL, this);   // view the file
+                PaneroFileOpener::view(rightURL);
             return;
         } else if (e->modifiers() == 0 && item->existsInLeft()) {
             QUrl leftURL = Synchronizer::fsUrl(synchronizer.leftBaseDirectory()  + leftDirName + item->leftName());
             if (isedit)
-                KrViewer::edit(leftURL, this);   // view the file
+                PaneroFileOpener::edit(leftURL);
             else
-                KrViewer::view(leftURL, this);   // view the file
+                PaneroFileOpener::view(leftURL);
             return;
         }
     }

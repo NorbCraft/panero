@@ -15,6 +15,7 @@
 #include "Cloud/panerocloud.h"
 #endif
 #include <QPointer>
+#include <QSet>
 #include <QUrl>
 
 class QLabel;
@@ -50,6 +51,7 @@ public:
     /// Opens a cloud drive or server in the active panel, connecting it
     /// first when needed (progress window, offline fallback).
     void openCloudEntry(const PaneroCloud::Entry &entry);
+    void showOfflineFiles(const QString &id);
     /// Add Cloud… (the sidebar's + menu; the first-start assistant after the window opens).
     void addCloud();
 #endif
@@ -97,7 +99,8 @@ private:
     /// Recent (FM-4): the 8 newest folders and files (PaneroRecent)
     void loadRecent();
     void recentContextMenu(const QPoint &pos);
-    void openRecent(QListWidgetItem *item);
+    /// (the address, not the list's item: the list is filled again whenever it changes)
+    void openRecent(const QUrl &url, bool folder);
     /// Home and the pins are not repeated in Recent.
     void updateRecentExcluded();
     void tracePins() const;
@@ -117,6 +120,7 @@ private:
     void loadDevices();
     QWidget *m_devicesSection = nullptr;
     QListWidget *m_devices = nullptr;
+    void leaveDrive(const QString &id, const QString &label, const QString &dir, bool byItself);
     QString m_pendingCloud;
     QPointer<QProgressDialog> m_connecting; ///< "Connecting to ..." while a drive mounts
     struct Pin {
@@ -127,7 +131,10 @@ private:
     };
 
     void addPin(const Pin &pin);
-    void savePins() const;
+    static QList<Pin> pinsIn(const KConfigGroup &group);
+    /// What another Panero program pinned or unpinned since this one last read or wrote the list.
+    void takeOtherPins();
+    void savePins();
     void loadPins();
     void importBookmarksOnce();
     void openUrlInActivePanel(const QUrl &url);
@@ -137,6 +144,7 @@ private:
     KConfigGroup treeConfig() const;
 
     QListWidget *m_pins;
+    QSet<QUrl> m_savedPins; ///< the list as this program last read or wrote it
     QToolButton *m_pinButton;
     KrFileTreeView *m_tree;
     QSplitter *m_splitter;

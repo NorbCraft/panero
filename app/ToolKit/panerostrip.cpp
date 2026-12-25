@@ -83,7 +83,8 @@ public:
         if (role == Qt::DecorationRole) {
             if (const QPixmap *cached = m_pixmaps.object(key))
                 return *cached;
-            if (!m_unavailable.contains(key) && m_requested.size() < 24 && !m_requested.contains(key)) {
+            // (as many as the widest screen shows: a cell that is not asked for here is not painted again, 5-14)
+            if (!m_unavailable.contains(key) && m_requested.size() < 256 && !m_requested.contains(key)) {
                 m_requested.insert(key);
                 // Let the view finish painting before starting another read.
                 auto *self = const_cast<Thumbnails *>(this);

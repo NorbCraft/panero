@@ -10,12 +10,16 @@
 #include "paneropdfphotopage.h" // the photo types
 
 #include "../Dialogs/paneropopup.h"
+#include "../ToolKit/panerounsaved.h"
 #include "../ToolKit/panerofilechooser.h"
 #include "../ToolKit/paneromodebar.h"
+#include "../ToolKit/paneronewfiles.h"
+#include "../ToolKit/panerosavepopup.h"
 #include "../ToolKit/panerotoolchrome.h"
 #include "../ToolKit/panerotoolicons.h"
 #include "../ToolKit/panerotooltiles.h"
 #include "../ToolKit/panerotrashcopy.h"
+#include "../ToolKit/panerowork.h"
 #include "../Tools/panerotoolhost.h"
 
 #include <KLocalizedString>
@@ -23,13 +27,17 @@
 #include <QAbstractButton>
 #include <QAction>
 #include <QApplication>
+#include <QBuffer>
 #include <QButtonGroup>
 #include <QComboBox>
+#include <QFile>
 #include <QFileInfo>
 #include <QFutureWatcher>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QImageReader>
+#include <QJsonArray>
+#include <QJsonObject>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
@@ -57,6 +65,17 @@ using FieldKind = PaneroPdfDocument::FormField::Kind;
 
 namespace
 {
+QJsonArray jsonOf(const QRectF &rect)
+{
+    return QJsonArray{rect.x(), rect.y(), rect.width(), rect.height()};
+}
+
+QRectF rectOf(const QJsonValue &value)
+{
+    const QJsonArray numbers = value.toArray();
+    return QRectF(numbers.at(0).toDouble(), numbers.at(1).toDouble(), numbers.at(2).toDouble(), numbers.at(3).toDouble());
+}
+
 bool tracing()
 {
     return qEnvironmentVariableIsSet("PANERO_UI_TRACE");
@@ -294,6 +313,7 @@ PaneroPdfFillMode::PaneroPdfFillMode(QMainWindow *window, PaneroPdfView *view, P
     , m_window(window)
     , m_view(view)
     , m_host(host)
+    , m_unsaved(new PaneroUnsaved(QStringLiteral("pdf-fill"), this))
 {
     buildBar(window);
     buildPanel();
@@ -351,7 +371,7 @@ void PaneroPdfFillMode::buildBar(QMainWindow *window)
     m_bar->addStretch();
     m_cancel = make("dialog-cancel", i18n("Cancel"), QKeySequence());
     m_cancel->setToolTip(i18n("Leave Fill & Sign without saving (Esc)"));
-    m_bar->addButton(m_cancel, Qt::ToolButtonTextBesideIcon);
+    m_bar->addFixed(m_cancel);
     m_save = make("document-save", i18n("Save"), QKeySequence::Save);
     m_save->setToolTip(i18n("Write into the file; the original goes to the Trash (Ctrl+S)"));
     m_bar->addPrimary(m_save);
@@ -582,18 +602,19 @@ QWidget *PaneroPdfFillMode::buildNotesPage()
 
 // ---- the mode -------------------------------------------------------------------
 
-void PaneroPdfFillMode::begin(const QString &path, const std::shared_ptr<PaneroPdfDocument> &document)
+void PaneroPdfFillMode::begin(const QString &path, const PaneroSafeWriter::Original &original, const std::shared_ptr<PaneroPdfDocument> &document)
 {
     m_path = path;
     m_document = document;
     ++m_generation;
-    m_original = PaneroSafeWriter::snapshot(path);
+    m_original = original;
     m_items.clear();
     m_undoStack.clear();
     m_redoStack.clear();
     m_changedFields.clear();
     m_selected = -1;
     m_drag = Drag::None;
+    m_kept = PaneroUnsaved::find(QStringLiteral("pdf-fill"), original);
     m_active = true;
     m_busy = false;
     m_bar->show();
@@ -626,6 +647,7 @@ void PaneroPdfFillMode::end()
     m_changedFields.clear();
     m_selected = -1;
     m_drag = Drag::None;
+    m_unsaved->clear(); // saved, or given up
     m_view->setLayer(nullptr);
     m_view->clearSelection();
     m_view->viewport()->unsetCursor();
@@ -746,6 +768,110 @@ void PaneroPdfFillMode::updateActions()
     m_undo->setEnabled(m_active && !m_busy && !m_undoStack.isEmpty());
     m_redo->setEnabled(m_active && !m_busy && !m_redoStack.isEmpty());
     m_save->setEnabled(m_active && !m_busy && isChanged());
+    if (m_active && isChanged())
+        m_unsaved->keep(m_original, [this]() { return state(); });
+    else
+        m_unsaved->clear();
+}
+
+// ---- unsaved work (review 3-8) ----------------------------------------------------
+
+QJsonObject PaneroPdfFillMode::state() const
+{
+    QJsonArray fields, items;
+    for (const Field &field : m_fields) {
+        const auto changed = m_changedFields.constFind(field.field.id);
+        if (changed == m_changedFields.constEnd() || field.field.password)
+            continue; // (a password is not written to a file)
+        QJsonArray chosen;
+        for (int row : changed->chosen)
+            chosen.append(row);
+        fields.append(QJsonObject{{QStringLiteral("id"), field.field.id},
+                                  {QStringLiteral("text"), changed->text},
+                                  {QStringLiteral("checked"), changed->checked},
+                                  {QStringLiteral("chosen"), chosen}});
+    }
+    for (const Item &item : m_items) {
+        if (item.isSignature) {
+            QByteArray png;
+            QBuffer buffer(&png);
+            buffer.open(QIODevice::WriteOnly);
+            item.signature.image.save(&buffer, "PNG");
+            items.append(QJsonObject{{QStringLiteral("page"), item.signature.page},
+                                     {QStringLiteral("area"), jsonOf(item.signature.area)},
+                                     {QStringLiteral("signature"), QString::fromLatin1(png.toBase64())}});
+            continue;
+        }
+        const PaneroPdfDocument::Note &note = item.note;
+        QJsonArray boxes, points;
+        for (const QRectF &box : note.boxes)
+            boxes.append(jsonOf(box));
+        for (const QPointF &point : note.points)
+            points.append(QJsonArray{point.x(), point.y()});
+        items.append(QJsonObject{{QStringLiteral("page"), note.page},
+                                 {QStringLiteral("kind"), int(note.kind)},
+                                 {QStringLiteral("boxes"), boxes},
+                                 {QStringLiteral("points"), points},
+                                 {QStringLiteral("colour"), note.colour.name()},
+                                 {QStringLiteral("width"), note.width},
+                                 {QStringLiteral("text"), note.text}});
+    }
+    return QJsonObject{{QStringLiteral("fields"), fields}, {QStringLiteral("items"), items}};
+}
+
+void PaneroPdfFillMode::restore(const QJsonObject &state)
+{
+    QHash<int, QJsonObject> values;
+    for (const QJsonValue &value : state.value(QStringLiteral("fields")).toArray())
+        values.insert(value.toObject().value(QStringLiteral("id")).toInt(-1), value.toObject());
+    for (int i = 0; i < m_fields.size(); ++i) {
+        const Field &field = m_fields.at(i);
+        if (!values.contains(field.field.id) || field.field.readOnly || m_changedFields.contains(field.field.id))
+            continue; // (what was typed since the form was opened stays)
+        const QJsonObject kept = values.value(field.field.id);
+        PaneroPdfDocument::FieldValue value;
+        value.text = kept.value(QStringLiteral("text")).toString();
+        value.checked = kept.value(QStringLiteral("checked")).toBool();
+        for (const QJsonValue &row : kept.value(QStringLiteral("chosen")).toArray())
+            value.chosen << row.toInt(-1);
+        setEditor(field, value);
+        fieldEdited(i);
+    }
+    QList<Item> items = m_items;
+    for (const QJsonValue &value : state.value(QStringLiteral("items")).toArray()) {
+        const QJsonObject object = value.toObject();
+        const int page = object.value(QStringLiteral("page")).toInt(-1);
+        if (page < 0 || page >= m_document->pageCount())
+            continue;
+        Item item;
+        item.isSignature = object.contains(QStringLiteral("signature"));
+        if (item.isSignature) {
+            item.signature.page = page;
+            item.signature.area = rectOf(object.value(QStringLiteral("area")));
+            item.signature.image = QImage::fromData(QByteArray::fromBase64(object.value(QStringLiteral("signature")).toString().toLatin1()));
+            if (item.signature.image.isNull() || !item.signature.area.isValid())
+                continue;
+        } else {
+            const int kind = object.value(QStringLiteral("kind")).toInt(-1);
+            if (kind < 0 || kind > int(Kind::Text))
+                continue;
+            item.note.page = page;
+            item.note.kind = Kind(kind);
+            for (const QJsonValue &box : object.value(QStringLiteral("boxes")).toArray())
+                item.note.boxes << rectOf(box);
+            for (const QJsonValue &point : object.value(QStringLiteral("points")).toArray())
+                item.note.points << QPointF(point.toArray().at(0).toDouble(), point.toArray().at(1).toDouble());
+            item.note.colour = QColor(object.value(QStringLiteral("colour")).toString());
+            item.note.width = object.value(QStringLiteral("width")).toInt(2);
+            item.note.text = object.value(QStringLiteral("text")).toString();
+        }
+        items << item;
+    }
+    if (items.size() != m_items.size())
+        changeItems(items, m_items);
+    trace(QStringLiteral("restored fields=%1 items=%2").arg(m_changedFields.size()).arg(m_items.size()));
+    if (isChanged())
+        Q_EMIT message(i18n("Your changes from last time are back. Cancel leaves the form without them."));
 }
 
 void PaneroPdfFillMode::traceGeometry()
@@ -841,6 +967,9 @@ void PaneroPdfFillMode::createEditors(const QList<PaneroPdfDocument::FormField> 
     setTool(m_tool);
     placeEditors();
     trace(QStringLiteral("fields %1").arg(count));
+    if (!m_kept.isEmpty())
+        restore(m_kept);
+    m_kept = QJsonObject();
 }
 
 QWidget *PaneroPdfFillMode::createEditor(const PaneroPdfDocument::FormField &field, int index)
@@ -1011,6 +1140,35 @@ bool PaneroPdfFillMode::isOriginal(const Field &field, const PaneroPdfDocument::
     return true;
 }
 
+void PaneroPdfFillMode::remember(const Field &field, const PaneroPdfDocument::FieldValue &value)
+{
+    if (isOriginal(field, value))
+        m_changedFields.remove(field.field.id);
+    else
+        m_changedFields.insert(field.field.id, value);
+}
+
+void PaneroPdfFillMode::setEditor(const Field &field, const PaneroPdfDocument::FieldValue &value)
+{
+    m_updating = true;
+    if (auto *edit = qobject_cast<QLineEdit *>(field.editor)) {
+        edit->setText(value.text);
+    } else if (auto *edit = qobject_cast<QPlainTextEdit *>(field.editor)) {
+        if (edit->toPlainText() != value.text)
+            edit->setPlainText(value.text);
+    } else if (auto *check = qobject_cast<QAbstractButton *>(field.editor)) {
+        check->setChecked(value.checked);
+    } else if (auto *combo = qobject_cast<QComboBox *>(field.editor)) {
+        combo->setCurrentIndex(value.chosen.value(0, -1));
+        if (value.chosen.isEmpty() && combo->isEditable())
+            combo->setEditText(value.text);
+    } else if (auto *list = qobject_cast<QListWidget *>(field.editor)) {
+        for (int row = 0; row < list->count(); ++row)
+            list->item(row)->setSelected(value.chosen.contains(row));
+    }
+    m_updating = false;
+}
+
 void PaneroPdfFillMode::fieldEdited(int index)
 {
     if (m_updating || index < 0 || index >= m_fields.size())
@@ -1029,11 +1187,22 @@ void PaneroPdfFillMode::fieldEdited(int index)
             m_changedFields.remove(other.field.id);
         }
         m_updating = false;
+    } else {
+        // the other places of this field, on any page, show the same
+        for (const Field &other : qAsConst(m_fields)) {
+            if (!field.field.belongsTo(other.field))
+                continue;
+            PaneroPdfDocument::FieldValue same = value;
+            same.checked = value.checked && other.field.value == field.field.value;
+            // (unticked: a box of another value was off already, or is another field)
+            if (field.field.kind == FieldKind::CheckBox && !value.checked && other.field.value != field.field.value)
+                continue;
+            setEditor(other, same);
+            if (!other.field.readOnly)
+                remember(other, valueOf(other));
+        }
     }
-    if (isOriginal(field, value))
-        m_changedFields.remove(field.field.id);
-    else
-        m_changedFields.insert(field.field.id, value);
+    remember(field, value);
     QString shown = value.text;
     if (field.field.kind == FieldKind::CheckBox || field.field.kind == FieldKind::Radio)
         shown = value.checked ? QStringLiteral("on") : QStringLiteral("off");
@@ -1901,6 +2070,9 @@ void PaneroPdfFillMode::fail(const QString &text, const QString &detail)
         m_host->endActivity(m_activityKey, true, fileName(m_path), m_path, detail.isEmpty() ? text : detail);
     m_activityKey.clear();
     m_staged.clear();
+    if (!m_stagedCopy.isEmpty())
+        QFile::remove(m_stagedCopy);
+    m_stagedCopy.clear();
     if (m_busy)
         setBusy(false);
     PaneroPopup popup(m_window, PaneroPopup::Error, text, detail);
@@ -1915,9 +2087,33 @@ void PaneroPdfFillMode::save()
     commitText();
     if (!isChanged())
         return;
+    setBusy(true); // (it is looked at on a worker)
+    PaneroPdfSigned::ask(m_window, m_path, m_document, this, [this](const PaneroPdfSigned::Answer &to) {
+        if (!to.save || !m_active) {
+            setBusy(false);
+            return;
+        }
+        // written next to the original, so it can take the original's place in one step
+        const PaneroSafeWriter::Original original = m_original;
+        const QString prefix = to.copy.isEmpty() ? QStringLiteral(".panero-pdf-") : QString();
+        PaneroWork::run(this, [original, prefix]() { return PaneroSafeWriter::look(original, prefix); }, [this, to](const PaneroSafeWriter::State &state) {
+            setBusy(false);
+            if (m_active)
+                write(to, state);
+        });
+    });
+}
+
+void PaneroPdfFillMode::write(const PaneroPdfSigned::Answer &to, const PaneroSafeWriter::State &state)
+{
     const QString name = fileName(m_path);
-    if (PaneroSafeWriter::changed(m_original)) {
+    const bool copy = !to.copy.isEmpty();
+    if (state.changed) {
         fail(i18n("“%1” was changed by another program", name), i18n("Nothing was saved. Leave Fill & Sign and open the file again to see the changes."));
+        return;
+    }
+    if (!copy && state.readOnly) {
+        fail(i18n("“%1” is read-only", name), i18n("Nothing was saved. Allow changes in the file's Properties and save again."));
         return;
     }
     PaneroPdfDocument::Changes changes;
@@ -1934,15 +2130,16 @@ void PaneroPdfFillMode::save()
         fail(i18n("Signing needs the qpdf program"), i18n("It was not found. Install the package qpdf."));
         return;
     }
-    // Written next to the original, so it can take the original's place in one step.
-    const QString folder = QFileInfo(m_original.path).absolutePath();
-    m_staged = PaneroSafeWriter::stage(folder, QStringLiteral(".panero-pdf-"));
-    if (!m_staged->open()) {
-        m_staged.clear();
-        fail(i18n("“%1” cannot be changed", name), i18n("Panero cannot write in %1.", folder));
-        return;
+    if (copy) {
+        m_stagedCopy = PaneroNewFiles::stagedName(QFileInfo(to.copy).absolutePath(), QStringLiteral("pdf"), QStringLiteral("pdf"));
+    } else {
+        m_staged = state.staged;
+        if (!m_staged) {
+            fail(i18n("“%1” cannot be changed", name), i18n("Panero cannot write in %1.", QFileInfo(m_original.path).absolutePath()));
+            return;
+        }
     }
-    m_staged->close();
+    m_to = to;
     m_savingSignatures = !signatures.isEmpty();
     m_activityKey = QStringLiteral("pdf-fill:") + m_path;
     if (m_host)
@@ -1950,7 +2147,7 @@ void PaneroPdfFillMode::save()
     setBusy(true);
     trace(QStringLiteral("save fields=%1 notes=%2 signatures=%3").arg(changes.fields.size()).arg(changes.notes.size()).arg(signatures.size()));
     const QString source = m_original.path;
-    const QString target = m_staged->fileName();
+    const QString target = copy ? m_stagedCopy : m_staged->fileName();
     auto *watcher = new QFutureWatcher<QString>(this);
     connect(watcher, &QFutureWatcher<QString>::finished, this, [this, watcher]() {
         const QString problem = watcher->result();
@@ -1969,6 +2166,10 @@ void PaneroPdfFillMode::written(const QString &problem)
         return;
     }
     trace(QStringLiteral("verified"));
+    if (!m_to.copy.isEmpty()) {
+        placeCopy();
+        return;
+    }
     // A copy of the original goes to the Trash first; the original's path never disappears.
     QPointer<PaneroPdfFillMode> self(this);
     const QString original = m_original.path;
@@ -1984,6 +2185,28 @@ void PaneroPdfFillMode::written(const QString &problem)
             if (self)
                 self->trashed(items.value(original));
         });
+    });
+}
+
+void PaneroPdfFillMode::placeCopy()
+{
+    const QVector<PaneroNewFiles::File> files{PaneroNewFiles::File{m_stagedCopy, m_to.copy}};
+    m_stagedCopy.clear(); // (its own from here on)
+    PaneroNewFiles::place(files, m_to.keepExisting, m_to.replaced, this, [this](const PaneroNewFiles::Placed &placed) {
+        const QString path = placed.paths().value(0);
+        if (!placed.error.isEmpty() || path.isEmpty()) {
+            fail(i18n("The copy was not saved"), placed.error);
+            return;
+        }
+        trace(QStringLiteral("saved a copy %1").arg(path));
+        PaneroPdfSigned::known(path);
+        if (m_host) {
+            m_host->endActivity(m_activityKey, false, fileName(path), path, QString());
+            m_host->recordUndo(i18n("Und&o: Create %1", fileName(path)), PaneroSavePopup::undoOf(placed));
+        }
+        m_activityKey.clear();
+        m_busy = false;
+        Q_EMIT savedCopy(path, m_view->currentPage(), i18n("Saved as “%1”. “%2” is as it was, with its signature.", fileName(path), fileName(m_path)));
     });
 }
 
@@ -2019,6 +2242,8 @@ void PaneroPdfFillMode::committed(const PaneroSafeWriter::Commit &commit)
     case PaneroSafeWriter::Outcome::Changed:
         fail(i18n("“%1” was changed by another program", fileName(m_path)), i18n("Nothing was saved; a copy of the original is in the Trash."));
         return;
+    case PaneroSafeWriter::Outcome::ReadOnly:
+    case PaneroSafeWriter::Outcome::Exists:
     case PaneroSafeWriter::Outcome::NotWritten:
     case PaneroSafeWriter::Outcome::NotReplaced:
         fail(i18n("The changes could not be saved"), i18n("“%1” is as it was; a copy of it is in the Trash.", fileName(m_path)) + QStringLiteral("\n") + commit.detail);

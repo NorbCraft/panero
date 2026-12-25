@@ -7,6 +7,7 @@
 #include "panerotools.h"
 
 #include "panerotoolplugin.h"
+#include "panerowindowfront.h"
 
 #include <QCoreApplication>
 #include <QDebug>
@@ -15,6 +16,7 @@
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QPluginLoader>
+#include <QRegularExpression>
 #include <QUrl>
 
 #include <KI18n/KLocalizedString>
@@ -34,9 +36,12 @@ QStringList localPaths(const QStringList &urls)
 {
     QStringList paths;
     const QDir base = QDir::current();
+    static const QRegularExpression remote(QStringLiteral("^[A-Za-z][A-Za-z0-9+.-]+:/"));
     for (const QString &text : urls) {
         if (text.startsWith(QLatin1String("file:")))
             paths.append(QUrl(text).toLocalFile());
+        else if (remote.match(text).hasMatch())
+            paths.append(text); // a file on a server or a phone, for Panero Text
         else
             paths.append(QDir::cleanPath(base.absoluteFilePath(text)));
     }
@@ -186,12 +191,10 @@ bool PaneroTools::open(const QString &tool, const QStringList &urls, const QStri
     PaneroToolPlugin *instance = plugin(tool);
     if (!instance)
         return false;
-    // the window the tool opens may come to the front (Wayland: before it is shown)
-    const bool wayland = QGuiApplication::platformName() == QLatin1String("wayland");
-    if (wayland && !activationToken.isEmpty())
-        KWindowSystem::setCurrentXdgActivationToken(activationToken);
+    // the window the tool opens may come to the front
+    const PaneroWindowFront::Launch launch(activationToken);
     const bool opened = instance->open(paths, position);
-    if (!wayland && !activationToken.isEmpty())
+    if (!activationToken.isEmpty() && QGuiApplication::platformName() != QLatin1String("wayland"))
         KStartupInfo::appStarted(activationToken.toUtf8()); // ends the launch feedback
     if (!opened && m_lastError.isEmpty())
         m_lastError = i18n("%1 could not open the files.", displayName(tool));

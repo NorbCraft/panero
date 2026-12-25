@@ -53,7 +53,6 @@ class KrView;
 class Krusader : public KParts::MainWindow, public KrMainWindow
 {
     Q_OBJECT
-    Q_CLASSINFO("D-Bus Interface", PANERO_APP_ID ".Instance")
 
 public:
     explicit Krusader(const QCommandLineParser &parser);
@@ -107,7 +106,8 @@ public:
     static void restart();
 
 public slots:
-    void quit();
+    /// Closes the window and ends Panero; false when something kept it open.
+    bool quit();
     void moveToTop();
     void statusBarUpdate(const QString& mess);
     // in use by Krusader only
@@ -116,7 +116,6 @@ public slots:
     void updateUserActions();
 
 protected slots:
-    void doOpenUrl();
     void slotGotNewStartup(const KStartupInfoId &id, const KStartupInfoData &data);
     void slotGotRemoveStartup(const KStartupInfoId &id, const KStartupInfoData &data);
 
@@ -128,14 +127,11 @@ protected:
     bool versionControl();  // handle version differences in krusaderrc
     bool event(QEvent *) override;
 
-public Q_SLOTS:
-    Q_SCRIPTABLE bool isRunning();
-    Q_SCRIPTABLE bool isLeftActive();
-    Q_SCRIPTABLE bool openUrl(QString url);
-
 public:
+    /// The folder of the command line (a path, also relative, or a URL) in a tab.
+    void openUrl(const QString &text);
+
     static Krusader *App;       // a kApp style pointer
-    static QString   AppName;   // the name of the application
     PopularUrls *_popularUrls; // holds a sorted list of the most popular urls visited
 
     // the internal progress bar variales + functions
@@ -158,9 +154,9 @@ private:
     ListPanelActions *_listPanelActions;
     TabActions *_tabActions;
     QPointer<KStatusNotifierItem> sysTray;
+    QSize m_besideSize; ///< Panero: of a second window, as it opened
+    bool m_background = false; ///< Panero: started without being asked for, and not looked at yet
     bool         isStarting;
-    QTimer      _openUrlTimer;
-    QString     _urlToOpen;
     bool        _quit;
 
     PaneroNavigationDock *_navigationDock = nullptr; ///< Panero: pins + folder tree sidebar

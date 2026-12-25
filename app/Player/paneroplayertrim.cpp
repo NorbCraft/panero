@@ -18,7 +18,6 @@
 #include "../ToolKit/panerotoolicons.h"
 #include "../Tools/panerotoolhost.h"
 
-#include <KIO/CopyJob>
 #include <KLocalizedString>
 
 #include <QAction>
@@ -423,14 +422,13 @@ void PaneroTrimMode::build()
     m_playButton = m_bar->addButton(m_play, Qt::ToolButtonTextBesideIcon);
     m_playButton->setObjectName(QStringLiteral("playerTrimPlay"));
     m_bar->addStretch();
-    m_keep = new QLabel(m_bar);
+    m_keep = new PaneroBarLabel(m_bar);
     m_keep->setObjectName(QStringLiteral("playerTrimKeep"));
-    m_keep->setTextFormat(Qt::PlainText);
     m_bar->addWidget(m_keep);
     m_bar->addStretch();
     m_cancel = new QAction(PaneroToolIcons::icon(QStringLiteral("dialog-cancel")), i18n("Cancel"), this);
     m_cancel->setToolTip(i18n("Leave Trim; nothing is written (Esc)"));
-    m_cancelButton = m_bar->addButton(m_cancel, Qt::ToolButtonTextBesideIcon);
+    m_cancelButton = m_bar->addFixed(m_cancel);
     m_save = new QAction(PaneroToolIcons::icon(QStringLiteral("document-save")), i18n("Save Clip…"), this);
     m_save->setShortcut(QKeySequence::Save);
     m_save->setEnabled(false);
@@ -719,6 +717,8 @@ void PaneroTrimMode::escape()
         stopSaving();
         return;
     }
+    if (m_placing)
+        return; // (it is there in a moment)
     Q_EMIT leaveRequested();
 }
 
@@ -726,7 +726,7 @@ void PaneroTrimMode::escape()
 
 void PaneroTrimMode::save()
 {
-    if (!m_active || m_cut || !m_save->isEnabled())
+    if (!m_active || isSaving() || !m_save->isEnabled())
         return;
     m_playing = false;
     m_player->setPaused(true);
@@ -748,6 +748,7 @@ void PaneroTrimMode::save()
     PaneroSavePopup::ask(m_window, request, [self](const PaneroSavePopup::Result &result) {
         if (!self || !self->m_active || result.files.isEmpty())
             return;
+        self->m_replaced = result.replaced;
         self->writeClip(result.files.first(), result.keepExisting);
     });
 }
@@ -809,6 +810,12 @@ void PaneroTrimMode::writeClip(const QString &target, bool keepExisting)
         }
     });
     connect(process, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this, &PaneroTrimMode::cutFinished);
+    connect(process, &QProcess::errorOccurred, this, [this, process](QProcess::ProcessError error) {
+        if (error == QProcess::FailedToStart) { // finished() does not come then
+            process->deleteLater();
+            finishSaving(i18n("The program that cuts videos could not be started."));
+        }
+    });
     setBusy(true);
     m_keep->setText(i18n("Saving the clip…"));
     if (m_host)
@@ -841,7 +848,7 @@ void PaneroTrimMode::cutFinished(int exitCode)
         const QString code = m_cutError.section(QLatin1Char(' '), 0, 0);
         QString text;
         if (code == QLatin1String("open") || code == QLatin1String("read"))
-            text = i18n("Panero could not read the video; it may be damaged.");
+            text = i18n("Panero could not read the video to the end of the clip; it may be damaged. A clip that ends earlier may work.");
         else if (code == QLatin1String("format"))
             text = i18n("This kind of video cannot be cut without re-encoding.");
         else if (code == QLatin1String("write"))
@@ -852,7 +859,7 @@ void PaneroTrimMode::cutFinished(int exitCode)
         finishSaving(text);
         return;
     }
-    // "done START DURATION STREAMS": checked again by reading the written file (the helper flushed it to the disk)
+    // "done START DURATION STREAMS [LEFT,OUT]": checked again by reading the written file (the helper flushed it to the disk)
     const qint64 start = m_cutDone.section(QLatin1Char(' '), 1, 1).toLongLong();
     const qint64 expected = m_timeline->end() - start;
     trace(QStringLiteral("cut %1").arg(m_cutDone));
@@ -874,8 +881,16 @@ void PaneroTrimMode::cutFinished(int exitCode)
             return;
         }
         trace(QStringLiteral("verified %1 ms").arg(length));
+        const qint64 wanted = m_timeline->end() - m_timeline->start();
+        m_length = qAbs(length - expected) > 600 ? length : wanted; // (a film that ends before its index says)
         PaneroSafeWriter::copyAttributes(m_path, m_staged); // tags and ratings stay with the video
         placeClip();
+    });
+    connect(check, &QProcess::errorOccurred, this, [this, check](QProcess::ProcessError error) {
+        if (error == QProcess::FailedToStart) {
+            check->deleteLater();
+            finishSaving(i18n("The program that cuts videos could not be started."));
+        }
     });
     QTimer::singleShot(20000, check, [check]() {
         check->kill();
@@ -885,48 +900,36 @@ void PaneroTrimMode::cutFinished(int exitCode)
 
 void PaneroTrimMode::placeClip()
 {
-    QPointer<PaneroTrimMode> self(this);
-    auto place = [self]() {
-        if (!self)
-            return;
-        const QFileInfo wanted(self->m_target);
-        const QString path = self->m_keepExisting ? PaneroSavePopup::freeName(wanted.absolutePath(), wanted.completeBaseName(), wanted.suffix()) : self->m_target;
-        if (!QFile::rename(self->m_staged, path)) {
-            self->finishSaving(i18n("%1 could not be put in place.", wanted.fileName()));
+    // a file of the same name (the original too, when that was chosen) goes to the Trash
+    const QString staged = m_staged;
+    m_staged.clear();
+    m_placing = true; // nothing closes Trim or the window until it has answered (review 7-9)
+    PaneroNewFiles::place({{staged, m_target}}, m_keepExisting, m_replaced, this, [this](const PaneroNewFiles::Placed &placed) {
+        if (!placed.error.isEmpty()) {
+            finishSaving(placed.error);
             return;
         }
-        PaneroSafeWriter::syncFolder(wanted.absolutePath());
-        self->m_staged.clear();
+        if (!placed.replaced.isEmpty())
+            trace(QStringLiteral("replaced file in the trash"));
+        const QString path = placed.paths().first();
         const QString name = QFileInfo(path).fileName();
-        if (self->m_host) {
-            const QUrl url = QUrl::fromLocalFile(path);
-            self->m_host->recordUndo(i18n("Und&o: Create %1", name), [url]() {
-                KIO::trash({url}, KIO::HideProgressInfo);
-            });
-        }
-        self->trace(QStringLiteral("saved %1").arg(path));
-        const QString length = lengthText(self->m_timeline->end() - self->m_timeline->start());
-        self->m_target = path;
-        self->finishSaving(QString());
-        Q_EMIT self->saved(path, i18n("Saved “%1”, %2.", name, length));
-    };
-    // a file of the same name (the original too, when that was chosen) goes to the Trash first
-    if (!m_keepExisting && QFileInfo::exists(m_target)) {
-        auto *job = KIO::trash({QUrl::fromLocalFile(m_target)}, KIO::HideProgressInfo);
-        connect(job, &KJob::result, this, [self, job, place]() {
-            if (!self)
-                return;
-            if (job->error()) {
-                self->finishSaving(i18n("The file of the same name could not be moved to the Trash, so it was not replaced.") + QLatin1Char('\n')
-                                   + job->errorString());
-                return;
-            }
-            self->trace(QStringLiteral("replaced file in the trash"));
-            place();
-        });
-        return;
-    }
-    place();
+        if (m_host)
+            m_host->recordUndo(i18n("Und&o: Create %1", name), PaneroSavePopup::undoOf(placed));
+        trace(QStringLiteral("saved %1").arg(path));
+        const QString length = lengthText(m_length);
+        m_target = path;
+        finishSaving(QString());
+        QString text = i18n("Saved “%1”, %2.", name, length);
+        // what a video beside it may have, and this clip does not
+        const QStringList left = m_cutDone.section(QLatin1Char(' '), 4, 4).split(QLatin1Char(','), Qt::SkipEmptyParts);
+        if (left.contains(QLatin1String("cover")))
+            text += QLatin1Char(' ') + i18n("Its cover picture is not in it.");
+        if (left.contains(QLatin1String("data")))
+            text += QLatin1Char(' ') + i18n("The camera's sensor data is not in it.");
+        if (left.contains(QLatin1String("attachments")))
+            text += QLatin1Char(' ') + i18n("Its attached files are not in it.");
+        Q_EMIT saved(path, text);
+    });
 }
 
 void PaneroTrimMode::finishSaving(const QString &error)
@@ -937,6 +940,7 @@ void PaneroTrimMode::finishSaving(const QString &error)
         m_staged.clear();
     }
     m_cut = nullptr;
+    m_placing = false;
     setBusy(false);
     if (m_host)
         m_host->endActivity(QLatin1String(ActivityKey), false, QFileInfo(m_target).fileName(), error.isEmpty() ? m_target : QString(),
@@ -950,6 +954,7 @@ void PaneroTrimMode::finishSaving(const QString &error)
         popup.addButton(i18n("Close"), QIcon(), 2, PaneroPopup::Cancel);
         popup.run();
     }
+    QMetaObject::invokeMethod(this, &PaneroTrimMode::savingEnded, Qt::QueuedConnection);
 }
 
 void PaneroTrimMode::setBusy(bool busy)

@@ -17,11 +17,7 @@
 
 #include <KIO/Global>
 #include <kservice_version.h>
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
     #include <KIO/WorkerBase>
-#else
-    #include <KIO/SlaveBase>
-#endif
 
 #include <KCoreAddons/KProcess>
 
@@ -33,17 +29,12 @@ class KFileItem;
 class QByteArray;
 class QTextCodec;
 
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
 class kio_krarcProtocol : public QObject, public KIO::WorkerBase, public KrArcBaseManager
-#else
-class kio_krarcProtocol : public QObject, public KIO::SlaveBase, public KrArcBaseManager
-#endif
 {
     Q_OBJECT
 public:
     kio_krarcProtocol(const QByteArray &pool_socket, const QByteArray &app_socket);
     ~kio_krarcProtocol() override;
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
     KIO::WorkerResult stat(const QUrl &url) override;
     KIO::WorkerResult get(const QUrl &url) override;
     KIO::WorkerResult put(const QUrl &url, int permissions, KIO::JobFlags flags) override;
@@ -52,37 +43,20 @@ public:
     KIO::WorkerResult del(QUrl const & url, bool isFile) override;
     KIO::WorkerResult copy(const QUrl &src, const QUrl &dest, int permissions, KIO::JobFlags flags) override;
     KIO::WorkerResult rename(const QUrl &src, const QUrl & dest, KIO::JobFlags flags) override;
-#else
-    void stat(const QUrl &url) override;
-    void get(const QUrl &url) override;
-    void put(const QUrl &url, int permissions, KIO::JobFlags flags) override;
-    void mkdir(const QUrl &url, int permissions) override;
-    void listDir(const QUrl &url) override;
-    void del(QUrl const & url, bool isFile) override;
-    void copy(const QUrl &src, const QUrl &dest, int permissions, KIO::JobFlags flags) override;
-    void rename(const QUrl &src, const QUrl & dest, KIO::JobFlags flags) override;
-#endif
 public slots:
     void receivedData(KProcess *, QByteArray &);
     void check7zOutputForPassword(KProcess *, QByteArray &);
 
 protected:
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
-    Q_REQUIRED_RESULT virtual bool   initDirDict(const QUrl &url, bool forced = false);
+    KIO::WorkerResult initDirDict(const QUrl &url, bool forced = false);
     Q_REQUIRED_RESULT virtual KIO::WorkerResult   initArcParameters();
-#else
-    virtual bool   initDirDict(const QUrl &url, bool forced = false);
-    virtual bool   initArcParameters();
-#endif
     void checkIf7zIsEncrypted(bool &, QString) override;
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
     Q_REQUIRED_RESULT virtual KIO::WorkerResult setArcFile(const QUrl &url);
-    Q_REQUIRED_RESULT virtual QString getPassword();
-#else
-    virtual bool setArcFile(const QUrl &url);
-    virtual QString getPassword();
-#endif
-    virtual void invalidatePassword();
+    /** Panero: before a protected file is read or packed: the password, from Panero's
+     *  pop-up unless it is known. @p wrong: the one that was used was not right. */
+    Q_REQUIRED_RESULT KIO::WorkerResult needPassword(bool wrong = false);
+    /** the program said that the password was not right. */
+    bool saysWrongPassword(KrLinecountingProcess &proc) const;
     QString getPath(const QUrl &url, QUrl::FormattingOptions options = nullptr);
     /** parses a text line from the listing of an archive. */
     virtual void parseLine(int lineNo, QString line);
@@ -101,13 +75,18 @@ protected:
     QStringList renCmd;  ///< rename file command.
 
 private:
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
-    KIO::WorkerResult get(const QUrl &url, int tries);
-#else
-    void get(const QUrl &url, int tries);
-#endif
+    KIO::WorkerResult get(const QUrl &url, bool wrongPassword);
+    /** Panero: the next access starts anew (the archive could not be opened). */
+    void leaveArchive();
     /** checks if a returned status ("exit code") of an archiving-related process is OK. */
     bool checkStatus(int exitCode);
+    /** Panero: runs an external program to its end. With @p withPassword the archive's
+     *  password goes to its input when the program reads it there (programAsks). */
+    bool runProgram(KrLinecountingProcess &proc, bool withPassword = true, bool encodedNames = false);
+    /** Panero: true when a zip with a password goes through 7z (its password is not on a command line). */
+    bool zipBy7z() const;
+    /** Panero: the name of a member as unzip and zip understand it (they read patterns). */
+    static QString zipPattern(const QString &name);
     /** service function for parseLine. */
     QString nextWord(QString &s, char d = ' ');
     /** translate permission string to mode_t. */
@@ -118,14 +97,12 @@ private:
     KIO::UDSEntry* findFileEntry(const QUrl &url);
     /** add a new directory (file list container). */
     KIO::UDSEntryList* addNewDir(const QString& path);
-#if KSERVICE_VERSION >= QT_VERSION_CHECK(5, 96, 0)
     Q_REQUIRED_RESULT KIO::WorkerResult checkWriteSupport();
-#else
-    bool checkWriteSupport();
-#endif
 
     QHash<QString, KIO::UDSEntryList *> dirDict; //< the directories data structure.
     bool encrypted;                   //< tells whether the archive is encrypted
+    bool namesEncrypted;              //< Panero: the list of its files cannot be read without the password, too
+    bool listedEncrypted;             //< Panero: the list shows encrypted files (the first one may not be)
     bool archiveChanged;              //< true if the archive was changed.
     bool archiveChanging;             //< true if the archive is currently changing.
     bool newArchiveURL;               //< true if new archive was entered for the protocol
@@ -137,9 +114,12 @@ private:
     QString arcType;                  //< the archive type.
     bool extArcReady;                 //< Used for RPM & DEB files.
     QString password;                 //< Password for the archives
+    bool programAsks;                 //< Panero: the program reads the password from its input
 
     QString lastData;
-    QString encryptedArchPath;
+    QString checked7z;                //< Panero: the 7z file (path, time, size) that was looked at last
+    bool checked7zEncrypted;
+    bool checked7zNames;
 
     QString currentCharset;
     QTextCodec * codec;

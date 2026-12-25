@@ -8,7 +8,10 @@
 
 #include "kractions.h"
 #ifndef Q_OS_WIN
+#include "Cloud/panerocloud.h"
 #include "Cloud/panerocloudtransfers.h"
+#include "Cloud/paneroofflineproblem.h"
+#include "paneronavigation.h"
 #endif
 #include "panerowording.h"
 #include "krservices.h"
@@ -52,10 +55,12 @@
 #include "paneroduplicatesview.h"
 #include "panerospaceview.h"
 #include "paneroonepanel.h"
+#include "Tools/panerowindowfront.h"
 
 QAction *KrActions::actCompare = nullptr;
 QAction *KrActions::actDiskUsage = nullptr;
 QAction *KrActions::actHomeTerminal = nullptr;
+QAction *KrActions::actNewWindow = nullptr;
 QAction *KrActions::actRemoteEncoding = nullptr;
 RecentlyClosedTabsMenu *KrActions::actClosedTabsMenu = nullptr;
 QAction *KrActions::actProfiles = nullptr;
@@ -201,8 +206,8 @@ void KrActions::setupActions(Krusader *krusaderApp)
 
     actShowStatusBar = KStandardAction::showStatusbar(SLOTS, SLOT(updateStatusbarVisibility()), krusaderApp->actionCollection());
     actShowStatusBar->setText(i18n("Show Hover Details"));
-    // Panero: Ctrl+Q is Quick View (Total Commander, D-022); F10 and Alt+F4 quit
-    krusaderApp->actionCollection()->setDefaultShortcuts(KStandardAction::quit(krusaderApp, SLOT(quit()), krusaderApp->actionCollection()), {});
+    // Panero: Ctrl+Q is Quick View (Total Commander, D-022); F10 and Alt+F4 quit.
+    // KDE's own Quit is not made: the File menu would then show Quit twice
     PaneroQuickViewController::setupActions(krusaderApp->actionCollection(), krusaderApp);
     PaneroOnePanel::setupActions(krusaderApp->actionCollection(), krusaderApp); // D-024
     PaneroDuplicatesController::setupActions(krusaderApp->actionCollection(), krusaderApp); // FM-3
@@ -246,7 +251,7 @@ void KrActions::setupActions(Krusader *krusaderApp)
     actToggleHidden->setChecked(KConfigGroup(krConfig, "Look&Feel").readEntry("Show Hidden", _ShowHidden));
 
     // and then the DONE actions
-    NEW_KACTION(actCmdlinePopup, i18n("popup cmdline"), nullptr, Qt::CTRL + Qt::Key_Slash, SLOTS, SLOT(cmdlinePopup()), "cmdline popup");
+    NEW_KACTION(actCmdlinePopup, i18n("Go to the Command Line"), nullptr, Qt::CTRL + Qt::Key_Slash, SLOTS, SLOT(cmdlinePopup()), "cmdline popup");
 
 
     NEW_KACTION(tmp, i18n("Open as &Administrator…"), "krusader_root", Qt::ALT + Qt::SHIFT + Qt::Key_K, SLOTS, SLOT(rootKrusader()), "root krusader");
@@ -298,6 +303,7 @@ void KrActions::setupActions(Krusader *krusaderApp)
         (*execTypeArray[ cmdExecMode ])->setChecked(true);
 
 
+    NEW_KACTION(actNewWindow, i18n("New &Window"), "window-new", 0, SLOTS, SLOT(newWindow()), "new_window");
     NEW_KACTION(actHomeTerminal, i18n("Open &Terminal"), "utilities-terminal", 0, SLOTS, SLOT(homeTerminal()), "terminal@home");
 
     actMountMan = krMtMan.action();
@@ -310,7 +316,7 @@ void KrActions::setupActions(Krusader *krusaderApp)
     NEW_KACTION(actAdvancedSearch, i18n("&Advanced Search…"), "edit-find", Qt::CTRL + Qt::Key_S, SLOTS, SLOT(search()), "advanced search");
     NEW_KACTION(actLocate, i18n("&Locate (File Index)…"), "edit-find", Qt::SHIFT + Qt::CTRL + Qt::Key_L, SLOTS, SLOT(locate()), "locate");
 #ifdef SYNCHRONIZER_ENABLED
-    NEW_KACTION(actSyncDirs, i18n("Synchronize Fol&ders…"), "folder-sync", Qt::CTRL + Qt::Key_Y, SLOTS, SLOT(slotSynchronizeDirs()), "sync dirs");
+    NEW_KACTION(actSyncDirs, i18n("Synchronize Fol&ders…"), "panero-sync", Qt::CTRL + Qt::Key_Y, SLOTS, SLOT(slotSynchronizeDirs()), "sync dirs");
 #endif
     // Panero: What Takes Space over the other panel (FM-6) in place of the Disk Usage window
     NEW_KACTION(actDiskUsage, i18n("What Takes &Space"), "panero-space", Qt::ALT + Qt::SHIFT + Qt::Key_S, SLOTS, SLOT(slotDiskUsage()), "disk usage");
@@ -361,7 +367,7 @@ void KrActions::setupActions(Krusader *krusaderApp)
     actClosedTabsMenu = new RecentlyClosedTabsMenu(i18n("Recently Closed Tabs"), "edit-undo", krusaderApp->actionCollection());
     actClosedTabsMenu->setEnabled(false);
 
-    NEW_KACTION(actF10Quit, i18n("Quit"), nullptr, Qt::Key_F10, krusaderApp, SLOT(quit()) , "F10_Quit");
+    NEW_KACTION(actF10Quit, i18n("&Quit"), "application-exit", Qt::Key_F10, krusaderApp, SLOT(quit()) , "F10_Quit");
     actF10Quit->setToolTip(i18n("Quit Panero."));
 
     // Panero: Ctrl+Z is Undo (D-022); Popular URLs moved to Ctrl+Alt+Z
@@ -394,9 +400,7 @@ void KrActions::setupActions(Krusader *krusaderApp)
         if (!MAIN_VIEW || !ACTIVE_PANEL || !url.isValid())
             return;
         if (QWidget *window = MAIN_VIEW->window()) {
-            window->show();
-            window->raise();
-            window->activateWindow();
+            PaneroWindowFront::bring(window);
         }
         const QString path = url.path();
         if (path.isEmpty() || path == QLatin1String("/")) {
@@ -415,6 +419,13 @@ void KrActions::setupActions(Krusader *krusaderApp)
     };
     sink.record = [](const PaneroActivityEntry &entry) { PaneroActivity::self()->record(entry); };
     sink.watched = []() { return PaneroActivity::self()->isWatched(); };
+    sink.showOffline = [](const QString &id) {
+        if (PaneroNavigationDock *dock = krMainWindow->findChild<PaneroNavigationDock *>())
+            dock->showOfflineFiles(id);
+    };
+    sink.solveOffline = [](const QString &id) {
+        PaneroOfflineProblem::solveFirst(krMainWindow, PaneroCloud::instance()->entry(id).rcloneRemote);
+    };
     PaneroCloudTransfers::start(sink);
 #endif
     // after an undo the panels show the result also where no folder watcher runs (cloud folders)

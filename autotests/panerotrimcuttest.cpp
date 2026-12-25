@@ -186,6 +186,78 @@ private Q_SLOTS:
         QCOMPARE(rotation(stream(probe(target), QStringLiteral("video"))), turn);
     }
 
+    /// What an iPhone writes in tags of its own, chapters, fonts; what stays out is named (review 7-15).
+    void keepsWhatTheFileSays()
+    {
+        const QString ffmpeg = QStandardPaths::findExecutable(QStringLiteral("ffmpeg"));
+        if (ffmpeg.isEmpty())
+            QSKIP("ffmpeg missing");
+        const auto make = [&ffmpeg](const QStringList &arguments) {
+            return QProcess::execute(ffmpeg, QStringList{QStringLiteral("-v"), QStringLiteral("error"), QStringLiteral("-y")} + arguments) == 0;
+        };
+        const QString source = fixture(QStringLiteral("keyframes.mp4"));
+        const auto tags = [](const QJsonObject &probed) {
+            return probed.value(QStringLiteral("format")).toObject().value(QStringLiteral("tags")).toObject();
+        };
+
+        const QString phone = m_dir.filePath(QStringLiteral("phone.mov"));
+        const QString place = QStringLiteral("+47.4979+019.0402+110.000/"), date = QStringLiteral("2026-07-12T12:30:00+0200");
+        QVERIFY(make({QStringLiteral("-i"), source, QStringLiteral("-c"), QStringLiteral("copy"), QStringLiteral("-movflags"), QStringLiteral("use_metadata_tags"),
+                      QStringLiteral("-metadata"), QStringLiteral("com.apple.quicktime.location.ISO6709=") + place, QStringLiteral("-metadata"),
+                      QStringLiteral("com.apple.quicktime.creationdate=") + date, QStringLiteral("-metadata"), QStringLiteral("com.apple.quicktime.model=iPhone 15"), QStringLiteral("-metadata"),
+                      QStringLiteral("creation_time=2026-07-12T10:30:00Z"), phone}));
+        QCOMPARE(tags(probe(phone)).value(QStringLiteral("com.apple.quicktime.creationdate")).toString(), date);
+        const QString trimmed = m_dir.filePath(QStringLiteral("phone-trimmed.mov"));
+        PaneroTrimCut::Clip clip = PaneroTrimCut::cut(phone, 2000, 5000, trimmed, {});
+        QVERIFY2(clip.error.isEmpty(), qPrintable(clip.error + clip.detail));
+        const QJsonObject kept = tags(probe(trimmed));
+        QCOMPARE(kept.value(QStringLiteral("com.apple.quicktime.location.ISO6709")).toString(), place);
+        QCOMPARE(kept.value(QStringLiteral("com.apple.quicktime.creationdate")).toString(), date);
+        QCOMPARE(kept.value(QStringLiteral("com.apple.quicktime.model")).toString(), QStringLiteral("iPhone 15"));
+        QVERIFY(kept.value(QStringLiteral("creation_time")).toString().startsWith(QStringLiteral("2026-07-12T10:30:00")));
+        QVERIFY(clip.left.isEmpty());
+
+        // a film with chapters and a font
+        QFile chapters(m_dir.filePath(QStringLiteral("chapters.txt")));
+        QVERIFY(chapters.open(QIODevice::WriteOnly));
+        chapters.write(";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=1500\ntitle=One\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=1500\nEND=4000\ntitle=Two\n"
+                       "[CHAPTER]\nTIMEBASE=1/1000\nSTART=4000\nEND=10000\ntitle=Three\n");
+        chapters.close();
+        QFile font(m_dir.filePath(QStringLiteral("letters.ttf")));
+        QVERIFY(font.open(QIODevice::WriteOnly) && font.write(QByteArray(5000, 'f')) == 5000);
+        font.close();
+        const QString film = m_dir.filePath(QStringLiteral("film.mkv"));
+        QVERIFY(make({QStringLiteral("-i"), source, QStringLiteral("-i"), chapters.fileName(), QStringLiteral("-map_metadata"), QStringLiteral("1"),
+                      QStringLiteral("-c"), QStringLiteral("copy"), QStringLiteral("-attach"), font.fileName(), QStringLiteral("-metadata:s:t"),
+                      QStringLiteral("mimetype=application/x-truetype-font"), film}));
+        const QStringList withChapters{QStringLiteral("-show_chapters")};
+        QCOMPARE(probe(film, withChapters).value(QStringLiteral("chapters")).toArray().size(), 3);
+        const QString part = m_dir.filePath(QStringLiteral("part.mkv"));
+        const qint64 key = PaneroTrimCut::keyFramesAround(film, 2100).before;
+        clip = PaneroTrimCut::cut(film, key, key + 3000, part, {});
+        QVERIFY2(clip.error.isEmpty(), qPrintable(clip.error + clip.detail));
+        const QJsonObject cut = probe(part, withChapters);
+        const QJsonArray marks = cut.value(QStringLiteral("chapters")).toArray();
+        QCOMPARE(marks.size(), 2);
+        QCOMPARE(marks.at(0).toObject().value(QStringLiteral("tags")).toObject().value(QStringLiteral("title")).toString(), QStringLiteral("Two"));
+        QVERIFY(marks.at(0).toObject().value(QStringLiteral("start_time")).toString().toDouble() < 0.05);
+        QVERIFY(qAbs(marks.at(1).toObject().value(QStringLiteral("start_time")).toString().toDouble() - 2.0) < 0.1);
+        QVERIFY(qAbs(marks.at(1).toObject().value(QStringLiteral("end_time")).toString().toDouble() - 3.0) < 0.1);
+        const QJsonObject attached = stream(cut, QStringLiteral("attachment"));
+        QCOMPARE(attached.value(QStringLiteral("extradata_size")).toInt(), 5000);
+        QCOMPARE(attached.value(QStringLiteral("tags")).toObject().value(QStringLiteral("filename")).toString(), QStringLiteral("letters.ttf"));
+        QVERIFY(clip.left.isEmpty());
+
+        // a cover picture stays out, and is named
+        const QString cover = fixture(QStringLiteral("album/cover.jpg"));
+        const QString covered = m_dir.filePath(QStringLiteral("covered.mp4"));
+        QVERIFY(make({QStringLiteral("-i"), source, QStringLiteral("-i"), cover, QStringLiteral("-map"), QStringLiteral("0"), QStringLiteral("-map"), QStringLiteral("1"),
+                      QStringLiteral("-c"), QStringLiteral("copy"), QStringLiteral("-disposition:v:1"), QStringLiteral("attached_pic"), covered}));
+        clip = PaneroTrimCut::cut(covered, 1000, 3000, m_dir.filePath(QStringLiteral("uncovered.mp4")), {});
+        QVERIFY2(clip.error.isEmpty(), qPrintable(clip.error + clip.detail));
+        QCOMPARE(clip.left, QStringList{QStringLiteral("cover")});
+    }
+
     void stopsAndRefuses()
     {
         // stopped by the caller
@@ -207,6 +279,16 @@ private Q_SLOTS:
         damaged.close();
         QCOMPARE(PaneroTrimCut::cut(damaged.fileName(), 0, 1000, m_dir.filePath(QStringLiteral("d.mp4")), {}).error, QStringLiteral("open"));
         QCOMPARE(PaneroTrimCut::keyFramesAround(damaged.fileName(), 1000).error, QStringLiteral("open"));
+        // review 3-22: a film that is there only in part. What it has can be cut; a clip that
+        // would end before the wanted end is no clip.
+        const QString streamed = m_dir.filePath(QStringLiteral("streamed.mp4"));
+        QCOMPARE(QProcess::execute(QStringLiteral("ffmpeg"), {QStringLiteral("-v"), QStringLiteral("error"), QStringLiteral("-y"), QStringLiteral("-i"),
+                                                              fixture(QStringLiteral("keyframes.mp4")), QStringLiteral("-c"), QStringLiteral("copy"),
+                                                              QStringLiteral("-movflags"), QStringLiteral("+faststart"), streamed}), 0);
+        QFile part(streamed);
+        QVERIFY(part.resize(part.size() * 6 / 10));
+        QCOMPARE(PaneroTrimCut::cut(streamed, 0, 2000, m_dir.filePath(QStringLiteral("p1.mp4")), {}).error, QString());
+        QCOMPARE(PaneroTrimCut::cut(streamed, 0, 9000, m_dir.filePath(QStringLiteral("p2.mp4")), {}).error, QStringLiteral("read"));
         // a container that cannot be written
         QCOMPARE(PaneroTrimCut::cut(fixture(QStringLiteral("keyframes.mp4")), 0, 1000, m_dir.filePath(QStringLiteral("x.unknown-format")), {}).error,
                  QStringLiteral("format"));

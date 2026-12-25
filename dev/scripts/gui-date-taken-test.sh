@@ -4,10 +4,11 @@
 # Verify camera-clock order, the Rating sort (PH-7) and asynchronous directory
 # metadata with disposable images.
 set -euo pipefail
+source "$(dirname "$0")/lib/test-env.sh"
 root=$(cd "$(dirname "$0")/../.." && pwd)
 stage="${PANERO_TEST_STAGE:-$root/build/stage}"
 profile=$(mktemp -d /tmp/panero-dates.XXXXXX)
-trap 'rm -rf "$profile"' EXIT
+test_on_exit 'test_remove "$profile"'
 PANERO_DEV_HOME="$profile" "$root/dev/scripts/dev-seed-config.sh" >/dev/null
 mkdir -p "$profile"/{photos,many,right,cache,data,run}
 chmod 700 "$profile/run"

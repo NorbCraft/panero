@@ -550,8 +550,9 @@ void PaneroPdfView::paintEvent(QPaintEvent *event)
     const QColor highlight = palette().color(QPalette::Highlight);
     QColor selection = highlight;
     selection.setAlpha(90);
-    const QColor hit(255, 196, 0, 110);
-    const QColor currentHit(255, 120, 0, 150);
+    // laid on like a highlighter pen: the letters stay black (review 10-6)
+    const QColor hit(255, 230, 145);
+    const QColor currentHit(255, 170, 80);
     const QPair<int, int> visible = visiblePages();
     QHash<int, QList<int>> selected;
     for (const WordRef &word : qAsConst(m_selection))
@@ -566,12 +567,14 @@ void PaneroPdfView::paintEvent(QPaintEvent *event)
             painter.drawImage(QRectF(r), rendered->image);
         else
             painter.fillRect(r, Qt::white);
+        painter.setCompositionMode(QPainter::CompositionMode_Multiply);
         for (const QRectF &h : m_hits.value(page))
             painter.fillRect(mapToView(page, h), hit);
         if (page == m_hitPage && !m_hit.isNull()) {
             const QRectF h = mapToView(page, m_hit).adjusted(-1, -1, 1, 1);
             painter.fillRect(h, currentHit);
         }
+        painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
         const auto words = m_words.constFind(page);
         if (words != m_words.constEnd()) {
             for (int index : selected.value(page)) {

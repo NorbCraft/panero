@@ -42,7 +42,7 @@ for THEME in light dark; do
     rm -rf "$R/Holiday photos"
     tw_start --left="$L" --right="$R"
     W=$(tw_main_window 20)
-    [ -n "$W" ] || { echo "FAIL  no main window ($THEME $LOOK)"; continue; }
+    tw_check "$THEME $LOOK: Panero's window" test -n "$W" || continue
     sleep 2
     eval "$(xdotool getwindowgeometry --shell "$W")"
     xdotool mousemove $((X + 500)) $((Y + 300)) click 1; sleep 0.5

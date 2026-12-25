@@ -67,6 +67,21 @@ void PaneroPdfPageEdit::remember()
     m_redo.clear();
 }
 
+bool PaneroPdfPageEdit::restore(const QStringList &sources, const QVector<Page> &pages)
+{
+    if (pages.isEmpty() || sources.isEmpty() || sources.first() != m_sources.value(0))
+        return false;
+    for (const Page &page : pages) {
+        if (page.source < 0 || page.source >= sources.size() || page.page < 0 || page.turns < 0 || page.turns > 3
+            || (page.source == 0 && page.page >= m_originalCount))
+            return false;
+    }
+    remember();
+    m_sources = sources;
+    m_pages = pages;
+    return true;
+}
+
 void PaneroPdfPageEdit::rotate(const QList<int> &rows, int quarterTurns)
 {
     const QList<int> chosen = sortedUnique(rows, m_pages.size());
@@ -161,8 +176,11 @@ QStringList PaneroPdfPageEdit::qpdfArguments(const QString &output, const QList<
         for (int i = 0; i < m_pages.size(); ++i)
             chosen.append(i);
     }
-    // The open file is the primary input ("."): its outline and information stay.
-    QStringList args{m_sources.value(0), QStringLiteral("--pages")};
+    // The open file is the primary input ("."): its outline and information stay. A new PDF
+    // of some pages starts empty: the bookmarks name chapters that are not in it, and the
+    // files attached to the whole document may not be meant for who gets it (review 6-16).
+    const bool whole = rows.isEmpty();
+    QStringList args{whole ? m_sources.value(0) : QStringLiteral("--empty"), QStringLiteral("--pages")};
     int i = 0;
     while (i < chosen.size()) {
         const int source = m_pages[chosen[i]].source;
@@ -171,7 +189,7 @@ QStringList PaneroPdfPageEdit::qpdfArguments(const QString &output, const QList<
             pages.append(m_pages[chosen[i]].page);
             ++i;
         }
-        args << (source == 0 ? QStringLiteral(".") : m_sources.value(source)) << pageList(pages);
+        args << (whole && source == 0 ? QStringLiteral(".") : m_sources.value(source)) << pageList(pages);
     }
     args << QStringLiteral("--");
     // the turns, on the pages of the output (qpdf adds them to a page's own /Rotate)

@@ -13,14 +13,15 @@
 #
 #   dev/scripts/gui-jobs-test.sh     (after dev/scripts/run-dev.sh has staged a build)
 set -uo pipefail
+source "$(dirname "$0")/lib/test-env.sh"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 # the disposable files live in /tmp (short paths, no personal folder names in the screenshots)
 OPS="$(mktemp -d /tmp/panero-jobs-ops-XXXXXX)"
 LOG="$ROOT/build/jobs-test.log"
 SHOTS="$ROOT/build/jobs-shots"
 NOTES="$ROOT/build/jobs-notices.log"
-"$ROOT/dev/scripts/dev-seed-config.sh" >/dev/null
-DEVHOME="$ROOT/build/dev-home"
+export PANERO_DEV_HOME="$ROOT/build/dev-jobs-home"; "$ROOT/dev/scripts/dev-seed-config.sh" >/dev/null
+DEVHOME="$PANERO_DEV_HOME"
 rm -rf "$SHOTS" "$NOTES"; mkdir -p "$OPS/L/many" "$OPS/L/sized" "$OPS/R" "$SHOTS"
 for f in del mv one ren three two; do printf '%s\n' "$f" > "$OPS/L/$f.txt"; done
 head -c 1048576 /dev/urandom > "$OPS/L/sized/one-mib.bin"
@@ -34,12 +35,7 @@ for i in range(int(sys.argv[2])):
         f.write(os.urandom(2048))
 " "$OPS/L/many" "${PANERO_JOBS_TEST_FILES:-40000}"
 : > "$LOG"; : > "$NOTES"
-PASS=0; FAIL=0
-check() { # name, command...
-  local name="$1"; shift
-  if "$@"; then echo "PASS  $name" | tee -a "$LOG"; PASS=$((PASS+1))
-  else echo "FAIL  $name" | tee -a "$LOG"; FAIL=$((FAIL+1)); import -window root "$SHOTS/fail-${name// /_}.png" 2>/dev/null; fi
-}
+CHECK_LOG="$LOG" # (check: lib/test-env.sh)
 shot() { import -window root "$SHOTS/$1.png" 2>/dev/null; }
 
 STAGE="${PANERO_TEST_STAGE:-$ROOT/build/stage}"
@@ -49,9 +45,7 @@ export HOME="$DEVHOME" XDG_CONFIG_HOME="$DEVHOME/config" XDG_DATA_HOME="$DEVHOME
        PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local GIO_USE_VOLUME_MONITOR=unix GVFS_DISABLE_FUSE=1 PANERO_DEBUG_JOBS=1 PANERO_JOB_WINDOW_DELAY=0 \
        PANERO_UI_TRACE=1
 mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"; unset WAYLAND_DISPLAY
-DISP=":$((70 + RANDOM % 9))"
-Xvfb "$DISP" -screen 0 1400x900x24 -nolisten tcp >/dev/null 2>&1 & XPID=$!
-sleep 1; export DISPLAY="$DISP"
+source "$ROOT/dev/scripts/lib/xvfb.sh"; start_xvfb 1400x900x24
 dbus-run-session -- bash -c "python3 -I '$ROOT/dev/scripts/fake-notifyd.py' '$NOTES' & sleep 0.7; exec '$STAGE/usr/bin/panero' --left='$OPS/L' --right='$OPS/R'" >"$DEVHOME/jobs-run.log" 2>&1 & APID=$!
 sleep 8
 eval $("$ROOT/dev/scripts/xwin.sh")
@@ -81,7 +75,7 @@ dlg F5; k Return
 # a copy stays in the Activity button (owner, test of 0.8.0~dev.1): no list opens by itself
 for i in $(seq 1 16); do grep -q 'ui: activity new job shown in the button' "$DEVHOME/jobs-run.log" && break; sleep 0.5; done
 check "a new copy stays in the Activity button" grep -q 'ui: activity new job shown in the button' "$DEVHOME/jobs-run.log"
-check "no Activity list opens by itself for it" bash -c "! grep -q 'ui: activity flyout at ' '$DEVHOME/jobs-run.log'"
+check "… no Activity list opens by itself for it" bash -c "! grep -q 'ui: activity flyout at ' '$DEVHOME/jobs-run.log'"
 main
 check "F5 copied both marked files" test -f "$OPS/R/one.txt" -a -f "$OPS/R/two.txt"
 shot after-f5
@@ -115,8 +109,8 @@ check "Ctrl+Z undid the rename" test -f "$OPS/L/ren.txt" -a ! -e "$OPS/L/renamed
 # 5. new folder and undo
 dlg F7; xdotool type --delay 40 "newdir"; k Return; sleep 1.5; main
 check "F7 created newdir" test -d "$OPS/L/newdir"
-# (KIO asks before it deletes the folder again: "Delete Permanently")
-k ctrl+z; sleep 2; "$ROOT/dev/scripts/xfocus-top.sh"; shot undo-new-folder-question; k alt+p; sleep 2; main
+# (it asks before it deletes the folder again: "Delete Permanently")
+k ctrl+z; sleep 2; "$ROOT/dev/scripts/xfocus-top.sh"; shot undo-new-folder-question; k alt+d; sleep 2; main
 check "Ctrl+Z removed the new folder" test ! -e "$OPS/L/newdir"
 
 # 6. Space on a folder: size instead of <DIR>, and the folder is marked

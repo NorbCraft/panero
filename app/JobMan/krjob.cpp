@@ -6,6 +6,7 @@
 
 #include "krjob.h"
 #include "panerorecyclebin.h"
+#include "paneroundo.h"
 #include "../krglobal.h"
 #include "../panerowording.h"
 #include "../Dialogs/paneropopup.h"
@@ -99,13 +100,17 @@ void KrJob::start()
 
     switch (m_type) {
     case Copy: {
-        KIO::CopyJob *job = KIO::copy(m_urls, m_dest, m_flags | KIO::HideProgressInfo);
+        KIO::CopyJob *job = m_newName ? KIO::copyAs(m_urls.first(), m_dest, m_flags | KIO::HideProgressInfo)
+                                      : KIO::copy(m_urls, m_dest, m_flags | KIO::HideProgressInfo);
+        PaneroUndo::self()->noteMadeFolders(job, m_madeFolders); // before the recording: it takes them
         KIO::FileUndoManager::self()->recordCopyJob(job);
         m_job = job;
         break;
     }
     case Move: {
-        KIO::CopyJob *job = KIO::move(m_urls, m_dest, m_flags | KIO::HideProgressInfo);
+        KIO::CopyJob *job = m_newName ? KIO::moveAs(m_urls.first(), m_dest, m_flags | KIO::HideProgressInfo)
+                                      : KIO::move(m_urls, m_dest, m_flags | KIO::HideProgressInfo);
+        PaneroUndo::self()->noteMadeFolders(job, m_madeFolders);
         KIO::FileUndoManager::self()->recordCopyJob(job);
         m_job = job;
         break;
@@ -134,6 +139,11 @@ void KrJob::start()
     }
     case Delete:
         m_job = KIO::del(m_urls, KIO::HideProgressInfo);
+        break;
+    case Pack:
+    case Unpack:
+    case Test:
+        Q_UNREACHABLE(); // made with a job that runs already
     }
 
     connectStartedJob();
@@ -213,6 +223,8 @@ void KrJob::connectStartedJob()
 #endif
             if (job->uiDelegate() && !job->uiDelegate()->isAutoErrorHandlingEnabled())
                 job->uiDelegate()->showErrorMessage();
+        } else if (!job->error() && m_type == Trash) {
+            PaneroUndo::self()->noteTrashed(m_urls); // the recording is connected before this
         }
     });
     connect(m_job, &KIO::Job::finished, this, [=]() {

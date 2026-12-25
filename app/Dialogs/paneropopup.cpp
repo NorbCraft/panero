@@ -5,12 +5,16 @@
 */
 
 #include "paneropopup.h"
+#include "../ToolKit/panerocolours.h"
+#include "panerofit.h"
 
 #include <QApplication>
 #include <QCheckBox>
 #include <QEvent>
 #include <QEventLoop>
 #include <QHBoxLayout>
+#include <QImage>
+#include <QKeyEvent>
 #include <QLabel>
 #include <QListWidget>
 #include <QMimeDatabase>
@@ -20,6 +24,7 @@
 #include <QScreen>
 #include <QScrollArea>
 #include <QShortcut>
+#include <QTextDocumentFragment>
 #include <QTimer>
 #include <QVBoxLayout>
 #include <QWindow>
@@ -92,6 +97,15 @@ QIcon themeIcon(const QString &name)
 {
     return QIcon::fromTheme(name);
 }
+
+/// @p icon for the button filled with the accent colour, beside its white text
+QIcon whiteIcon(const QIcon &icon)
+{
+    QIcon white;
+    for (const int size : {16, 22, 32})
+        white.addPixmap(PaneroColours::inked(icon.pixmap(size, size), Qt::white));
+    return white;
+}
 } // namespace
 
 void PaneroPopup::setAccentProvider(const std::function<QColor()> &accent)
@@ -129,13 +143,14 @@ QPixmap PaneroPopup::badge(const QIcon &icon, const QColor &tint, qreal dpr, int
     return pixmap;
 }
 
-PaneroPopup::PaneroPopup(QWidget *parent, Tone tone, const QString &heading, const QString &text)
+PaneroPopup::PaneroPopup(QWidget *parent, Tone tone, const QString &heading, const QString &text, Qt::TextFormat format)
     : QDialog(ownerFor(parent), Qt::Dialog)
     , m_tone(tone)
 {
     setObjectName(QStringLiteral("paneroPopup"));
     // the heading names the window for screen readers (the window has no title bar)
-    setWindowTitle(heading.isEmpty() ? QStringLiteral("Panero") : heading);
+    const QString plainHeading = format == Qt::PlainText ? heading : QTextDocumentFragment::fromHtml(heading).toPlainText();
+    setWindowTitle(plainHeading.isEmpty() ? QStringLiteral("Panero") : plainHeading);
 
     m_layout = new QVBoxLayout(this);
     m_layout->setContentsMargins(22, 20, 22, 16);
@@ -151,7 +166,9 @@ PaneroPopup::PaneroPopup(QWidget *parent, Tone tone, const QString &heading, con
     m_texts = new QVBoxLayout;
     m_texts->setSpacing(4);
     if (!heading.isEmpty()) {
-        m_heading = new QLabel(heading, this);
+        m_heading = new QLabel(this);
+        m_heading->setTextFormat(format);
+        m_heading->setText(heading);
         m_heading->setObjectName(QStringLiteral("paneroPopupHeading"));
         QFont font = m_heading->font();
         font.setBold(true);
@@ -163,7 +180,9 @@ PaneroPopup::PaneroPopup(QWidget *parent, Tone tone, const QString &heading, con
         m_texts->addWidget(m_heading);
     }
     if (!text.isEmpty()) {
-        m_text = new QLabel(text, this);
+        m_text = new QLabel(this);
+        m_text->setTextFormat(format);
+        m_text->setText(text);
         m_text->setObjectName(QStringLiteral("paneroPopupText"));
         m_text->setWordWrap(true);
         m_text->setTextInteractionFlags(Qt::TextSelectableByMouse);
@@ -184,12 +203,17 @@ PaneroPopup::PaneroPopup(QWidget *parent, Tone tone, const QString &heading, con
     m_layout->addLayout(m_buttonRow);
 
     setMinimumWidth(420);
-    setMaximumWidth(600);
+    setMaximumWidth(qMax(600, fontMetrics().height() * 36)); // (a large font needs the room)
 }
 
 void PaneroPopup::setBadgeIcon(const QIcon &icon)
 {
-    m_badge->setPixmap(badge(icon, toneColor(m_tone), devicePixelRatioF()));
+    QIcon symbol = icon;
+    if (m_tone == Warning || m_tone == Danger || m_tone == Error) { // (a line icon says it in the tone's colour)
+        const QColor ink = PaneroColours::readable(toneColor(m_tone), palette().color(QPalette::Window), PaneroColours::Visible);
+        symbol = QIcon(PaneroColours::inked(icon.pixmap(QSize(26, 26)), ink));
+    }
+    m_badge->setPixmap(badge(symbol, toneColor(m_tone), devicePixelRatioF()));
 }
 
 void PaneroPopup::setLinksOpen(bool open)
@@ -204,6 +228,19 @@ void PaneroPopup::setLinksOpen(bool open)
 
 void PaneroPopup::setItems(const QStringList &items, const QSet<QString> &folders)
 {
+    QList<QIcon> icons;
+    for (const QString &name : items)
+        icons << QIcon::fromTheme(iconFor(name, folders.contains(name)));
+    addList(items, icons);
+}
+
+void PaneroPopup::setFacts(const QStringList &lines)
+{
+    addList(lines, {});
+}
+
+void PaneroPopup::addList(const QStringList &items, const QList<QIcon> &icons)
+{
     if (items.isEmpty())
         return;
     auto *list = new QListWidget(this);
@@ -212,8 +249,8 @@ void PaneroPopup::setItems(const QStringList &items, const QSet<QString> &folder
     list->setSelectionMode(QAbstractItemView::NoSelection);
     list->setIconSize(QSize(16, 16));
     list->setUniformItemSizes(true);
-    for (const QString &name : items)
-        list->addItem(new QListWidgetItem(QIcon::fromTheme(iconFor(name, folders.contains(name))), name));
+    for (int i = 0; i < items.size(); ++i)
+        list->addItem(new QListWidgetItem(icons.value(i), items.at(i)));
     const int count = int(items.size());
     const int row = qMax(list->sizeHintForRow(0), list->fontMetrics().height() + 6) + 2;
     list->setFixedHeight(qMin(count, VisibleRows) * row + 14);
@@ -244,10 +281,10 @@ void PaneroPopup::setDetails(const QString &details)
     toggle->setObjectName(QStringLiteral("paneroPopupDetailsButton"));
     toggle->setCheckable(true);
     toggle->setFlat(true);
-    toggle->setIcon(themeIcon(QStringLiteral("arrow-down")));
+    toggle->setIcon(themeIcon(QStringLiteral("pan-down-symbolic")));
     m_buttonRow->insertWidget(0, toggle);
     connect(toggle, &QPushButton::toggled, this, [this, toggle](bool on) {
-        toggle->setIcon(themeIcon(on ? QStringLiteral("arrow-up") : QStringLiteral("arrow-down")));
+        toggle->setIcon(themeIcon(on ? QStringLiteral("pan-up-symbolic") : QStringLiteral("pan-down-symbolic")));
         m_details->setVisible(on);
         if (m_running)
             fitSize();
@@ -290,7 +327,7 @@ void PaneroPopup::addContent(QWidget *widget)
 QPushButton *PaneroPopup::addButton(const QString &text, const QIcon &icon, int result, Role role)
 {
     Q_ASSERT(result != 0);
-    auto *button = new QPushButton(icon, text, this);
+    auto *button = new QPushButton(role == Primary ? whiteIcon(icon) : icon, text, this);
     button->setAutoDefault(false);
     if (role == Primary)
         button->setObjectName(QStringLiteral("paneroPopupPrimary"));
@@ -305,13 +342,14 @@ void PaneroPopup::styleButton(QPushButton *button, Role role, Tone tone)
 {
     if (role == Primary) {
         const QString fill = toneColor(tone == Danger ? Danger : Question).name();
-        // disabled as the tool header's accent button: the mid colour, the window's text
+        // off: a plain button's ground, a grey that can be read on it in both looks (review 10-1)
+        const QColor off = PaneroColours::readable(QColor(0x83, 0x83, 0x83), QApplication::palette().color(QPalette::Midlight), PaneroColours::Visible);
         button->setStyleSheet(QStringLiteral("QPushButton { background: %1; color: white; border: 1px solid %1;"
                                              " border-radius: 7px; padding: 6px 14px; }"
                                              "QPushButton:hover { background: %2; }"
                                              "QPushButton:focus { border: 2px solid palette(window-text); }"
-                                             "QPushButton:disabled { background: palette(mid); border-color: palette(mid); color: palette(window); }")
-                                  .arg(fill, QColor(fill).lighter(112).name()));
+                                             "QPushButton:disabled { background: palette(midlight); border-color: palette(midlight); color: %3; }")
+                                  .arg(fill, QColor(fill).lighter(112).name(), off.name()));
     } else {
         button->setStyleSheet(QStringLiteral("QPushButton { border-radius: 7px; padding: 6px 14px; }"));
     }
@@ -334,6 +372,29 @@ void PaneroPopup::updateSize()
     setMinimumHeight(0);
     setMaximumHeight(QWIDGETSIZE_MAX);
     fitSize();
+}
+
+void PaneroPopup::showEvent(QShowEvent *event)
+{
+    // Qt opens a window no wider than two thirds of the screen: on a small one, with a
+    // large font, the choices beside each other would be cut
+    const int needed = qMin(minimumSizeHint().width(), maximumWidth());
+    if (!event->spontaneous() && width() < needed)
+        resize(PaneroFit::onScreen(this, QSize(needed, m_layout->hasHeightForWidth() ? m_layout->totalHeightForWidth(needed) : sizeHint().height())));
+    QDialog::showEvent(event);
+}
+
+void PaneroPopup::keyPressEvent(QKeyEvent *event)
+{
+    if (event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) {
+        for (const Button &b : qAsConst(m_buttons)) {
+            if (b.button->hasFocus() && b.button->isEnabled()) {
+                b.button->click();
+                return;
+            }
+        }
+    }
+    QDialog::keyPressEvent(event);
 }
 
 void PaneroPopup::done(int result)
@@ -438,6 +499,11 @@ int PaneroPopup::run()
     m_running = false;
     s_running.removeAll(this);
     return m_answer;
+}
+
+bool PaneroPopup::isAsking()
+{
+    return !s_running.isEmpty();
 }
 
 bool PaneroPopup::belongsToMe(QObject *object) const

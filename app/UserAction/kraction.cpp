@@ -49,6 +49,16 @@
 #include "../krservices.h"
 #include "../defaults.h"
 
+namespace
+{
+/// The text of an action's file in the user's language (gettext has a text of its own for an
+/// empty one, "(I18N_EMPTY_MESSAGE)").
+QString translated(const QString &text)
+{
+    return text.isEmpty() ? text : i18n(text.toUtf8().constData());
+}
+}
+
 // KrActionProcDlg
 KrActionProcDlg::KrActionProcDlg(const QString& caption, bool enableStderr, QWidget *parent) :
         QDialog(parent), _stdout(nullptr), _stderr(nullptr), _currentTextEdit(nullptr)
@@ -486,19 +496,19 @@ bool KrAction::xmlRead(const QDomElement& element)
             continue; // this should skip nodes which are not elements ( i.e. comments, <!-- -->, or text nodes)
 
         if (e.tagName() == "title")
-            setText(i18n(e.text().toUtf8().constData()));
+            setText(translated(e.text()));
         else
             if (e.tagName() == "tooltip")
-                setToolTip(i18n(e.text().toUtf8().constData()));
+                setToolTip(translated(e.text()));
             else
                 if (e.tagName() == "icon")
                     setIcon(Icon(_iconName = e.text()));
                 else
                     if (e.tagName() == "category")
-                        setCategory(i18n(e.text().toUtf8().constData()));
+                        setCategory(translated(e.text()));
                     else
                         if (e.tagName() == "description")
-                            setWhatsThis(i18n(e.text().toUtf8().constData()));
+                            setWhatsThis(translated(e.text()));
                         else
                             if (e.tagName() == "command")
                                 readCommand(e);

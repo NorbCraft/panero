@@ -12,6 +12,8 @@
 #include "paneroimagerotate.h"
 #include "paneroimagesaver.h"
 #include "panerofilesession.h"
+#include "panerosavepopup.h"
+#include "panerounsaved.h"
 #include "panerowheelsteps.h"
 
 #include <QElapsedTimer>
@@ -28,6 +30,7 @@ class PaneroStrip;
 class PaneroImageInfo;
 class PaneroToolHeader;
 class PaneroEditorPanel;
+class PaneroPhotoStripProvider;
 class PaneroPrintMode;
 class PaneroFloatingPanel;
 class PaneroFullScreen;
@@ -38,6 +41,7 @@ class PaneroMediaView;
 class PaneroModeBar;
 class PaneroSegmented;
 class PaneroSlideshow;
+class PaneroInhibit;
 class PaneroNotice;
 class PaneroSimilarMode;
 class PaneroMarkupLayer;
@@ -102,6 +106,8 @@ public:
     static void photoChanged(const QString &path);
     /// Turns @p after back by @p quarterTurns on a worker (Undo of a rotation).
     static void undoRotation(const PaneroImageSave::Source &after, int quarterTurns);
+    /// Gives @p path the stars it had (Panero's Undo); every open window shows it.
+    static void undoRating(const QString &path, int stars);
     /// A copy of @p original was saved elsewhere in Panero (Paste Edit to Marked
     /// Photos): every viewer showing @p original adds it after it, as Edit's own copies.
     static void photoCopied(const QString &original, const QString &copy);
@@ -117,6 +123,14 @@ public:
     /// Edit on the current photo, now or as soon as it is shown (the file
     /// type's "Edit" in the file manager and Quick View).
     void beginEditWhenReady();
+    void resumeEdit();
+    /// The changes kept for the photo shown (m_keptEdit) go into the edit that has just begun.
+    void applyKeptEdit();
+    /// Changes to this photo that a Panero that ended without saving has left (3-8).
+    void findUnsavedEdit();
+    PaneroSafeWriter::Original openedFile() const;
+    /// The photo was changed or taken away on the disk while it was edited.
+    void sourceChangedWhileEditing(const PaneroImageSave::Result &outcome);
     /// The slideshow (PH-6) in full screen: the marked photos when two or
     /// more are marked, otherwise all, from the one shown.
     void startSlideshow();
@@ -132,11 +146,13 @@ Q_SIGNALS:
     /// Move the marked photos @p paths to the Trash in one step (PH-8).
     void trashManyRequested(const QStringList &paths);
     void showInManager(const QString &path, const QSet<QString> &marks);
+    /// The window, opened from a panel, is about to close: Panero's comes to the front.
+    void goingBack();
     /// The photo at @p path was turned by @p quarterTurns and saved; @p after
     /// is its new state on disk.
     void photoRotated(const QString &path, int quarterTurns, const PaneroImageSave::Source &after);
     /// The rating of @p path was written (PH-7).
-    void photoRated(const QString &path, int stars);
+    void photoRated(const QString &path, int stars, int before);
     /// Paste Edit to Marked Photos (PH-9): @p recipe, made on a photo of
     /// @p recipeSize named @p fromName and saved with @p saved's choices, for @p paths.
     void pasteEditRequested(const QStringList &paths, const PaneroEditRecipe &recipe, const QSize &recipeSize,
@@ -160,11 +176,20 @@ private:
     void videoChanged();
     void openVideoInPlayer();
     void browse(int step, bool wrap = false);
+    /// Home and End: the first or the last photo.
+    void browseToEnd(bool last);
     void display(const PaneroImageFrame &frame);
     /// Decode bounds for the photo area in device pixels (HiDPI aware).
     QSize previewBounds() const;
     /// Requests a sharper preview after the photo area grew.
     void refinePreview();
+    /// The photo in full, when it is zoomed further than what is loaded.
+    void requestFullPhoto();
+    /// The photo shown is being turned in its file.
+    bool isTurning() const;
+    /// Takes the photos another program deleted out of the strip (review 5-13).
+    void dropGonePhotos();
+    void applyRemoval(PaneroFileSession::DeleteOutcome outcome);
     void updateStatus();
     void toggleFullScreen();
     void restoreWindowSize();
@@ -202,6 +227,10 @@ private:
     QString neighbourPath(int direction) const;
     /// Closes the viewer and shows the photo in Panero (double-click).
     void returnToPanero();
+    /// Closes when another window has the focus, at the latest after a moment. A window that
+    /// closes first gives the focus to the program used before it, and on Wayland Panero's
+    /// request for it comes too late (owner, 0.5.0~rc.1).
+    void closeBehind();
     /// Shows or hides the strip; full screen has its own state (owner, V3.1).
     void updateStrip();
     /// The strip below the photo, or out of the layout in full screen without it.
@@ -227,6 +256,7 @@ private:
     void toggleMark(int row);
     void updateFileActions();
     void updateInfo();
+    void setInfoAside(bool aside);
     void choosePhoto(int row);
     void setupEditor();
     void createStatusLine();
@@ -245,7 +275,7 @@ private:
     void endSimilar();
     bool similarActive() const;
     void setMarked(const QStringList &paths, bool marked);
-    void trashMarked();
+    void trashMarked(const QStringList &paths);
     void updatePrintStrip();
     /// Photos dropped in Print mode join the strip and the print.
     void addPrintPhotos(const QStringList &paths);
@@ -290,6 +320,8 @@ private:
     QToolButton *m_load = nullptr;
     QAction *m_previous = nullptr;
     QAction *m_next = nullptr;
+    QAction *m_first = nullptr; ///< Home and End: a folder of thousands of photos
+    QAction *m_last = nullptr;
     QAction *m_mark = nullptr;
     QAction *m_delete = nullptr;
     QAction *m_fullScreen = nullptr;
@@ -306,11 +338,10 @@ private:
     PaneroPrintMode *m_printMode = nullptr;
     QStackedWidget *m_modes = nullptr; ///< the photo pages, or the print page
     bool m_printing = false;
-    bool m_infoBeforePrint = false;
+    bool m_infoAside = false; ///< the Info panel is hidden while Print or Similar Photos is open
     PaneroSimilarMode *m_similarMode = nullptr;
     PaneroMarkupLayer *m_markupLayer = nullptr;
     QAction *m_similarAction = nullptr;
-    bool m_infoBeforeSimilar = false;
     QAction *m_showInManager = nullptr;
     QAction *m_undo = nullptr;
     QList<QPointer<QToolButton>> m_zoomButtons;
@@ -345,6 +376,7 @@ private:
     bool m_slideshowFullScreen = false; ///< the slideshow turned full screen on
     bool m_immersive = false;
     bool m_wasMaximized = false;
+    bool m_closingBehind = false;
     QAction *m_info = nullptr;
     QAction *m_edit = nullptr;
     QAction *m_crop = nullptr;
@@ -375,6 +407,8 @@ private:
     int m_page = 0;
     QSize m_originalSize;
     QSize m_loadedSize;
+    QString m_notedAnimation; ///< said once that it does not play
+    PaneroPhotoStripProvider *m_stripPhotos = nullptr; ///< (the strip owns it)
     QImage m_baseImage;
     QImage m_editedPreview;
     QSize m_editDisplaySize;
@@ -384,6 +418,12 @@ private:
     bool m_editing = false;
     /// Edit stays open on the next photo (H7): the tool to reopen, or -1.
     int m_resumeTool = -1;
+    /// The edit to put on the photo when it is shown again (it was changed on the disk while edited).
+    PaneroEditRecipe m_keptEdit;
+    QSize m_keptEditSize;
+    QString m_keptEditPath; ///< the photo it belongs to
+    bool m_keptFromLastTime = false; ///< from a Panero that ended
+    PaneroUnsaved *m_unsaved = nullptr;
     bool m_before = false;
     /// Edit was opened for the crop tool (C, or a turn that needs Edit) and
     /// no other tool was used: Esc then also leaves Edit.
@@ -414,6 +454,7 @@ private:
     QFutureWatcher<PaneroEditPreview> m_previewWatcher;
     QFutureWatcher<PaneroImageSave::Result> m_saveWatcher;
     std::function<void()> m_afterSave;
+    PaneroSavePopup::Result m_copyChoice; ///< Save a Copy: where it goes and what it replaces
     struct PendingRotation {
         QString path;
         PaneroImageSave::Source source;
@@ -458,6 +499,7 @@ private:
     QTimer *m_videoClick = nullptr; ///< a click plays or pauses unless it becomes a double-click
     bool m_currentVideo = false; ///< the item shown is a video
     bool m_videoOpen = false; ///< the view has it
+    PaneroInhibit *m_videoAwake = nullptr; ///< the display stays on while it plays
     bool m_videoPaused = true; ///< as last traced
     bool m_videoEnded = false; ///< the video shown played to its end (a slideshow moves on)
     PaneroWheelSteps m_videoWheel; ///< the wheel over a video browses, as over a photo

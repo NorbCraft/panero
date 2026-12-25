@@ -5,7 +5,7 @@
 */
 
 // Panero Text as a tool plugin (Phase 31, TOOLS-SPEC §8.1): loaded the first time Panero
-// opens a text file in it (F3 and F4 on a text file, Quick View's "Open in Text",
+// opens a text file in it (F3 and F4 on any file no other tool shows, Quick View's "Open in Text",
 // `panero --tool text`).
 
 #include "panerotextdocument.h"
@@ -13,13 +13,13 @@
 #include "../ToolKit/panerotabbedwindow.h"
 #include "../Tools/panerotoolidentity.h"
 #include "../Tools/panerotoolplugin.h"
+#include "../Tools/panerowindowfront.h"
 
 #include <KLocalizedString>
 
 #include <QFileInfo>
 #include <QIcon>
 #include <QObject>
-#include <QPointer>
 #include <QUrl>
 
 class PaneroTextTool : public QObject, public PaneroToolPlugin
@@ -50,12 +50,15 @@ public:
     }
 
     /// A file already open is shown in its tab, at @p position: a line (from 1; Quick
-    /// View's "Open in Text" continues at the line it showed). Another file comes into
+    /// View's "Open in Text" continues at the line it showed), "bytes" or "text" (as that,
+    /// whatever the file is). Another file comes into
     /// the text window used last, as a tab (into its tab without a file, if it shows
     /// one); without a window, into a new one.
     bool open(const QStringList &paths, const QString &position) override
     {
         const int line = position.toInt();
+        using As = PaneroTextDocument::As;
+        const As as = position == QLatin1String("bytes") ? As::Bytes : position == QLatin1String("text") ? As::Text : As::Suitable;
         if (paths.isEmpty()) {
             PaneroTabbedWindow *window = newWindow();
             window->addDocument(new PaneroTextDocument);
@@ -82,7 +85,7 @@ public:
                     window = newWindow();
                 window->addDocument(document);
             }
-            document->openFile(absolute, line);
+            document->openFile(absolute, line, as);
             if (window->isVisible())
                 bringForward(window);
             else
@@ -102,10 +105,7 @@ public:
 
     int windowCount() const override
     {
-        int count = 0;
-        for (const QPointer<PaneroTabbedWindow> &window : m_windows)
-            count += window ? 1 : 0;
-        return count;
+        return m_windows.size();
     }
 
 Q_SIGNALS:
@@ -119,12 +119,8 @@ private:
         window->setWindowTitle(i18n("Panero Text"));
         window->resize(1100, 800);
         m_windows.append(window);
-        // a widget's destroyed() comes before its QPointers are cleared: drop it by address
         connect(window, &QObject::destroyed, this, [this, window]() {
-            for (int i = m_windows.size() - 1; i >= 0; --i) {
-                if (!m_windows.at(i) || m_windows.at(i).data() == window)
-                    m_windows.removeAt(i);
-            }
+            m_windows.removeAll(window); // by its address: it is no PaneroTabbedWindow any more
             if (m_windows.isEmpty())
                 Q_EMIT idle();
         });
@@ -133,12 +129,10 @@ private:
 
     PaneroTextDocument *documentShowing(const QString &path) const
     {
-        for (const QPointer<PaneroTabbedWindow> &window : m_windows) {
-            if (!window)
-                continue;
+        for (const PaneroTabbedWindow *window : m_windows) {
             for (QWidget *widget : window->documents()) {
                 auto *document = qobject_cast<PaneroTextDocument *>(widget);
-                if (document && document->path() == path)
+                if (document && document->location() == path)
                     return document;
             }
         }
@@ -149,12 +143,10 @@ private:
     {
         if (!window)
             return;
-        window->show();
-        window->raise();
-        window->activateWindow();
+        PaneroWindowFront::bring(window);
     }
 
-    QList<QPointer<PaneroTabbedWindow>> m_windows;
+    QList<PaneroTabbedWindow *> m_windows; ///< until each is destroyed()
 };
 
 #include "panerotexttool.moc"

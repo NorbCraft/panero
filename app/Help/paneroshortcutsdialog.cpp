@@ -5,6 +5,7 @@
 */
 
 #include "paneroshortcutsdialog.h"
+#include "../Dialogs/panerofit.h"
 
 #include <QAction>
 #include <QDialogButtonBox>
@@ -24,7 +25,6 @@
 #include <QVBoxLayout>
 
 #include <KI18n/KLocalizedString>
-#include "../compat.h"
 #include <KXmlGui/KActionCollection>
 #include <KXmlGui/KXmlGuiWindow>
 
@@ -131,7 +131,7 @@ PaneroShortcutsDialog::PaneroShortcutsDialog(KXmlGuiWindow *window)
     connect(m_filter, &QLineEdit::textChanged, this, &PaneroShortcutsDialog::applyFilter);
 
     fill();
-    resize(660, 680);
+    resize(PaneroFit::onScreen(this, QSize(660, 680)));
     m_filter->setFocus();
 }
 
@@ -234,7 +234,7 @@ void PaneroShortcutsDialog::fill()
 
 void PaneroShortcutsDialog::applyFilter(const QString &text)
 {
-    const QStringList words = text.toLower().split(QLatin1Char(' '), SKIP_EMPTY_PARTS);
+    const QStringList words = text.toLower().split(QLatin1Char(' '), Qt::SkipEmptyParts);
     int shown = 0;
     for (int g = 0; g < m_tree->topLevelItemCount(); ++g) {
         QTreeWidgetItem *header = m_tree->topLevelItem(g);

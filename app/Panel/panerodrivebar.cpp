@@ -7,6 +7,7 @@
 #include "panerodrivebar.h"
 #include "../Dialogs/paneromessage.h"
 #include "../GUI/panerodriveactions.h"
+#include "../GUI/panerovolumes.h"
 
 #include "listpanel.h"
 #include "panelfunc.h"
@@ -22,6 +23,7 @@
 #include <QDBusConnectionInterface>
 #include <QDBusConnection>
 #include <QDBusMessage>
+#include <QDBusObjectPath>
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
 #include <QRegularExpression>
@@ -32,6 +34,8 @@
 #include <QFutureWatcher>
 #include <QLayout>
 #include <QMenu>
+#include <QPainter>
+#include <QPainterPath>
 #include <QSet>
 #include <QSocketNotifier>
 #include <QStorageInfo>
@@ -58,6 +62,7 @@
 #include <Solid/Block>
 #include <Solid/Device>
 #include <Solid/DeviceNotifier>
+#include <Solid/GenericInterface>
 #include <Solid/OpticalDisc>
 #include <Solid/OpticalDrive>
 #include <Solid/PortableMediaPlayer>
@@ -187,6 +192,39 @@ bool isDataFsType(const QString &t)
     return types.contains(t);
 }
 
+/// @p icon with a small lock in its corner: a drive that asks for its password. (An emblem
+/// of the icon theme is a dot at this size.)
+QIcon withLock(const QIcon &icon)
+{
+    QIcon locked;
+    for (const int size : {16, 22, 24, 32, 48, 64, 96}) {
+        QPixmap pixmap(size, size);
+        pixmap.fill(Qt::transparent);
+        QPainter p(&pixmap);
+        p.setRenderHint(QPainter::Antialiasing);
+        icon.paint(&p, 0, 0, size, size);
+        const double w = qMax(8.0, size * 0.45), h = w * 0.72; // the lock's body
+        const QRectF body(size - w, size - h, w, h);
+        QPainterPath shackle;
+        const QRectF bow(body.left() + w * 0.2, body.top() - w * 0.38, w * 0.6, w * 0.76);
+        shackle.moveTo(bow.left(), body.top() + 1);
+        shackle.arcTo(bow, 180, -180);
+        shackle.lineTo(bow.right(), body.top() + 1);
+        const double line = qMax(1.4, w * 0.16);
+        p.setBrush(Qt::NoBrush);
+        p.setPen(QPen(Qt::white, line + 2, Qt::SolidLine, Qt::RoundCap)); // stands out on any icon
+        p.drawPath(shackle);
+        p.drawRoundedRect(body, 1.5, 1.5);
+        p.setPen(QPen(QColor(0x2b, 0x2f, 0x36), line));
+        p.drawPath(shackle);
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(0xf2, 0xb8, 0x24));
+        p.drawRoundedRect(body, 1.5, 1.5);
+        locked.addPixmap(pixmap);
+    }
+    return locked;
+}
+
 QString formatSize(qint64 bytes)
 {
     return KFormat().formatByteSize(double(bytes));
@@ -194,6 +232,13 @@ QString formatSize(qint64 bytes)
 }
 
 // ---- PaneroDrives -----------------------------------------------------------
+
+static bool s_withoutClouds = false;
+
+void PaneroDrives::leaveOutClouds()
+{
+    s_withoutClouds = true;
+}
 
 PaneroDrives *PaneroDrives::instance()
 {
@@ -223,10 +268,12 @@ PaneroDrives::PaneroDrives()
             scheduleRefresh();
         });
     }
-    auto *cloud = PaneroCloud::instance();
-    connect(cloud, &PaneroCloud::entriesChanged, this, &PaneroDrives::scheduleRefresh);
-    connect(cloud, &PaneroCloud::mounted, this, &PaneroDrives::scheduleRefresh);
-    connect(cloud, &PaneroCloud::unmounted, this, &PaneroDrives::scheduleRefresh);
+    if (!s_withoutClouds) {
+        auto *cloud = PaneroCloud::instance();
+        connect(cloud, &PaneroCloud::entriesChanged, this, &PaneroDrives::scheduleRefresh);
+        connect(cloud, &PaneroCloud::mounted, this, &PaneroDrives::scheduleRefresh);
+        connect(cloud, &PaneroCloud::unmounted, this, &PaneroDrives::scheduleRefresh);
+    }
 #else
     // drive letters come and go (USB sticks, network drives): look again now and then
     auto *poll = new QTimer(this);
@@ -331,10 +378,15 @@ void PaneroDrives::refresh()
     for (const Solid::Device &dev : Solid::Device::listFromType(Solid::DeviceInterface::StorageAccess)) {
         const auto *access = dev.as<Solid::StorageAccess>();
         const auto *vol = dev.as<Solid::StorageVolume>();
-        if (!access || !vol || vol->isIgnored() || vol->usage() != Solid::StorageVolume::FileSystem)
+        const bool encrypted = vol && vol->usage() == Solid::StorageVolume::Encrypted;
+        if (!access || !vol || vol->isIgnored() || !(encrypted || vol->usage() == Solid::StorageVolume::FileSystem))
             continue;
         const QString fs = vol->fsType();
         if (PaneroDriveFilter::isSystemFsType(fs))
+            continue;
+        // what is in an opened drive with a password: the drive itself is listed
+        const auto *all = dev.as<Solid::GenericInterface>();
+        if (all && all->property(QStringLiteral("CryptoBackingDevice")).value<QDBusObjectPath>().path().size() > 1)
             continue;
         const auto *block = dev.as<Solid::Block>();
         const QString devicePath = block ? block->device() : QString();
@@ -351,7 +403,10 @@ void PaneroDrives::refresh()
         d.removable = removable || optical;
         d.optical = optical;
         d.label = !vol->label().isEmpty() ? vol->label() : dev.description();
+        const bool locked = encrypted && !access->isAccessible();
         d.icon = Icon(dev.icon().isEmpty() ? QStringLiteral("drive-harddisk") : dev.icon());
+        if (locked)
+            d.icon = withLock(d.icon);
         if (access->isAccessible()) {
             const QString point = access->filePath();
             const auto known = mounts.constFind(point);
@@ -367,7 +422,8 @@ void PaneroDrives::refresh()
             // when they look like data (EFI and recovery partitions do not)
             if (!d.removable && !(isDataFsType(fs) && vol->size() >= qint64(2) * 1024 * 1024 * 1024))
                 continue;
-            d.toolTip = i18n("%1 (not mounted, a click mounts it)", d.label);
+            d.toolTip = locked ? i18n("%1 (protected, a click asks for its password)", d.label)
+                               : i18n("%1 (not mounted, a click mounts it)", d.label);
         }
         if (vol->size() > 0)
             d.toolTip += QLatin1Char('\n') + formatSize(vol->size());
@@ -476,8 +532,9 @@ void PaneroDrives::refresh()
     drives << network;
 
     // Panero's cloud drives and servers, in the sidebar's order
-    auto *cloud = PaneroCloud::instance();
-    for (const PaneroCloud::Entry &e : cloud->entries()) {
+    PaneroCloud *cloud = s_withoutClouds ? nullptr : PaneroCloud::instance();
+    const QList<PaneroCloud::Entry> clouds = cloud ? cloud->entries() : QList<PaneroCloud::Entry>();
+    for (const PaneroCloud::Entry &e : clouds) {
         PaneroDrive d;
         d.kind = PaneroDrive::Cloud;
         d.id = QStringLiteral("cloud:") + e.id;
@@ -883,6 +940,17 @@ void PaneroDriveBar::rebuild()
     // (for the window tests, dev/scripts/gui-look-test.sh)
     qDebug() << "Panero drive buttons:" << m_buttons.size() << "icon size" << iconSize << "text" << text
              << "height" << (m_buttons.isEmpty() ? 0 : m_buttons.first()->sizeHint().height());
+    if (qEnvironmentVariableIsSet("PANERO_UI_TRACE")) {
+        QTimer::singleShot(0, this, [this]() { // once they have their places
+            QString places;
+            for (const QPointer<QToolButton> &b : qAsConst(m_buttons)) {
+                const QPoint at = b ? b->mapToGlobal(b->rect().center()) : QPoint();
+                if (b && b->isVisible())
+                    places += QStringLiteral(" %1=%2,%3").arg(b->text().replace(QLatin1Char(' '), QLatin1Char('_'))).arg(at.x()).arg(at.y());
+            }
+            fprintf(stderr, "ui: drive buttons%s\n", qPrintable(places));
+        });
+    }
 }
 
 void PaneroDriveBar::setCurrentUrl(const QUrl &url)
@@ -953,24 +1021,11 @@ void PaneroDriveBar::open(const PaneroDrive &drive)
         return;
     }
     if (!drive.udi.isEmpty()) {
-        Solid::Device dev(drive.udi);
-        auto *access = dev.as<Solid::StorageAccess>();
-        if (!access)
-            return;
         QPointer<ListPanel> panel = m_panel;
-        auto connection = std::make_shared<QMetaObject::Connection>();
-        *connection = connect(access, &Solid::StorageAccess::setupDone, this,
-                              [panel, connection, udi = drive.udi](Solid::ErrorType error, const QVariant &, const QString &doneUdi) {
-                                  if (doneUdi != udi)
-                                      return;
-                                  QObject::disconnect(*connection); // once
-                                  if (error != Solid::NoError || !panel)
-                                      return;
-                                  auto *a = Solid::Device(udi).as<Solid::StorageAccess>();
-                                  if (a && a->isAccessible())
-                                      panel->func->openUrl(QUrl::fromLocalFile(a->filePath()));
-                              });
-        access->setup();
+        PaneroVolumes::mount(drive.udi, this, [panel](const QString &folder) {
+            if (panel)
+                panel->func->openUrl(QUrl::fromLocalFile(folder));
+        });
     }
 }
 
@@ -1072,15 +1127,10 @@ void PaneroDriveBar::showMenu(PaneroDrive drive, QToolButton *button, const QPoi
         setHiddenIds({});
         emit PaneroDrives::instance()->changed();
     } else if (chosen == unmount || chosen == eject) {
-        Solid::Device dev(drive.udi);
-        if (chosen == eject) {
-            if (auto *opticalDrive = dev.parent().as<Solid::OpticalDrive>()) {
-                opticalDrive->eject();
-                return;
-            }
-        }
-        if (auto *access = dev.as<Solid::StorageAccess>())
-            access->teardown();
+        if (chosen == eject)
+            PaneroVolumes::eject(drive.udi, this);
+        else
+            PaneroVolumes::unmount(drive.udi, this);
     }
 }
 

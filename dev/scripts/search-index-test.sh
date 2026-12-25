@@ -27,6 +27,11 @@ mkdir -p "$H/Desktop" "$H/Downloads" "$H/Music" "$H/Pictures" "$H/Videos"
 printf 'A zebracorn crossed the road.\n' > "$H/Documents/Notes/tale.txt"
 printf 'Nothing to see.\n' > "$H/Documents/other.txt"
 printf 'zebracorn outside the index\n' > "$H/Projects/elsewhere.txt"
+# what the index leaves out without a word: numbers, most kinds of text files, folders with .git (review 8-6)
+mkdir -p "$H/Documents/project/.git"
+for f in letter.txt table.csv page.html data.json server.log project/plan.txt; do
+    printf 'a zebracorn and the order 4711\n' > "$H/Documents/$f"
+done
 export HOME="$H" XDG_CONFIG_HOME="$H/config" XDG_CACHE_HOME="$H/cache" XDG_DATA_HOME="$H/data" \
        XDG_STATE_HOME="$H/state" XDG_RUNTIME_DIR="$H/runtime" GSETTINGS_BACKEND=memory
 export PANERO_INDEX_PROBE="$H/Documents" PANERO_INDEX_WORDS="zebracorn"
@@ -39,8 +44,16 @@ dbus-run-session -- bash -c '
     sleep 1
   done
   echo "$out"
+  for w in zebracorn zebra 4711; do
+    echo "search $w: $(PANERO_INDEX_WORDS=$w "$1" indexedSearch 2>/dev/null | grep "^found")"
+  done | tee "$HOME/searches"
   kill "$MPID" 2>/dev/null; wait "$MPID" 2>/dev/null
-  grep -q "found=$HOME/Documents/Notes/tale.txt\$" <<<"$out" && grep -q "covered=.*$HOME/Documents" <<<"$out"' "$MINER" "$ROOT/build/bin/panerosearchtest"
+  grep -q "found=.*$HOME/Documents/Notes/tale.txt" <<<"$out" && grep -q "covered=.*$HOME/Documents" <<<"$out"' "$MINER" "$ROOT/build/bin/panerosearchtest"
 rc=$?
 [ $rc -eq 0 ] && echo "PASS  the index knows Documents and finds the document by a word inside it" || { echo "FAIL  the index"; tail -20 "$H/miner.log"; }
+if [ "$(grep -c '^search zebra.*: found 7 ' "$H/searches")" = 2 ] && grep -q '^search 4711: found 6 ' "$H/searches"; then
+    echo "PASS  Find names every document with the words, also those the index leaves out"
+else
+    echo "FAIL  Find with the index"; rc=1
+fi
 exit $rc

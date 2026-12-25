@@ -234,7 +234,8 @@ QJsonObject chooserRequest(Method method, const QString &parentWindow, const QSt
 
     QString start = pathFromBytes(options.value(QStringLiteral("current_folder")).toByteArray());
     if (method == Method::SaveFile) {
-        QString name = options.value(QStringLiteral("current_name")).toString();
+        // a name, not a path: only the user chooses another folder than the one shown
+        QString name = options.value(QStringLiteral("current_name")).toString().section(QLatin1Char('/'), -1);
         const QString file = pathFromBytes(options.value(QStringLiteral("current_file")).toByteArray());
         if (!file.isEmpty()) {
             // saving an existing file again: its folder and its name
@@ -257,6 +258,21 @@ QJsonObject chooserRequest(Method method, const QString &parentWindow, const QSt
     }
     if (!start.isEmpty())
         request.insert(QStringLiteral("folder"), start);
+
+    QJsonArray extras;
+    for (const Choice &choice : choices(options)) {
+        QJsonObject item;
+        item.insert(QStringLiteral("id"), choice.id);
+        item.insert(QStringLiteral("label"), choice.label);
+        item.insert(QStringLiteral("value"), choice.initial);
+        QJsonArray offered;
+        for (const ChoiceOption &option : choice.options)
+            offered.append(QJsonObject{{QStringLiteral("id"), option.id}, {QStringLiteral("label"), option.label}});
+        item.insert(QStringLiteral("options"), offered);
+        extras.append(item);
+    }
+    if (!extras.isEmpty())
+        request.insert(QStringLiteral("choices"), extras);
     return request;
 }
 
@@ -295,7 +311,7 @@ QVariantMap portalResults(Method method, const QVariantMap &options, const QJson
         for (const Choice &choice : offered) {
             ChoiceAnswer item;
             item.id = choice.id;
-            item.value = choice.initial;
+            item.value = answer.value(QStringLiteral("choices")).toObject().value(choice.id).toString(choice.initial);
             answers << item;
         }
         results.insert(QStringLiteral("choices"), QVariant::fromValue(answers));

@@ -61,10 +61,15 @@ QString centreOf(const QWidget *widget)
 QString cleanName(const QString &text, const QString &suffix)
 {
     QString name = text.trimmed();
-    const QString dotted = QLatin1Char('.') + suffix;
-    if (name.endsWith(dotted, Qt::CaseInsensitive))
-        name.chop(dotted.size());
+    if (!suffix.isEmpty() && name.endsWith(QLatin1Char('.') + suffix, Qt::CaseInsensitive))
+        name.chop(suffix.size() + 1);
     return name.trimmed();
+}
+
+/// ".pdf", or nothing for a file without an extension.
+QString dotted(const QString &suffix)
+{
+    return suffix.isEmpty() ? QString() : QLatin1Char('.') + suffix;
 }
 
 /// A folder the GUI thread may look at (not a phone or a cloud drive, D-018).
@@ -90,19 +95,35 @@ QStringList PaneroSavePopup::plannedNames(const QString &folder, const QString &
     const QDir dir(folder);
     QStringList files;
     if (count == 1)
-        files << dir.filePath(name + QLatin1Char('.') + suffix);
+        files << dir.filePath(name + dotted(suffix));
     for (int n = 1; count > 1 && n <= count; ++n)
-        files << dir.filePath(QStringLiteral("%1 %2.%3").arg(name).arg(n).arg(suffix));
+        files << dir.filePath(QStringLiteral("%1 %2%3").arg(name).arg(n).arg(dotted(suffix)));
     return files;
 }
 
 QString PaneroSavePopup::freeName(const QString &folder, const QString &name, const QString &suffix)
 {
     const QDir dir(folder);
-    QString file = name + QLatin1Char('.') + suffix;
-    for (int n = 2; dir.exists(file); ++n)
-        file = QStringLiteral("%1 (%2).%3").arg(name).arg(n).arg(suffix);
+    QString file = name + dotted(suffix);
+    for (int n = 2; PaneroNewFiles::taken(dir.filePath(file)); ++n)
+        file = QStringLiteral("%1 (%2)%3").arg(name).arg(n).arg(dotted(suffix));
     return dir.filePath(file);
+}
+
+std::function<void()> PaneroSavePopup::undoOf(const PaneroNewFiles::Placed &placed)
+{
+    return [placed]() {
+        PaneroNewFiles::takeBack(placed, [placed](const QString &error) {
+            if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
+                qInfo("ui: new files undone %d restored=%d %s", int(placed.files.size()), int(placed.replaced.size()),
+                      qPrintable(QString(error).replace(QLatin1Char('\n'), QLatin1Char(' '))));
+            if (error.isEmpty())
+                return;
+            PaneroPopup popup(QApplication::activeWindow(), PaneroPopup::Error, i18n("Not everything could be undone"), error);
+            popup.addButton(i18n("Close"), QIcon(), 2, PaneroPopup::Cancel);
+            popup.run();
+        });
+    };
 }
 
 void PaneroSavePopup::ask(QMainWindow *window, const Request &request, const std::function<void(const Result &)> &done)
@@ -270,7 +291,7 @@ void PaneroSavePopup::ask(QMainWindow *window, const Request &request, const std
         }
         QStringList existing;
         for (const QString &file : qAsConst(result.files)) {
-            if (QFileInfo::exists(file))
+            if (PaneroNewFiles::taken(file))
                 existing << QFileInfo(file).fileName();
         }
         if (!existing.isEmpty()) {
@@ -290,7 +311,7 @@ void PaneroSavePopup::ask(QMainWindow *window, const Request &request, const std
                 return;
             }
             for (const QString &file : qAsConst(result.files)) {
-                if (QFileInfo::exists(file))
+                if (PaneroNewFiles::taken(file))
                     result.replaced << file;
             }
         }
@@ -308,6 +329,7 @@ void chooseOther(QMainWindow *window, const PaneroSavePopup::Request &request, c
     choose.kind = PaneroFileChooser::Kind::Folder;
     choose.title = i18n("Save In");
     choose.action = i18n("Choose");
+    choose.writes = true;
     choose.startFolder = request.startFolder;
     choose.settingsGroup = request.settingsGroup;
     QPointer<QMainWindow> guard(window);

@@ -5,7 +5,7 @@ Status legend: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked.
 The plan of phases 0–21 up to 2026-12-01 (preview 1 to the 0.3.0
 development build) is in `dev/archive/PLAN-history.md`.
 
-## Where things stand (2026-12-22)
+## Where things stand (2026-12-24)
 
 - **Published:** Linux **0.4.0, the first public beta** (2026-12-04),
   https://github.com/NorbCraft/panero/releases/tag/v0.4.0 (.deb, AppImage,
@@ -21,6 +21,11 @@ development build) is in `dev/archive/PLAN-history.md`.
   check), the test build **0.12.0~dev.1** (local tag `v0.12.0-dev.1` on
   the merge commit, `dist/panero_0.12.0~dev.1-1_amd64.deb`); nothing
   pushed. Work continues from `main`.
+- **Now, Windows** (D-077), on `feature/windows-0.5.1` from `main`: Priorities 2b.
+- **0.5.0 is done** (2026-12-25, D-076): the fixes of the owner's tests, of the full
+  review of 0.12.0~dev.2 (`dev/REVIEW-2026-12-0.12-dev2.md`, 182 findings; D-069 to D-075)
+  and of a second review, merged into `main` and pushed, tag `v0.5.0`, **no release on
+  GitHub**. The next public release is 0.5.1, for Linux and Windows together.
 - **Before that, `feature/p30-work`** (2026-12-22), made from
   `feature/p29-work`. The owner tested `0.10.0~dev.1` (D-066): Phase 29
   is done; the fixes (tabs in Panero PDF, Fill & Sign beside Pages,
@@ -91,51 +96,157 @@ development build) is in `dev/archive/PLAN-history.md`.
 
 ## Priorities
 
-1. **A full review of `main` by another agent** (D-068), in a fresh
-   session; the prompt is below. At the same time the owner tests
-   `0.12.0~dev.1` (page `p31-dev1`); Phases 25A–29 are accepted
-   (D-064–D-066). Phase 31 was the last phase of the master plan.
-2. **Then fixes only** (the owner, 2026-12-22): the review's and the
+1. **Fix round `0.12.0~dev.2`** (D-069), branch
+   `feature/fixes-0.12-dev2` from `main`: the owner's answers to
+   `p31-dev1` (N1 b) and their two messages of 2026-12-22. The list:
+   - [x] F1: the Name column can be widened, never past its longest name;
+         the normal view stays the start.
+   - [x] Photos opened from another program: double-click (Show in Panero)
+         opens a new tab in the left panel; the open tabs stay.
+   - [x] Panero Text is the only editor and viewer: every Edit and View
+         (panels, Find, Locate, Synchronize, pop-ups, user actions), files
+         on servers and phones, other files as bytes; Krusader's
+         viewer/editor removed.
+   - [x] Panero's Open/Save dialog like Panero itself: pinned, recent,
+         cloud, devices and the folder tree on the left, the panel's path
+         bar, the same columns, New Folder, hidden files, the other
+         program's extra choices.
+   - [x] The dialog in every kind of program, above the program's window on
+         Wayland; programs that draw their own dialog keep it; Panero
+         works with Files hidden (`gui-without-files-test.sh`).
+   - [x] X4: a window that is open already comes to the front on Wayland.
+   - [x] The whole window suite, the package, the page `p31-dev2`
+         (https://claude.ai/artifact/AAGeutnebPbsSXggtwAHcf).
+   VS Code's frozen Save was not Panero: see D-069.
+2. **Now: the fixes of the full review and of the owner's dev.2 notes**
+   (D-070), on `feature/fixes-0.12-dev2`. Findings with cause, evidence, fix
+   and test: `dev/REVIEW-2026-12-0.12-dev2.md`; its column "Decision" says
+   which group. Every fix gets the test the finding names, and that test
+   fails before the fix. **One build with everything** (the owner,
+   2026-12-24, D-071): 0.12.0~dev.3 has what was planned as dev.3, dev.4 and
+   dev.5; nothing is given to the owner in between.
+
+   **0.12.0~dev.3, in parts**
+   - [x] **Part 1** (2026-12-23, `dev/LOG.md`): the tests themselves (A8: 9-12, 9-13, 9-1, 9-2, 9-5),
+         crashes (A6: 7-1, 5-1, 8-2, 8-3, 8-7, 2-10), keys and menus (A7:
+         8-1, 10-8, 8-5, 8-4, 8-13), the Open and Save dialog (B13: 4-3,
+         4-5, 4-6, 4-10) with thumbnails, the list and Quick View (the
+         owner's dev.2 note), 8-19 (a question behind its window). Also
+         fixed: Panero Player froze when it was closed on a drive that
+         does not answer.
+         (`gui-imageviewer-window` fails by chance until 5-10 is fixed, dev.4.)
+   - [x] **Part 2:** saving in Panero Text, archives, copy and undo,
+         Synchronize, the message after moving to the Trash (Q3).
+   - [x] **Part 3:** cloud drives, the desktop connection, sizes after copying.
+   - [x] **Part 4:** photos, PDF, Player, Find, logging out, Quick View.
+   - [x] **Part 5** ("dev.4" in the column "Decision"): C1–C13 and Q1, one
+         Panero.
+   - [x] **Part 6** ("dev.5"): D1–D5.
+         What was decided on the way is in D-072, what was done with which
+         test in `dev/LOG.md` (2026-12-24). Not done on purpose: 2-16, 2-17,
+         3-21, 3-23, 9-3 (the AppImage) and 9-11 (D-070), and what
+         `dev/IMPROVEMENTS.md` lists under "Left out of 0.12.0~dev.3 on
+         purpose".
+   - [x] **The build** (2026-12-24, local tag `v0.12.0-dev.3` on 8a50ca684,
+         `dist/panero_0.12.0~dev.3-1_amd64.deb`): What's New, the USER-GUIDE
+         and the release note, the whole suite, sanitizers, the package test
+         (numbers in `dev/LOG.md`).
+   - [ ] **The owner's test**, page `p31-dev3`:
+         https://claude.ai/artifact/JWL5mMqGvjx333Px5pSTu3
+         (db doc `tests/p31-dev3`). It also asks what comes next (N1), how
+         and when to clean up the branches and push (G1, G2) and about the
+         tags of the test builds (G3).
+   - [x] **The owner's notes on 0.12.0~dev.3** (D-074): New Window beside the
+         first, the Open dialog's views, the × on the short messages, Activity
+         left of Cloud and nothing that moves.
+   - [x] **Cleaning up the repository** (2026-12-25, on this computer only, G1 a,
+         G2 c): 67 branches that were completely in `main`, 8 others (7 of them
+         kept as tags `archive/…`) and ten old working folders are gone.
+         `dev/HISTORY.md` says what each phase was and where it is. GitHub still
+         has its 48 branches; deleting them there needs the owner's OK.
+         The old stash is deleted too (D-075).
+   - [x] **rclone 1.76.1** (2026-12-25): 13 advisories; the one that concerns a
+         file manager is GHSA-3q5q-6wjr-539h (a server could write into
+         `rclone.conf`). Issues 17 and 27 on GitHub can be closed after the push
+         (ask the owner).
+   - [x] **The second review** (Q9, 2026-12-25): four faults, all repaired
+         (`dev/LOG.md`).
+   - [x] **0.5.0~rc.1** (D-073): the version, What's New, the changelog, the release
+         notes, the guide. Numbers of the checks in `dev/LOG.md`.
+   - [x] **A first look at Windows:** Panero compiles and starts
+         (`dev/windows/cross-check.sh`, `wine-check.sh`); what it needs is in
+         `dev/IMPROVEMENTS.md`, the owner's decisions are on the page `win-decisions`:
+         https://claude.ai/artifact/AGq1YiV2uuXCLFpHwXGPPr (db doc `tests/win-decisions`).
+   - [x] **The owner's test of 0.5.0~rc.1** (D-075), page `v050-rc1`:
+         https://claude.ai/artifact/Fn98b1hoktszQSPRXJhdCK (db doc `tests/v050-rc1`). R1 (c) another build
+         first; R2 (a) delete the old branches on GitHub after the push and push the
+         archive tags; R3 (a) close the issues 17 and 27 after the release; R4 (a)
+         the stash, done.
+   - [x] **0.5.0~rc.2** (D-075): New Window for a desktop that read the menu entry
+         before the update, Panero in front after a double click on a photo, the
+         message after Undo. Numbers of the checks in `dev/LOG.md`.
+   - [x] **The owner's test of 0.5.0~rc.2** (D-076), page `v050-rc2`:
+         https://claude.ai/artifact/G8ffCxaEwLNprLCFTYLUxV (db doc `tests/v050-rc2`).
+         Everything accepted.
+   - [x] **0.5.0:** version, package, merge into `main`, tag, push. Not released.
+   - [ ] **The release, 0.5.1 for both systems**, only after the owner's OK to the Windows
+         test build:
+         1. `CMakeLists.txt`, the metainfo, `debian/changelog`, What's New, and
+            `dev/release-notes/v0.5.0.md` becomes `v0.5.1.md` (new since 0.4.0). The
+            README's note under "Installing" goes.
+         2. Actions › Release by hand with the tag, with "windows", first without
+            "publish", then with it. Look at the published files.
+         3. Close the issues 17 and 27 (D-075, R3).
+   - [ ] **Later:** the proposal for a cloud icon in the system tray
+         (`dev/IMPROVEMENTS.md`, "Ideas"; a page with options, nothing built).
+
+   Where the fix should differ from the review's suggestion: a kept cloud
+   folder does not go to the Trash (2-3, 2-5: Free Up Space would then
+   free nothing), only files the cloud is known to have are deleted. "New
+   Window" is a second process (Q1). 3-13 and 7-13 are the same fault.
+   The tools and scripts of the review are in `build/review-0.12/` on the
+   owner's computer (`work-*/scripts`).
+   Phases 25A–29 are accepted (D-064–D-066). Phase 31 was the last phase
+   of the master plan.
+   **2b. Now: Panero for Windows** (D-077), branch `feature/windows-0.5.1` from `main`.
+   What is known: `dev/IMPROVEMENTS.md`, "What a Windows round needs", and
+   `dev/windows/README.md`. Every fault gets a test that fails first; Linux keeps working
+   (the window suite before the test build). In parts:
+   - [ ] **Part 1, the base:** the pushed `main` builds and its tests pass on GitHub's
+         Windows, with PDF, Player and Text on; the old KF5 packages in a safe place; the
+         package takes the tools, `qpdf` and their libraries; only the installer. The faults
+         seen in Wine: saving (error 32), Replace Original, paths, the Recycle Bin in What
+         Takes Space and duplicates, the tests that ask for the rights of Linux.
+   - [ ] **Part 2, in Windows:** one Panero without D-Bus, a second window as on Linux;
+         "Open with" for the tools and the button to Windows' settings; "Open in Panero"
+         in Explorer; unsaved work at a log-out; no Cloud button.
+   - [ ] **Part 3, the tools:** Trim's helper process, printing with Panero's page and the
+         printer's own settings, saving and Undo with the Recycle Bin.
+   - [ ] **Part 4, phones** (Windows Portable Devices).
+   - [ ] **Part 5, files of an administrator:** Windows' own question; the small helper is
+         reviewed on its own.
+   - [ ] **Part 6:** everything in the owner's virtual machine and in GitHub's Windows,
+         `0.5.1~dev.1` as an installer and a `.deb`, a page for the owner.
+
+3. **Then fixes only** (the owner, 2026-12-22): the review's and the
    owner's, then the next release from `main`, and the short list in
    `dev/IMPROVEMENTS.md` ("Still open after the tool family"). The Qt 6
    phase waits (the owner: "we leave qt6 for later").
-3. Alongside: the beta feedback, Stage E (other distributions), and
+4. Alongside: the beta feedback, Stage E (other distributions), and
    0.4.x fixes when needed.
-4. Later: `dev/IMPROVEMENTS.md`, the backlog below, then 1.0.0.
+5. Later: `dev/IMPROVEMENTS.md`, the backlog below, then 1.0.0.
 
 Done: 0.2.0, the redesigned image viewer, and 0.3.0, the editor
 (Phase 21, V0–V6).
 
-**The review session's prompt** (model Opus 5.5, effort extra-high):
+**The next session's prompt** (model Opus 5.6, effort extra-high):
 
-> Full review of Panero's `main` (D-068). Read AGENTS.md, dev/PLAN.md
-> (Where things stand, Priorities), dev/ARCHITECTURE.md, dev/STYLE.md,
-> CONTRIBUTING.md, the index of dev/DECISIONS.md and D-055–D-068. Review
-> what came into `main` since the public beta, `git diff v0.4.0..main`
-> (Print Photos and Phases 25–31: the kit, the tool plugins, Photos, PDF,
-> Player, Text, Phase 30's file-manager features, the portal, cloud and
-> phone handling, main.cpp, packaging, tests). Measure it against the
-> development principles in AGENTS.md: correctness and crashes; file
-> safety (nothing lost, nothing reported done before it is: saves, Trash
-> copies, Extract Here, copy/move, cloud drives and phones); a GUI thread
-> that never waits (slow folders, D-Bus, processes); threads and object
-> lifetimes (plugins, libmpv, KIO jobs, QtConcurrent, quit and session
-> end); security (D-016: no secrets on command lines, in the environment
-> or readable files; the portal backend, the document portal, polkit,
-> temporary files and permissions); one design language and wording
-> (dev/STYLE.md); maintainability (duplication, dead code, the module
-> rules); test gaps; USER-GUIDE and TOOLS-SPEC as built. Split the areas
-> across parallel subagents, verify every finding in the code (with a
-> build or a window test where it helps), and rank by severity. Write the
-> findings to dev/REVIEW-2026-12-main.md (evidence labels as in
-> dev/BETA-REVIEW-2026-12.md), fix the confirmed bugs on a branch
-> `fix/main-review` from `main` (one commit per topic, the tests for
-> what changed, the whole window suite once at the end), and put what
-> needs my choice on an owner page (options, one recommendation each).
-> If my answers to `tests/p31-dev1` are in, read them, but keep that
-> work apart. Merge into main only after I accept; do not push, publish
-> or tag. Keep dev/PLAN.md and dev/LOG.md current and end with a
-> ready-to-paste prompt for the next session.
+> Continue Panero for Windows on feature/windows-0.5.1. Read AGENTS.md, dev/PLAN.md
+> (Priorities 2b), D-076 and D-077 in dev/DECISIONS.md, "What a Windows round needs" in
+> dev/IMPROVEMENTS.md, dev/windows/README.md and the last entry of dev/LOG.md first. Go on
+> with the first part that is not ticked. Develop with dev/windows/cross-check.sh and
+> wine-check.sh, then in my virtual machine and on GitHub's Windows computers. Give me one
+> test build, 0.5.1~dev.1, with a page. Release nothing.
 
 ## Master plan: the tool family (phases 25–31, D-055–D-057)
 

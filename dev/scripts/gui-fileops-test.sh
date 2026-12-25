@@ -9,35 +9,29 @@
 #
 #   dev/scripts/gui-fileops-test.sh            (after dev/scripts/run-dev.sh has staged a build)
 set -uo pipefail
+source "$(dirname "$0")/lib/test-env.sh"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 OPS="$ROOT/build/dev-ops"
 LOG="$ROOT/build/fileops-test.log"
 SHOTS="$ROOT/build/fileops-shots"
-"$ROOT/dev/scripts/dev-seed-config.sh" >/dev/null
-DEVHOME="$ROOT/build/dev-home"
+export PANERO_DEV_HOME="$ROOT/build/dev-fileops-home"; "$ROOT/dev/scripts/dev-seed-config.sh" >/dev/null
+DEVHOME="$PANERO_DEV_HOME"
 rm -rf "$OPS" "$SHOTS"; mkdir -p "$OPS/L/dir with space" "$OPS/R" "$SHOTS"
 printf 'hello ü\n' > "$OPS/L/a file ü.txt"
 printf 'inner\n' > "$OPS/L/dir with space/inner.txt"
 head -c 3000 /dev/urandom > "$OPS/L/photo 1.jpg"
 ln -s "a file ü.txt" "$OPS/L/zz link"
 : > "$LOG"
-PASS=0; FAIL=0
-check() { # name, command...
-  local name="$1"; shift
-  if "$@"; then echo "PASS  $name" | tee -a "$LOG"; PASS=$((PASS+1))
-  else echo "FAIL  $name" | tee -a "$LOG"; FAIL=$((FAIL+1)); import -window root "$SHOTS/fail-${name// /_}.png" 2>/dev/null; fi
-}
+CHECK_LOG="$LOG" # (check: lib/test-env.sh)
 
-STAGE="$ROOT/build/stage"
+STAGE="${PANERO_TEST_STAGE:-$ROOT/build/stage}"
 LIBDIR=$(cd "$STAGE/usr/lib" && ls -d */panero | head -1)
 export HOME="$DEVHOME" XDG_CONFIG_HOME="$DEVHOME/config" XDG_DATA_HOME="$DEVHOME/data" XDG_CACHE_HOME="$DEVHOME/cache" \
        XDG_RUNTIME_DIR="$(mktemp -d /tmp/panero-ops-run.XXXXXX)" XDG_DATA_DIRS="$STAGE/usr/share:/usr/local/share:/usr/share" \
        PANERO_PLUGIN_DIR="$STAGE/usr/lib/$LIBDIR/plugins" QT_QPA_PLATFORM=xcb GIO_USE_VFS=local GIO_USE_VOLUME_MONITOR=unix GVFS_DISABLE_FUSE=1
 # (a short runtime folder: KIO's socket paths below a deep checkout exceed 108 bytes)
-mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"; unset WAYLAND_DISPLAY
-DISP=":$((80 + RANDOM % 9))"
-Xvfb "$DISP" -screen 0 1400x900x24 -nolisten tcp >/dev/null 2>&1 & XPID=$!
-sleep 1; export DISPLAY="$DISP"
+mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"; unset WAYLAND_DISPLAY; export PANERO_UI_TRACE=1
+source "$ROOT/dev/scripts/lib/xvfb.sh"; start_xvfb 1400x900x24
 dbus-run-session -- "$STAGE/usr/bin/panero" --left="$OPS/L" --right="$OPS/R" >"$DEVHOME/fileops-run.log" 2>&1 & APID=$!
 sleep 8
 eval $("$ROOT/dev/scripts/xwin.sh")
@@ -57,9 +51,13 @@ check "F5 copy (unicode name)" cmp -s "$OPS/L/a file ü.txt" "$OPS/R/a file ü.t
 
 # 2. copy again -> overwrite question -> cancel keeps the target unchanged
 printf 'changed target\n' > "$OPS/R/a file ü.txt"
-dlg F5; k Return; sleep 2; "$ROOT/dev/scripts/xfocus-top.sh" "exists"; k Escape; sleep 1.5; main
-check "overwrite question closed by Cancel" bash -c "! xwininfo -root -tree | grep -qi 'already exists'"
-check "overwrite cancelled keeps target" grep -q 'changed target' "$OPS/R/a file ü.txt"
+asks() { [ -n "$(xdotool search --onlyvisible --name '^Replace' 2>/dev/null)" ]; }
+dlg F5; k Return; sleep 2; "$ROOT/dev/scripts/xfocus-top.sh" "Replace"
+check "copying over a file asks" asks
+k Escape; sleep 1.5; main
+gone() { ! asks; }
+check "… Cancel closes the question" gone
+check "… and keeps the target" grep -q 'changed target' "$OPS/R/a file ü.txt"
 
 # 3. new folder
 dlg F7; xdotool type --delay 40 "new folder ü"; sleep 0.3; k Return; sleep 1.5; main
@@ -112,15 +110,14 @@ xdotool key alt+Left; sleep 1   # back to the previous folder
 # 10. search dialog opens (Ctrl+S) and finds the txt file
 k Tab; dlg ctrl+s; xdotool type --delay 40 "*.txt"; k Return; sleep 3
 import -window root "$SHOTS/search.png"
-check "search dialog ran (screenshot saved)" test -s "$SHOTS/search.png"
+check "Advanced Search finds the .txt files" grep -q 'ui: advanced search found=2' "$DEVHOME/fileops-run.log"
 k Escape
 
 kill $APID 2>/dev/null; sleep 1; kill $XPID 2>/dev/null
-# the session bus the wrapper started (this test's home only)
-source "$ROOT/dev/scripts/lib/stop-home.sh"; stop_home_helpers "$DEVHOME"
 # safety: close an editor a stray Return may have opened - only one on the test display
 for p in $(pgrep -x gnome-text-edit); do
   tr '\0' '\n' < /proc/$p/environ 2>/dev/null | grep -qx "DISPLAY=$DISP" && kill "$p"
 done
 rm -rf "$XDG_RUNTIME_DIR"
 echo "RESULT: $PASS passed, $FAIL failed (log $LOG, screenshots $SHOTS)" | tee -a "$LOG"
+[ "$FAIL" = 0 ]

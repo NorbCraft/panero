@@ -7,16 +7,21 @@
 add_library(panero_text MODULE
     panerotexttool.cpp
     panerotextdocument.cpp
+    panerobytesview.cpp
+    panerotextremote.cpp
+    panerotextwriter.cpp
 )
 target_link_libraries(panero_text
     ToolKit
     PaneroToolIdentity
     PaneroPopups
     PaneroSlowPaths
+    KF5::Archive
     KF5::TextEditor
     KF5::ConfigCore
     KF5::CoreAddons
     KF5::I18n
+    KF5::KIOCore
     KF5::WidgetsAddons
     KF5::XmlGui
     Qt5::Widgets

@@ -21,6 +21,8 @@ public:
     KrLinecountingProcess();
     void setMerge(bool);
     QString getErrorMsg();
+    /// Panero: the end of all it printed, errors and the rest in their order
+    QString getLastOutput();
 
 public slots:
     void receivedError();
@@ -30,6 +32,11 @@ signals:
     void newOutputLines(int);
     void newErrorLines(int);
     void newOutputData(KProcess *, QByteArray &);
+
+protected:
+    /// Panero: without the terminal Panero was started from. 7z asks for a password there
+    /// instead of reading it from its input.
+    void setupChildProcess() override;
 
 private:
     QByteArray errorData;

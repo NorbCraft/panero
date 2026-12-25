@@ -7,6 +7,7 @@
 */
 
 #include "filesystemprovider.h"
+#include "paneroslowpaths.h"
 
 #ifdef HAVE_POSIX_ACL
 #include <sys/acl.h>
@@ -38,10 +39,10 @@ FileSystem *FileSystemProvider::getFilesystem(const QUrl &url, FileSystem *oldFi
 
 void FileSystemProvider::startCopyFiles(const QList<QUrl> &urls, const QUrl &destination,
                                   KIO::CopyJob::CopyMode mode, bool showProgressInfo,
-                                  JobMan::StartMode startMode)
+                                  JobMan::StartMode startMode, const QList<QUrl> &madeFolders)
 {
     FileSystem *fs = getFilesystemInstance(destination);
-    fs->copyFiles(urls, destination, mode, showProgressInfo, startMode);
+    fs->copyFiles(urls, destination, mode, showProgressInfo, startMode, madeFolders);
 }
 
 void FileSystemProvider::startDropFiles(QDropEvent *event, const QUrl &destination, QWidget *targetWidget)
@@ -73,13 +74,19 @@ void FileSystemProvider::refreshFilesystems(const QUrl &directory, bool removed)
 
     QString mountPoint = "";
     if (directory.isLocalFile()) {
-        KMountPoint::Ptr kMountPoint = KMountPoint::currentMountPoints().findByPath(directory.path());
+        // where a server can be waited for, KMountPoint would ask it
+        mountPoint = PaneroSlowPaths::isSlowPath(directory.path()) ? PaneroSlowPaths::mountRoot(directory.path()) : PaneroSlowPaths::serverMount(directory.path());
+        KMountPoint::Ptr kMountPoint = mountPoint.isEmpty() ? KMountPoint::currentMountPoints().findByPath(directory.path()) : KMountPoint::Ptr();
         if (kMountPoint)
             mountPoint = kMountPoint->mountPoint();
     }
 
-    for(const QPointer<FileSystem>& fileSystemPointer: _fileSystems) {
+    // a copy: a refresh can wait in its own event loop, where tabs are opened and closed
+    const QList<QPointer<FileSystem>> fileSystems = _fileSystems;
+    for (const QPointer<FileSystem> &fileSystemPointer : fileSystems) {
         FileSystem *fs = fileSystemPointer.data();
+        if (!fs)
+            continue;
         // refresh all filesystems currently showing this directory
         // and always refresh filesystems showing a virtual directory; it can contain files from
         // various places, we don't know if they were (re)moved. Refreshing is also fast enough.
@@ -89,10 +96,13 @@ void FileSystemProvider::refreshFilesystems(const QUrl &directory, bool removed)
             // also refresh if a parent directory was (re)moved (not detected by file watcher)
             || (removed && directory.isParentOf(fileSystemDir))) {
             fs->refresh();
-            // ..or refresh filesystem info if mount point is the same (for free space update)
-        } else if (!mountPoint.isEmpty() && mountPoint == fs->mountPoint()) {
-            fs->updateFilesystemInfo();
+            continue;
         }
+        if (fileSystemDir == FileSystem::cleanUrl(directory))
+            fs->catchUp(); // the file watcher does not notice every change
+        // refresh filesystem info if mount point is the same (for free space update)
+        if (fileSystemPointer && !mountPoint.isEmpty() && mountPoint == fs->mountPoint())
+            fs->updateFilesystemInfo();
     }
 }
 
@@ -141,20 +151,26 @@ FileSystem::FS_TYPE FileSystemProvider::getFilesystemType(const QUrl &url)
 
 void FileSystemProvider::getACL(FileItem *file, QString &acl, QString &defAcl)
 {
-    Q_UNUSED(file);
+    readACL(FileSystem::cleanUrl(file->getUrl()).path(), file->isDir(), acl, defAcl);
+}
+
+void FileSystemProvider::readACL(const QString &path, bool isDir, QString &acl, QString &defAcl)
+{
     acl.clear();
     defAcl.clear();
 #ifdef HAVE_POSIX_ACL
-    QString fileName = FileSystem::cleanUrl(file->getUrl()).path();
 #ifdef HAVE_NON_POSIX_ACL_EXTENSIONS
-    if (acl_extended_file(fileName)) {
+    if (acl_extended_file(path.toLocal8Bit().constData())) {
 #endif
-        acl = getACL(fileName, ACL_TYPE_ACCESS);
-        if (file->isDir())
-            defAcl = getACL(fileName, ACL_TYPE_DEFAULT);
+        acl = getACL(path, ACL_TYPE_ACCESS);
+        if (isDir)
+            defAcl = getACL(path, ACL_TYPE_DEFAULT);
 #ifdef HAVE_NON_POSIX_ACL_EXTENSIONS
     }
 #endif
+#else
+    Q_UNUSED(path)
+    Q_UNUSED(isDir)
 #endif
 }
 
