@@ -311,3 +311,12 @@ endif()
 get_property(_panero_tests DIRECTORY PROPERTY TESTS)
 set_tests_properties(${_panero_tests} PROPERTIES
     SKIP_REGULAR_EXPRESSION "Totals: [12] passed, 0 failed, [1-9][0-9]* skipped")
+
+# No test opens a window on the desktop of whoever runs them (it would also want the keys)
+get_property(panero_tests DIRECTORY PROPERTY TESTS)
+foreach(test ${panero_tests})
+    get_test_property(${test} ENVIRONMENT panero_env)
+    if(NOT panero_env MATCHES "QT_QPA_PLATFORM")
+        set_property(TEST ${test} APPEND PROPERTY ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+    endif()
+endforeach()
