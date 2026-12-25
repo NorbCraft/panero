@@ -4481,5 +4481,14 @@ One entry for the work on all parts; what was decided on the way is in D-072.
     (`gui-main-window-test.sh listing`). The message writes the path as the system does.
   - Learned: a program that builds and passes its tests on a second system still offers what
     only the first one has. Open every menu entry once there.
+- **Test build `0.5.1~dev.1`** (commit `d12dd5019`): the installer from GitHub's run
+  51844813696 and the `.deb`, page `v051-dev1`
+  (https://claude.ai/artifact/Q2E41Ttx84JLfNcAKinwPV). Checked: 67 unit tests, the cloud
+  tests, 150 window tests with 2437 checks (`cloud-freeze` only when run again: its stand-in
+  drive did not mount), GitHub's Windows with the window, tools and installer tests. Not
+  tested by anyone yet: a phone, a real printer, the administrator's question, Windows 11 of
+  a user (GitHub has Windows Server 2025).
+  - Learned: a package built at the same time makes tests fail that measure time
+    (`paneropackageinstallertest` under the sanitizers). Run them alone.
 - Seen, not changed: "Run in terminal" of a user action uses KDE's Konsole on Linux, also
   where it is not installed (`dev/IMPROVEMENTS.md`, item 13).

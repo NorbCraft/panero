@@ -234,6 +234,12 @@ development build) is in `dev/archive/PLAN-history.md`.
    - [x] **Every menu and settings page opened once** (2026-12-25): what did not work on
          Windows is repaired or taken out (`dev/LOG.md`): picture formats, thumbnails,
          checksums, Compare by Content, the command line and user actions, shared folders.
+   - [x] **Test build `0.5.1~dev.1`** (2026-12-25, commit `d12dd5019`, local tag
+         `v0.5.1-dev.1`): `dist/panero-0.5.1-dev.1-windows-x64-setup.exe` (GitHub's run
+         51844813696) and `dist/panero_0.5.1~dev.1-1_amd64.deb`, page `v051-dev1`:
+         https://claude.ai/artifact/Q2E41Ttx84JLfNcAKinwPV (db document `tests/v051-dev1`).
+         **Waiting for the owner's answers.** K1 asks where the old KF5 packages live, R1 is
+         the OK for the release.
    - [~] **Part 6:** everything on GitHub's Windows (`windows.yml`: unit tests, `gui-test.py`,
          `quickview-test.py`, `jobs-gui-test.py`, `tools-gui-test.py`, `installer-test.ps1`)
          and in the owner's virtual machine, when `dev/windows/vm-access.sh` was run;
@@ -252,12 +258,13 @@ Done: 0.2.0, the redesigned image viewer, and 0.3.0, the editor
 
 **The next session's prompt** (model Opus 5.6, effort extra-high):
 
-> Continue Panero for Windows on feature/windows-0.5.1. Read AGENTS.md, dev/PLAN.md
-> (Priorities 2b), D-076 and D-077 in dev/DECISIONS.md, "What a Windows round needs" in
-> dev/IMPROVEMENTS.md, dev/windows/README.md and the last entry of dev/LOG.md first. Go on
-> with the first part that is not ticked. Develop with dev/windows/cross-check.sh and
-> wine-check.sh, then in my virtual machine and on GitHub's Windows computers. Give me one
-> test build, 0.5.1~dev.1, with a page. Release nothing.
+> I submitted the page of 0.5.1~dev.1 (Panero for Windows). Read AGENTS.md, dev/PLAN.md
+> (Priorities 2b), D-077 and D-078 in dev/DECISIONS.md, dev/windows/README.md and the last
+> entries of dev/LOG.md, then my answers (https://claude.ai/artifact/Q2E41Ttx84JLfNcAKinwPV,
+> db document tests/v051-dev1). Record them, repair what I noted on feature/windows-0.5.1,
+> each fault with a test that fails first, and look at the pictures of GitHub's Windows run,
+> not only at its result. Release 0.5.1 only if my answer to R1 says so, with the steps
+> named there; otherwise give me 0.5.1~dev.2.
 
 ## Master plan: the tool family (phases 25–31, D-055–D-057)
 

@@ -1,0 +1,275 @@
+{
+ "id": "v051-dev1",
+ "title": "Panero 0.5.1~dev.1: Panero for Windows",
+ "summaryTitle": "Panero test 0.5.1~dev.1 (Windows and Linux, and the OK for 0.5.1)",
+ "eyebrow": "Panero · the first build for Windows and Linux together · test build 0.5.1~dev.1 · 2026-12-25",
+ "heading": "Panero runs on Windows: please try it",
+ "lead": "The whole program is in one installer: the file manager, Photos, PDF, Player and Text. It was tested on GitHub's Windows computers, not in your virtual machine and not with a real phone or printer. <b>Those are your tests.</b> The pictures show what I tested myself. Nothing is released.",
+ "facts": [
+  [
+   "auto",
+   "pictures and things to try"
+  ]
+ ],
+ "setup": {
+  "title": "Install",
+  "items": [
+   {
+    "heading": "1. Give the installer to your Windows VM",
+    "cmd": "cd ~/Projects/panero && dev/windows/give-installer.sh",
+    "hint": "Start the VM first. The command shows an address. Open it in Edge in Windows and click the file. When it is downloaded, press <b>Ctrl+C</b> in the terminal. Only this one file is offered, and only to the VM."
+   },
+   {
+    "heading": "2. Install it in Windows",
+    "cmd": null,
+    "hint": "Open the file. Windows says <b>Windows protected your PC</b>, because the installer is not signed yet: <b>More info</b>, then <b>Run anyway</b>."
+   },
+   {
+    "heading": "3. The same version on Linux (.deb)",
+    "cmd": "sudo apt install ~/Projects/panero/dist/panero_0.5.1~dev.1-1_amd64.deb",
+    "hint": "Close Panero before you install, and start it again afterwards."
+   }
+  ]
+ },
+ "checks": [
+  {
+   "sub": "In Windows: please try"
+  },
+  {
+   "id": "T1",
+   "what": "Install and first start",
+   "how": "The installer from above, then the first start. Is anything in the way or unclear?"
+  },
+  {
+   "id": "T2",
+   "what": "Look and feel",
+   "how": "Two panels, the sidebar, a right-click on a file, F3 and F4, Quick Settings (the gear). Try <b>Dark</b>, and your usual scaling in Windows' display settings. Is anything too small, cut off or not like the rest?"
+  },
+  {
+   "id": "T3",
+   "what": "Copy, move, delete, undo",
+   "how": "With a few files you do not need: F5, F6, then F8 (Recycle Bin), and <b>Ctrl+Z</b> after each. "
+  },
+  {
+   "id": "T4",
+   "what": "The four tools",
+   "how": "Enter on a photo (also one from an iPhone, <code>.heic</code>), a PDF, a video and a text. In Explorer: right-click › <b>Open with</b> › Panero Photos, Panero PDF and so on. Settings › <b>Windows Integration</b> makes one of them the default."
+  },
+  {
+   "id": "T5",
+   "what": "Open in Panero, from Explorer",
+   "how": "Right-click a folder in Explorer › <b>Show more options</b> › <b>Open in Panero</b>. Windows 11 puts the entries of all unsigned programs there."
+  },
+  {
+   "id": "T6",
+   "what": "Files of an administrator",
+   "how": "Copy a small text file into <code>C:\\Program Files</code> with F5. Windows asks whether changes are allowed; after Yes the file is there. Then delete it again with F8."
+  },
+  {
+   "id": "T7",
+   "what": "OneDrive",
+   "how": "If it is set up in the VM: its folder is in the sidebar under <b>Cloud</b>. Right-click a file you do not need: <b>Free Up Space</b> and <b>Always Keep on This Device</b>."
+  },
+  {
+   "id": "T8",
+   "what": "A real phone",
+   "how": "Pass a phone from Zorin to the VM (in the VM's window: <b>Virtual Machine › Redirect USB device</b>), unlock it and choose <b>File transfer</b>. It is in the sidebar and the drive list. Copy a photo from it, and copy a file to it."
+  },
+  {
+   "id": "T9",
+   "what": "Print",
+   "how": "A photo and a PDF, with your printer or <b>Microsoft Print to PDF</b>. <b>Printer Settings…</b> opens the printer's own window."
+  },
+  {
+   "id": "T10",
+   "what": "Send by E-mail",
+   "how": "Right-click a file › <b>Send by E-mail…</b>, if a mail program is set up in Windows. The new Outlook does not take files from other programs; Panero then says so."
+  },
+  {
+   "id": "T11",
+   "what": "A shared folder",
+   "how": "If another computer or a NAS shares one: <b>☰ › Tools › Open Network Path…</b>, then <code>\\\\computer\\folder</code>. Windows asks for the name and password when they are needed."
+  },
+  {
+   "id": "T12",
+   "what": "Thumbnails, checksum, commands",
+   "how": "<b>Alt+Shift+T</b> in a folder with photos, videos and PDFs (<b>Alt+Shift+D</b> goes back). <b>☰ › Tools › Create Checksum…</b> on a file. <b>☰ › Settings › Show Command Line</b>, then type <code>notepad</code> or <code>D:</code>."
+  },
+  {
+   "id": "N1",
+   "what": "What is not there on Windows",
+   "how": "SFTP, FTP and WebDAV servers, a terminal inside Panero's window (F9 opens Windows' own), Locate (Find is there), ISO images as folders, adding a cloud in Panero, and Panero's Open and Save dialogs for other programs. Is one of these important to you?"
+  },
+  {
+   "sub": "In Windows: tested by me, please look"
+  },
+  {
+   "id": "W1",
+   "what": "The main window",
+   "how": "Panero's look with Windows' icons for folders, files and drives. The computer is GitHub's, with a small screen.",
+   "img": {
+    "src": "build/windows-check/page/main.png",
+    "alt": "Panero on Windows with the sidebar and two panels"
+   }
+  },
+  {
+   "id": "W2",
+   "what": "Dark",
+   "how": "At once in the whole window, with a dark title bar. “System” follows Windows' own setting, also while Panero runs.",
+   "img": {
+    "src": "build/windows-check/page/dark.png",
+    "alt": "The dark Panero on Windows"
+   }
+  },
+  {
+   "id": "W3",
+   "what": "Explorer's right-click menu",
+   "how": "Panero's commands are on top, Windows' own and those of other programs follow. OneDrive's commands come from there too.",
+   "img": {
+    "src": "build/windows-check/page/menu.png",
+    "alt": "The right-click menu of a file with Panero's and Windows' commands"
+   }
+  },
+  {
+   "id": "W4",
+   "what": "Panero Photos",
+   "how": "",
+   "img": {
+    "src": "build/windows-check/page/photos.png",
+    "alt": "Panero Photos with a photo"
+   }
+  },
+  {
+   "id": "W5",
+   "what": "Panero PDF",
+   "how": "",
+   "img": {
+    "src": "build/windows-check/page/pdf.png",
+    "alt": "Panero PDF with a document"
+   }
+  },
+  {
+   "id": "W6",
+   "what": "Panero Player",
+   "how": "",
+   "img": {
+    "src": "build/windows-check/page/player.png",
+    "alt": "Panero Player with a video"
+   }
+  },
+  {
+   "id": "W7",
+   "what": "Panero Text",
+   "how": "F3 and F4, and Enter on a text file.",
+   "img": {
+    "src": "build/windows-check/page/text.png",
+    "alt": "Panero Text with a text file"
+   }
+  },
+  {
+   "id": "W10",
+   "what": "Thumbnails",
+   "how": "Panero draws them itself: iPhone photos, AVIF, videos and PDFs, too. (The test files show four colors.)",
+   "img": {
+    "src": "build/windows-check/page/thumbnails.png",
+    "alt": "The Thumbnails view with a photo and a video"
+   }
+  },
+  {
+   "id": "W8",
+   "what": "Archives",
+   "how": "zip, 7z and tar.gz: pack, unpack, open like a folder, copy a file out, and the question for a password.",
+   "img": {
+    "src": "build/windows-check/page/password.png",
+    "alt": "The question for an archive's password"
+   }
+  },
+  {
+   "id": "W9",
+   "what": "Cloud",
+   "how": "The folders of the providers' own programs (OneDrive and others) are under Cloud, and the files show whether they are on this computer. This is a test folder that works like OneDrive.",
+   "img": {
+    "src": "build/windows-check/page/cloud.png",
+    "alt": "The Cloud section and the marks on files"
+   }
+  },
+  {
+   "id": "W11",
+   "what": "A shared folder of the network",
+   "how": "Its name and its computer are on the drive button, with the free space below. The question for the address is in Panero's look.",
+   "img": {
+    "src": "build/windows-check/page/share.png",
+    "alt": "A shared folder in the left panel"
+   }
+  },
+  {
+   "sub": "On Linux: small repairs since 0.5.0, found while I looked at Windows"
+  },
+  {
+   "id": "L1",
+   "what": "Dark reaches the whole window at once",
+   "how": "Before, the file lists stayed white until the restart.",
+   "img": {
+    "src": "build/looks-shots/02b-dark-chosen.png",
+    "alt": "The dark window right after Dark was chosen",
+    "crop": "1280x800+159+99"
+   }
+  },
+  {
+   "id": "L2",
+   "what": "Archives",
+   "how": "Open a <b>.tar.gz</b> with Enter: large ones open faster, because only their beginning is read to see what they are. The drive button names the disk of the archive and no longer “System (/)”."
+  },
+  {
+   "id": "L3",
+   "what": "Your usual work",
+   "how": "0.5.1 for Linux is 0.5.0 with these repairs. Please use it for a day like always."
+  }
+ ],
+ "questions": [
+  {
+   "group": "One thing for later builds",
+   "id": "K1",
+   "title": "Where do the old KDE packages for the Windows build live?",
+   "ctx": "Panero for Windows needs 34 ready-made packages of KDE's older libraries. Their makers have moved on to the next generation and delete the old files little by little. I have copies on your computer and in GitHub's temporary storage, which is emptied after a week without use.",
+   "options": [
+    {
+     "v": "a",
+     "label": "As a file in your public GitHub repository",
+     "det": "A separate download called “windows-build-packages”, marked as not a version of Panero. Then GitHub can always build Panero for Windows, and other developers can, too. The packages are free software; their licences and the addresses of their source code go with them.",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "Only on your computer",
+     "det": "Nothing more is public. When GitHub's storage is emptied, the Windows build there stops until I bring the files back."
+    }
+   ]
+  },
+  {
+   "group": "Your OK",
+   "id": "R1",
+   "ask": true,
+   "title": "Is this 0.5.1, for Linux and Windows?",
+   "ctx": "With your OK I do these steps one after the other: the version becomes 0.5.1, the branch is merged into main, main goes to your public repository NorbCraft/panero on GitHub, GitHub runs its tests for both systems, and when they pass, the release 0.5.1 is published there with the .deb, the Windows installer, the source and the licences. Then issues 17 and 27 are closed. The installer is not signed yet, so Windows warns everyone who downloads it; the free signing (SignPath) is asked for after this release, as you chose.",
+   "options": [
+    {
+     "v": "a",
+     "label": "OK: merge, push and release 0.5.1",
+     "det": "Small things you note on this page are repaired first. If one of them changes how something works, you get another build before the release.",
+     "rec": true
+    },
+    {
+     "v": "b",
+     "label": "Release Linux only, Windows later",
+     "det": "0.5.1 with the .deb now. Windows gets another test build."
+    },
+    {
+     "v": "c",
+     "label": "Not yet: another build first",
+     "det": "What you note is repaired, and you get 0.5.1~dev.2. Nothing is released."
+    }
+   ]
+  }
+ ]
+}
