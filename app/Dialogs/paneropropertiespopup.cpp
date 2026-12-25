@@ -11,6 +11,8 @@
 #include "paneropopupparts.h"
 
 #include "../FileSystem/paneroslowpaths.h"
+#include "../ToolKit/panerowinopen.h"
+#include "../panerowording.h"
 
 #include <QCheckBox>
 #include <QDir>
@@ -100,6 +102,22 @@ bool PaneroPropertiesPopup::ask(QWidget *parent, const KFileItem &item, const st
     // the program that opens it (a file's kind); the new one is set on Save
     KService::Ptr opener;
     KService::Ptr chosen;
+#ifdef Q_OS_WIN
+    if (!folder && !path.isEmpty()) {
+        auto *opens = new QWidget(&popup);
+        auto *box = new QHBoxLayout(opens);
+        box->setContentsMargins(0, 0, 0, 0);
+        const QString now = PaneroWinOpen::programFor(path);
+        box->addWidget(new QLabel(now.isEmpty() ? i18n("No program") : now, opens), 1);
+        auto *change = new QPushButton(i18n("Change…"), opens);
+        change->setObjectName(QStringLiteral("paneroPropertiesOpener"));
+        change->setAutoDefault(false);
+        change->setToolTip(i18n("The program that opens every file of this kind"));
+        QObject::connect(change, &QPushButton::clicked, &popup, [&popup, path]() { PaneroWinOpen::chooseProgram(path, &popup); });
+        box->addWidget(change);
+        rows << qMakePair(i18n("Opens with"), opens);
+    }
+#else
     if (!folder) {
         opener = KApplicationTrader::preferredService(item.mimetype());
         auto *opens = new QWidget(&popup);
@@ -134,6 +152,7 @@ bool PaneroPropertiesPopup::ask(QWidget *parent, const KFileItem &item, const st
         box->addWidget(change);
         rows << qMakePair(i18n("Opens with"), opens);
     }
+#endif
 
     PaneroSegments *others = nullptr;
     QCheckBox *program = nullptr;
@@ -154,7 +173,7 @@ bool PaneroPropertiesPopup::ask(QWidget *parent, const KFileItem &item, const st
     popup.addContent(PaneroPopupParts::form(&popup, rows));
 
     popup.addButton(i18n("All Properties…"), QIcon::fromTheme(QStringLiteral("document-properties")), All, PaneroPopup::Secondary)
-        ->setToolTip(i18n("Owner, group, special permissions and checksums"));
+        ->setToolTip(PANERO_TEXT(i18n("Owner, group, special permissions and checksums"), i18n("Windows' own window: security, details, previous versions")));
     popup.addButton(i18n("Cancel"), QIcon(), Cancelled, PaneroPopup::Cancel);
     QPushButton *save = popup.addButton(i18n("Save"), QIcon(), Save, PaneroPopup::Primary);
 
@@ -177,6 +196,8 @@ bool PaneroPropertiesPopup::ask(QWidget *parent, const KFileItem &item, const st
         fprintf(stderr, "ui: properties answer=%d name=%s others=%d program=%d opener=%s\n", answer, qPrintable(name->text().trimmed()),
                 others ? others->current() : -2, program ? int(program->isChecked()) : -1,
                 qPrintable(chosen ? chosen->desktopEntryName() : QString()));
+    if (answer == All && !path.isEmpty() && PaneroWinOpen::showProperties(path, parent))
+        return false;
     if (answer == All) {
         auto *dialog = new KPropertiesDialog(item, parent);
         dialog->setAttribute(Qt::WA_DeleteOnClose);

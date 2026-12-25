@@ -32,11 +32,15 @@ target_link_libraries(ToolKitMarkup PUBLIC Qt5::Gui)
 # and formatted Markdown (Quick View, Text)
 add_library(ToolKit STATIC panerobar.cpp panerotoolheader.cpp panerotoolchrome.cpp panerostrip.cpp paneromodebar.cpp panerofullscreen.cpp panerotoolicons.cpp
     panerofilechooser.cpp panerochooserplaces.cpp panerofolderlist.cpp panerofoldertree.cpp paneroplacessource.cpp panerofoldertiles.cpp panerochooserpreview.cpp panerosavepopup.cpp paneromediabar.cpp panerotooltiles.cpp panerotabbedwindow.cpp paneropinnedfolders.cpp paneroviewswitch.cpp
-    paneromarkdownview.cpp panerorecentfiles.cpp panerostartpage.cpp)
+    paneromarkdownview.cpp panerorecentfiles.cpp panerostartpage.cpp panerowinopen.cpp)
 set_target_properties(ToolKit PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(ToolKit PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(ToolKit PUBLIC Qt5::Widgets ToolKitData KF5::KIOWidgets
     PRIVATE KF5::ConfigCore KF5::CoreAddons KF5::I18n KF5::KIOFileWidgets KF5::WidgetsAddons Qt5::Concurrent PaneroSlowPaths PaneroToolIdentity)
+
+if(WIN32)
+    target_link_libraries(ToolKit PRIVATE ole32 shell32 shlwapi) # files in other programs
+endif()
 
 panero_port_ready(ToolKitData)
 panero_port_ready(ToolKitMarkup)

@@ -27,6 +27,7 @@
 #include "panerophotostrip.h"
 #include "panerotoolchrome.h"
 #include "panerotoolheader.h"
+#include "../ToolKit/panerowinopen.h"
 #include "../panerowording.h"
 
 #include <KAcceleratorManager>
@@ -2040,10 +2041,16 @@ void PaneroImageViewer::showPhotoMenu(const QPoint &globalPosition)
     if (qEnvironmentVariableIsSet("PANERO_UI_TRACE"))
         qInfo("ui: photo menu shown");
     // Open With, as in the file manager (the viewer itself is left out).
+#ifdef Q_OS_WIN
+    const QUrl shown = QUrl::fromLocalFile(m_session->currentPath());
+    connect(menu.addAction(QIcon::fromTheme(QStringLiteral("document-open")), i18n("Open With…")), &QAction::triggered, this,
+            [this, shown]() { PaneroWinOpen::openWith({shown}, this); });
+#else
     KFileItemActions openWith(&menu);
     openWith.setParentWidget(this);
     openWith.setItemListProperties(KFileItemListProperties(KFileItemList{KFileItem(QUrl::fromLocalFile(m_session->currentPath()))}));
     openWith.insertOpenWithActionsTo(nullptr, &menu, QStringList{QLatin1String(viewerDesktopId)});
+#endif
     if (m_showInManager)
         menu.addAction(m_showInManager);
     menu.addSeparator();

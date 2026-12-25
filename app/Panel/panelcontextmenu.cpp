@@ -326,6 +326,10 @@ void PanelContextMenu::buildMenu(bool background)
         openWithAction->setText(i18n("Open With"));
         openWithAction->setIcon(Icon("document-open"));
     }
+#ifdef Q_OS_WIN
+    else if (!file->isDir()) // KDE knows no programs there; Windows' own window has them
+        addAction(Icon("document-open"), i18n("Open With…"))->setData(QVariant(CHOOSE_ID));
+#endif
 
     // Panero (FM-1): a section named after the file type with its actions
     // (PaneroTypeActions), as in Quick View's footer: local photos (Print…

@@ -25,6 +25,7 @@
 #include "../ToolKit/panerostrip.h"
 #include "../ToolKit/panerotoolchrome.h"
 #include "../ToolKit/panerotoolheader.h"
+#include "../ToolKit/panerowinopen.h"
 #include "../ToolKit/panerotoolicons.h"
 #include "../Tools/panerotoolhost.h"
 
@@ -1467,6 +1468,12 @@ void PaneroPlayerWindow::fillOpenIn()
         m_openInMenu->addAction(i18n("No File Is Open"))->setEnabled(false);
         return;
     }
+#ifdef Q_OS_WIN
+    connect(m_openInMenu->addAction(i18n("Choose a Program…")), &QAction::triggered, this, [this]() {
+        m_player->setPaused(true);
+        PaneroWinOpen::openWith({QUrl::fromLocalFile(m_current)}, this);
+    });
+#else
     const QString mime = QMimeDatabase().mimeTypeForFile(m_current, QMimeDatabase::MatchExtension).name();
     const KService::List services = KApplicationTrader::queryByMimeType(mime, [](const KService::Ptr &service) {
         return !service->desktopEntryName().startsWith(QLatin1String("io.github.norbcraft.panero"));
@@ -1493,6 +1500,7 @@ void PaneroPlayerWindow::fillOpenIn()
     }
     if (services.isEmpty())
         m_openInMenu->addAction(i18n("No Other Program Opens This File"))->setEnabled(false);
+#endif
 }
 
 void PaneroPlayerWindow::showInfo()

@@ -27,6 +27,7 @@ target_link_libraries(Dialogs
     PaneroSlowPaths
     PaneroRenameRules
     ImageViewerData
+    ToolKit
     Qt5::Concurrent
     KF5::Completion
     KF5::ConfigWidgets

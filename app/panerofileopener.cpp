@@ -10,6 +10,7 @@
 #include "FileSystem/paneroslowpaths.h"
 #include "ImageViewer/paneroimageviewer.h"
 #include "ToolKit/panerotypeactions.h"
+#include "ToolKit/panerowinopen.h"
 #include "Tools/panerotools.h"
 #include "defaults.h"
 #include "krglobal.h"
@@ -49,7 +50,8 @@ bool openOwnTool(const QUrl &url, bool edit)
         const Type type = PaneroTypeActions::typeOfName(name, false);
         if (type != Type::Pdf && type != Type::Video && type != Type::Audio && !PaneroImageViewer::supportsPath(name))
             return false;
-        (new KIO::OpenUrlJob(url))->start();
+        if (!PaneroWinOpen::open(url, krMainWindow))
+            (new KIO::OpenUrlJob(url))->start();
         return true;
     }
     const QString path = url.toLocalFile();

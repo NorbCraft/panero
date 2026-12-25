@@ -18,6 +18,7 @@ add_library(DiskUsage STATIC ${radialMap_SRCS} ${filelightParts_SRCS})
 target_link_libraries(DiskUsage
     PaneroFileTree
     PaneroSpace
+    ToolKit
     KF5::ConfigWidgets
     KF5::I18n
     KF5::IconThemes

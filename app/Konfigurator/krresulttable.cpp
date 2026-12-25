@@ -12,6 +12,7 @@
 // QtCore
 #include <QList>
 // QtGui
+#include <QDesktopServices>
 #include <QFontDatabase>
 #include <QGuiApplication>
 // QtWidgets
@@ -258,7 +259,7 @@ bool KrArchiverResultTable::addRow(SearchObject* search, QGridLayout* grid)
 
 void KrArchiverResultTable::website(const QString& url)
 {
-    (void) new KRun(QUrl(url), this);
+    QDesktopServices::openUrl(QUrl(url));
 }
 
 // -----------------------------------------------------------------------------
@@ -389,5 +390,5 @@ bool KrToolResultTable::addRow(SearchObject* search, QGridLayout* grid)
 
 void KrToolResultTable::website(const QString& url)
 {
-    (void) new KRun(QUrl(url), this);
+    QDesktopServices::openUrl(QUrl(url));
 }

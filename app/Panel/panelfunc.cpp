@@ -101,6 +101,7 @@
 #include "../ToolKit/paneronewfiles.h"
 #include "../ToolKit/panerosafewriter.h"
 #include "../ToolKit/panerotypeactions.h"
+#include "../ToolKit/panerowinopen.h"
 #include "../Tools/panerotools.h"
 #include "../paneroviewercontroller.h"
 #include "../panelmanager.h"
@@ -200,6 +201,11 @@ void ListPanelFunc::openFileNameInternal(const QString &name, bool externallyExe
             openUrl(arcPath);
             return;
         }
+    }
+
+    if (externallyExecutable && PaneroWinOpen::open(url, krMainWindow)) {
+        unselectAfterOperation();
+        return;
     }
 
     if (externallyExecutable) {
@@ -1283,6 +1289,8 @@ void ListPanelFunc::runService(const KService &service, const QList<QUrl>& urls)
 
 void ListPanelFunc::displayOpenWithDialog(const QList<QUrl>& urls)
 {
+    if (PaneroWinOpen::openWith(urls, krMainWindow))
+        return;
     // NOTE: we are not using KRun::displayOpenWithDialog() because we want the commands working
     // directory to be the panel directory
     KOpenWithDialog dialog(urls, panel);

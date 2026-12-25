@@ -10,6 +10,7 @@
 #include "radialMap.h"   //class Segment
 #include "widget.h"
 #include "../../icon.h"
+#include "../../ToolKit/panerowinopen.h"
 
 #include <cmath>
 
@@ -195,8 +196,8 @@ RadialMap::Widget::mousePressEvent(QMouseEvent *e)
 
             if (result == actKonq) {
                 // KJob jobs will delete themselves when they finish (see kjob.h for more info)
-                auto *job = new KIO::OpenUrlJob(url, this);
-                job->start();
+                if (!PaneroWinOpen::open(url, this))
+                    (new KIO::OpenUrlJob(url, this))->start();
             } else if (result == actKonsole) {
                 auto *job = new KTerminalLauncherJob(QString());
                 job->setWorkingDirectory(url.url());
@@ -231,7 +232,8 @@ RadialMap::Widget::mousePressEvent(QMouseEvent *e)
             m_tip.hide(); //user expects this
 
             if (!isDir || e->button() == Qt::MidButton) {
-                new KRun(url, this, true);   //FIXME see above
+                if (!PaneroWinOpen::open(url, this))
+                    new KRun(url, this, true);   //FIXME see above
             } else if (m_focus->file() != m_tree) { //is left mouse button
                 emit activated(url);   //activate first, this will cause UI to prepare itself
                 if (m_focus)
