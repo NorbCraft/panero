@@ -170,7 +170,7 @@ void PaneroPdfPrintMode::buildPanel()
     m_printerButton = new QToolButton(page);
     m_printerButton->setObjectName(QStringLiteral("pdfPrintPrinterSettings"));
     m_printerButton->setText(i18n("Printer Settings…"));
-    m_printerButton->setToolTip(i18n("The printer's own settings: quality, kind of paper, colours"));
+    m_printerButton->setToolTip(i18n("The printer's own settings: quality, kind of paper, colors"));
     m_printerButton->setAutoRaise(true);
     m_printerButton->setToolButtonStyle(Qt::ToolButtonTextOnly);
     QPalette accent = m_printerButton->palette();

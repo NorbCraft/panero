@@ -303,8 +303,7 @@ void PaneroDrives::refresh()
         // icons only in the GUI thread (QIcon/QPixmap are not thread-safe),
         // the ones Explorer shows for each drive
         for (PaneroDrive &d : found)
-            d.icon = d.kind == PaneroDrive::Phone ? Icon(QStringLiteral("smartphone"), Icon(QStringLiteral("phone")))
-                                                  : PaneroWinShell::driveIcon(d.url.toLocalFile());
+            d.icon = d.kind == PaneroDrive::Phone ? Icon(QStringLiteral("phone")) : PaneroWinShell::driveIcon(d.url.toLocalFile());
         // Total Commander's network button
         PaneroDrive net;
         net.kind = PaneroDrive::NetworkPlaces;
