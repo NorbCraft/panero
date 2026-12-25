@@ -412,7 +412,8 @@ Same code as Linux (`app/JobMan`); the Windows differences:
 ## Developer VM (D-022)
 
 The owner's Windows 11 VM is reachable over SSH from the host only, after the owner has run
-`dev/windows/vm-access.sh` once on the host.
+`dev/windows/vm-access.sh` once on the host. Without that access the owner tests an installer
+by hand: `dev/windows/give-installer.sh` offers the newest one of `dist/` to the VM's network.
 `dev/windows/vm.sh` reads the connection from `~/.config/panero-dev/vm.env`
 (never committed) and works in clones under the VM root folder, one per helper
 (`sync <name> [ref]`, `build`, `stage`, `run`, `gui`, `get`; see the script's
