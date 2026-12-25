@@ -105,6 +105,11 @@ public:
         {
             return id != other.id && kind == other.kind && !name.isEmpty() && name == other.name;
         }
+        /// Choosing this button turns the other one off.
+        bool excludes(const FormField &other) const
+        {
+            return kind == Kind::Radio && (group.contains(other.id) || belongsTo(other));
+        }
     };
     /// A value typed or chosen in Fill & Sign.
     struct FieldValue {

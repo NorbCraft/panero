@@ -1182,7 +1182,7 @@ void PaneroPdfFillMode::fieldEdited(int index)
         // the others of the group go off; writing this one turns them off in the file too
         m_updating = true;
         for (const Field &other : qAsConst(m_fields)) {
-            if (!field.field.group.contains(other.field.id))
+            if (!field.field.excludes(other.field))
                 continue;
             static_cast<QAbstractButton *>(other.editor)->setChecked(false);
             m_changedFields.remove(other.field.id);

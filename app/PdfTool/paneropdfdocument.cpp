@@ -610,6 +610,13 @@ QList<PaneroPdfDocument::FormField> PaneroPdfDocument::formFields(int page) cons
         result << entry;
     }
     qDeleteAll(fields);
+    // the buttons of one field are a group: newer versions of Poppler name none of them
+    for (FormField &one : result) {
+        for (const FormField &other : qAsConst(result)) {
+            if (one.excludes(other) && !one.group.contains(other.id))
+                one.group << other.id;
+        }
+    }
     return result;
 }
 
