@@ -1,0 +1,12 @@
+[Icon Theme]
+Name=Panero Line
+Comment=Lucide icons for Panero
+Inherits=breeze-dark,hicolor
+Directories=../panero-line/dark
+
+[../panero-line/dark]
+Size=24
+MinSize=8
+MaxSize=512
+Type=Scalable
+Context=Actions

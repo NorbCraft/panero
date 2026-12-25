@@ -50,7 +50,7 @@ QFileIconProvider &provider()
 
 int &shellSetting()
 {
-    static int value = -1; // -1 unknown, 0 theme icons, 1 shell icons for files, 3 also folders
+    static int value = -1; // -1 unknown, 1 shell icons for files, 3 also folders
     return value;
 }
 
@@ -181,9 +181,8 @@ bool useShellIcons(bool isDir)
     if (setting < 0) {
         const KConfigGroup look(krConfig ? KConfigGroup(krConfig, PaneroTheme::GROUP)
                                          : KConfigGroup(KSharedConfig::openConfig(), PaneroTheme::GROUP));
-        const bool line = look.readEntry("Icon Set", QStringLiteral("line")) == QLatin1String("line");
         const bool folderColor = PaneroTheme::readColor(look.readEntry("Folder Color", QString())).isValid();
-        setting = line ? 0 : (folderColor ? 1 : 3);
+        setting = folderColor ? 1 : 3; // (Panero Line is for the toolbar, the sidebar and the menus)
     }
     return isDir ? setting == 3 : setting >= 1;
 }

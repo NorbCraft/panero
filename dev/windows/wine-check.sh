@@ -38,7 +38,7 @@ if [ "$what" = tests ]; then
   exit
 fi
 A=/tmp/panero; mkdir -p $A/plugins/kf5 $A/lib; cp -r /w/stage/bin/. $A/; cp $R/*.dll $S/bin/kio*.exe $S/bin/qpdf.exe $A/; cp -n $S/bin/*.dll $A/ 2>/dev/null
-cp $S/bin/data/icontheme.rcc $A/data/; cp -r $P/platforms $P/styles $P/imageformats $P/iconengines $A/plugins/
+cp $S/bin/data/icontheme.rcc $A/data/; cp $S/bin/data/icons/breeze-dark/breeze-icons-dark.rcc $A/data/icontheme-dark.rcc; cp -r $P/platforms $P/styles $P/imageformats $P/iconengines $A/plugins/
 cp -r $P/kf5/kio $P/kf5/kiod $P/kf5/parts $A/plugins/kf5/ 2>/dev/null; cp -r /w/stage/lib/panero/plugins/. $A/plugins/
 printf '[Paths]\nPrefix=.\nPlugins=plugins\nData=data\n' > $A/qt.conf
 D="$WINEPREFIX/drive_c/Data"; mkdir -p "$D/Photos" "$D/Letters"; cp /w/wine/files/* "$D/"; cd $A

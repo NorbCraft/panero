@@ -21,6 +21,7 @@
 #include "../krusader.h"
 #include "../krusaderview.h"
 #include "../panelmanager.h"
+#include "../panerowording.h"
 
 #include <QAbstractItemView>
 #include <QColorDialog>
@@ -110,7 +111,7 @@ bool fillFontCombo(QComboBox *combo)
 
 void fillFolderColorCombo(QComboBox *combo, QWidget *dialogParent)
 {
-    combo->addItem(i18n("As in the icon theme"), QString());
+    combo->addItem(PANERO_TEXT(i18n("As in the icon theme"), i18n("As in Windows")), QString());
     for (const auto &preset : PaneroIconThemes::folderColorPresets())
         combo->addItem(swatch(preset.second), preset.first, preset.second.name());
     combo->addItem(i18n("Custom…"), QString::fromLatin1(CUSTOM));

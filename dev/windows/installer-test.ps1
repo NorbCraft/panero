@@ -103,7 +103,7 @@ $version = ($setup.Name -replace '^panero-(.*)-windows-x64-setup\.exe$', '$1')
 $code = Install 'install'
 Record 'Silent per-user install (/VERYSILENT /CURRENTUSER) succeeds' ($code -eq 0) "exit code $code"
 Record 'Program installed to %LOCALAPPDATA%\Programs\Panero' (Test-Path (Join-Path $installDir 'panero.exe')) $installDir
-foreach ($f in 'kioslave5.exe', 'qt.conf', 'plugins\platforms\qwindows.dll', 'data\icontheme.rcc', 'unins000.exe') {
+foreach ($f in 'kioslave5.exe', 'qt.conf', 'plugins\platforms\qwindows.dll', 'data\icontheme.rcc', 'data\icontheme-dark.rcc', 'unins000.exe') {
     Record "Installed file $f" (Test-Path (Join-Path $installDir $f))
 }
 Record 'Start menu entry' (Test-Path $startMenu) $startMenu

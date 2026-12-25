@@ -26,6 +26,7 @@
 #include <QSaveFile>
 #include <QIcon>
 #include <QProcess>
+#include <QResource>
 #include <QStandardPaths>
 #include <QStyle>
 #include <QStyleFactory>
@@ -61,6 +62,12 @@ PaneroAppearance::PaneroAppearance()
             paths << dir;
     }
     QIcon::setThemeSearchPaths(paths);
+#ifdef Q_OS_WIN
+    // KIconThemes loads Breeze from data/icontheme.rcc; its dark variant beside it is ours to load
+    const QString darkIcons = QStandardPaths::locate(QStandardPaths::GenericDataLocation, QStringLiteral("icontheme-dark.rcc"));
+    if (!darkIcons.isEmpty())
+        QResource::registerResource(darkIcons, QStringLiteral("/icons/breeze-dark"));
+#endif
     loadBundledFonts();
     readSystemScheme();
     QDBusConnection::sessionBus().connect(QLatin1String(PORTAL_SERVICE), QLatin1String(PORTAL_PATH),

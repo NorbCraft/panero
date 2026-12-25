@@ -22,6 +22,7 @@
 #include "../krglobal.h"
 #include "../krusader.h"
 #include "../panerorecent.h"
+#include "../panerowording.h"
 
 #include <QAbstractButton>
 #include <QCheckBox>
@@ -194,8 +195,10 @@ KgPaneroAppearance::KgPaneroAppearance(bool first, QWidget *parent)
     m_iconSet = new QComboBox(lookBox);
     m_iconSet->addItem(i18n("Panero Line"), QStringLiteral("line"));
     m_iconSet->addItem(i18n("From the icon theme"), QStringLiteral("system"));
-    m_iconSet->setToolTip(i18n("Panero Line: thin line icons for the toolbar, sidebar and menus. File and folder icons "
-                               "come from the icon theme below."));
+    m_iconSet->setToolTip(PANERO_TEXT(i18n("Panero Line: thin line icons for the toolbar, sidebar and menus. File and folder icons "
+                                           "come from the icon theme below."),
+                                      i18n("Panero Line: thin line icons for the toolbar, sidebar and menus. File and folder icons "
+                                           "are Windows' own.")));
     form->addRow(i18n("Toolbar and menu icons:"), m_iconSet);
     m_iconTheme = new QComboBox(lookBox);
     if (PaneroSettings::fillIconThemeCombo(m_iconTheme))

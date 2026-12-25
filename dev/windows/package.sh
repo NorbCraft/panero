@@ -66,6 +66,8 @@ for f in kxmlgui5/panero/paneroui.rc panero/layout.xml; do
 done
 # Breeze icon theme as one resource file (KIconThemes loads data/icontheme.rcc)
 cp "$P/bin/data/icontheme.rcc" "$out/data/"
+# … and its variant for the dark appearance (PaneroAppearance loads it)
+cp "$P/bin/data/icons/breeze-dark/breeze-icons-dark.rcc" "$out/data/icontheme-dark.rcc"
 
 mkdir -p "$out/share"
 cp -r "$P/share/poppler" "$out/share/"

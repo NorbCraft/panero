@@ -122,6 +122,12 @@ QString colorKey(const QColor &c)
 /// Panero Line layer: index.theme inheriting @p base + a symlink to the installed icons
 QString lineTheme(const QString &base, bool dark)
 {
+#ifdef Q_OS_WIN
+    // no links to folders there, and no icon theme of a desktop to be put over: two ready
+    // layers over Breeze come with Panero (app/icons/windows)
+    const QString ready = dark ? QStringLiteral("panero-line-dark") : QStringLiteral("panero-line-light");
+    return themeDir(ready).isEmpty() ? base : ready;
+#else
     const QString icons = lineIconsDir(dark);
     if (icons.isEmpty())
         return base;
@@ -139,6 +145,7 @@ QString lineTheme(const QString &base, bool dark)
                         .toUtf8());
     }
     return name;
+#endif
 }
 
 bool isFolderIcon(const QString &file)

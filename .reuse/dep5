@@ -101,6 +101,7 @@ Files: app/ImageViewer/io.github.norbcraft.panero.imageviewer.desktop
  app/Portal/org.freedesktop.impl.portal.desktop.panero.service.in
  app/Portal/panero.portal app/icons/panero-chevron-down.svg app/icons/panero-chevron-up.svg
  app/panero-whatsnew.md app/panero.notifyrc dev/screenshots/*
+ app/icons/windows/*
 Copyright: 2026 Panero contributors
 License: GPL-2.0-or-later
 

@@ -230,6 +230,10 @@ ecm_install_icons(ICONS
 install(DIRECTORY icons/panero-line/light icons/panero-line/dark
         DESTINATION ${KDE_INSTALL_DATADIR}/panero/icons/panero-line
         FILES_MATCHING PATTERN "*.svg")
+if(WIN32)
+    install(DIRECTORY icons/windows/panero-line-light icons/windows/panero-line-dark
+            DESTINATION ${KDE_INSTALL_DATADIR}/panero/icons)
+endif()
 
 # port-ready code (D-056): Panero's own files build without removed Qt 5/KF5 API
 panero_port_ready(PaneroPopups)

@@ -1,0 +1,12 @@
+[Icon Theme]
+Name=Panero Line
+Comment=Lucide icons for Panero
+Inherits=kf5_rcc_theme,hicolor
+Directories=../panero-line/light
+
+[../panero-line/light]
+Size=24
+MinSize=8
+MaxSize=512
+Type=Scalable
+Context=Actions
