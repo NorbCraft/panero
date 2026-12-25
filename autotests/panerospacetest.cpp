@@ -70,9 +70,10 @@ private Q_SLOTS:
         QVERIFY(QDir().mkpath(path(QStringLiteral("empty"))));
 #ifdef Q_OS_UNIX
         // a link is not followed; a second name for the same file counts once
+        // (both names in one folder: which of them is met first depends on the disk)
         QVERIFY(QFile::link(path(QStringLiteral("a")), path(QStringLiteral("link-to-a"))));
         QCOMPARE(::link(QFile::encodeName(path(QStringLiteral("a/b/three.bin"))).constData(),
-                        QFile::encodeName(path(QStringLiteral("empty/again.bin"))).constData()),
+                        QFile::encodeName(path(QStringLiteral("a/b/again.bin"))).constData()),
                  0);
 #endif
     }
@@ -131,7 +132,10 @@ private Q_SLOTS:
         QVERIFY(!child(result.root, QStringLiteral("link-to-a")));
         Directory *empty = folder(result.root, QStringLiteral("empty"));
         QVERIFY(empty);
-        QCOMPARE(empty->size(), FileSize(0)); // again.bin is three.bin, counted in a/b
+        QCOMPARE(empty->size(), FileSize(0));
+        const File *again = child(b, QStringLiteral("again.bin")); // the same file as three.bin
+        QVERIFY(again);
+        QCOMPARE(again->size() + three->size(), FileSize(1000));
         QCOMPARE(result.files, qint64(6));
 #else
         QCOMPARE(result.files, qint64(5));
