@@ -8,6 +8,7 @@
 #define PANEROBISYNC_H
 
 #include <QByteArray>
+#include <QHash>
 #include <QString>
 #include <QStringList>
 
@@ -80,16 +81,30 @@ struct Mirror {
     qint64 goodRun = 0;  ///< start of the last run that went well (ms since epoch); 0: none
     qint64 firstRun = 0; ///< start of the first run, whose files all came from the cloud
     QString firstLog;    ///< its log; removed after a later run went well
+    QString lists;       ///< bisync's folder with what both sides had after the last run that went well
 };
 struct Released {
     int deleted = 0; ///< files the cloud has too
     int toTrash = 0; ///< files it is not known to have, and links
     QString error;
 };
-/// True when a file below @p path was changed at or after @p since (ms since epoch).
-bool changedSince(const QString &path, qint64 since);
-/// Deletes the files that the cloud is known to have (not changed since the last good run began,
-/// or as the first run copied them) and moves the rest, in its folders, to the Trash.
+/// What changed after the last run that went well.
+struct Changes {
+    bool changed = false; ///< a file was changed since that run began
+    /// Files that run did not have, for example in a folder that was moved in: their own notes
+    /// are old, because moving a folder changes nothing in the files. Also names rclone cannot use.
+    QStringList unlisted;
+};
+Changes changes(const Mirror &mirror);
+/// One of bisync's lists: the names in it, with the size and the time (ms since epoch).
+struct Listed {
+    qint64 size = -1;
+    qint64 time = -1;
+};
+QHash<QString, Listed> readList(const QByteArray &list);
+/// Deletes the files that the cloud is known to have (in bisync's lists of the last good run and
+/// not changed since it began, or as the first run copied them) and moves the rest, in its
+/// folders, to the Trash.
 Released release(const Mirror &mirror);
 }
 

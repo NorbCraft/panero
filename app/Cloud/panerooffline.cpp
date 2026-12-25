@@ -813,6 +813,7 @@ PaneroBisync::Mirror PaneroOffline::mirror(const QString &remote, const QString 
     m.goodRun = readStamp(lists + QLatin1String(GOOD_RUN));
     m.firstRun = readStamp(lists + QLatin1String(FIRST_RUN));
     m.firstLog = lists + QLatin1String(FIRST_LOG);
+    m.lists = lists;
     return m;
 }
 
@@ -1245,6 +1246,7 @@ PaneroOffline::Upload PaneroOffline::uploadChanges(QWidget *parent, const QStrin
     };
     // a run that began before the last change does not have it: only one that began after
     // every change counts. One that downloaded something is followed by another.
+    QStringList unlisted;
     for (int round = 0; round < 4; ++round) {
         if (!waitForAll())
             return Upload::Cancelled;
@@ -1264,16 +1266,24 @@ PaneroOffline::Upload PaneroOffline::uploadChanges(QWidget *parent, const QStrin
             *error = errors.join(QLatin1Char('\n'));
             return Upload::Failed;
         }
-        QFuture<bool> changed = QtConcurrent::run([mirrors]() {
-            return std::any_of(mirrors.cbegin(), mirrors.cend(),
-                               [](const PaneroBisync::Mirror &m) { return PaneroBisync::changedSince(m.path, m.goodRun); });
+        QFuture<PaneroBisync::Changes> look = QtConcurrent::run([mirrors]() {
+            PaneroBisync::Changes all;
+            for (const PaneroBisync::Mirror &m : mirrors) {
+                const PaneroBisync::Changes one = PaneroBisync::changes(m);
+                all.changed = all.changed || one.changed;
+                all.unlisted << one.unlisted;
+            }
+            return all;
         });
-        const bool goOn = window.until([&changed]() { return changed.isFinished(); });
-        changed.waitForFinished(); // it looks at the files' notes only: a moment
+        const bool goOn = window.until([&look]() { return look.isFinished(); });
+        look.waitForFinished(); // it looks at the files' notes only: a moment
         if (!goOn)
             return Upload::Cancelled;
-        if (!changed.result())
+        const PaneroBisync::Changes found = look.result();
+        // (what a whole run more did not take up either, rclone cannot: release() keeps those files)
+        if (!found.changed && (found.unlisted.isEmpty() || (round > 0 && found.unlisted == unlisted)))
             return Upload::Done;
+        unlisted = found.unlisted;
     }
     *error = i18n("Files in it are still being changed by a program.");
     return Upload::Failed;

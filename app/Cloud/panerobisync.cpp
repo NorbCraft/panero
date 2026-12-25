@@ -7,6 +7,7 @@
 #include "panerobisync.h"
 #include "panerocloudutils.h"
 
+#include <QDateTime>
 #include <QDir>
 #include <QDirIterator>
 #include <QFile>
@@ -216,14 +217,101 @@ bool isPartFile(const QString &name)
     return part.match(name).hasMatch();
 }
 
-bool changedSince(const QString &path, qint64 since)
+QHash<QString, Listed> readList(const QByteArray &list)
 {
-    bool changed = false;
-    eachFile(path, [&](const QString &file, const struct stat &st) {
-        changed = S_ISREG(st.st_mode) && !isPartFile(file) && changeTime(st) >= since;
-        return !changed;
+    // -     1234 - - 2026-12-25T09:04:00.387820173+0000 "sub/a \"b\".txt"   (the name as Go quotes it)
+    static const QRegularExpression entry(QStringLiteral("^- +(-?\\d+) \\S+ \\S+ (\\S+) \"(.*)\"$"));
+    static const QRegularExpression code(QStringLiteral("\\\\(?:x([0-9a-f]{2})|u([0-9a-f]{4})|U([0-9a-f]{8})|(.))"));
+    QHash<QString, Listed> files;
+    const QStringList lines = QString::fromUtf8(list).split(QLatin1Char('\n'));
+    for (const QString &line : lines) {
+        const QRegularExpressionMatch m = entry.match(line);
+        if (!m.hasMatch())
+            continue;
+        Listed file;
+        file.size = m.captured(1).toLongLong();
+        const QString time = m.captured(2); // with nanoseconds and the zone, or "-"
+        const QDateTime when = QDateTime::fromString(time.left(23) + time.mid(29), Qt::ISODateWithMs);
+        if (when.isValid())
+            file.time = when.toMSecsSinceEpoch();
+        const QString quoted = m.captured(3);
+        QString name;
+        int at = 0;
+        for (auto it = code.globalMatch(quoted); it.hasNext();) {
+            const QRegularExpressionMatch c = it.next();
+            name += quoted.midRef(at, c.capturedStart() - at);
+            at = c.capturedEnd();
+            const QString number = c.captured(1) + c.captured(2) + c.captured(3);
+            if (!number.isEmpty()) {
+                const uint value = number.toUInt(nullptr, 16);
+                name += QString::fromUcs4(&value, 1);
+            } else {
+                static const QString letters = QStringLiteral("abfnrtv"), meant = QStringLiteral("\a\b\f\n\r\t\v");
+                const int letter = letters.indexOf(c.captured(4));
+                name += letter < 0 ? c.captured(4) : QString(meant.at(letter));
+            }
+        }
+        files.insert(name + quoted.midRef(at), file);
+    }
+    return files;
+}
+
+namespace
+{
+/// What the last run that went well left behind, for one kept folder.
+class LastRun
+{
+public:
+    explicit LastRun(const Mirror &mirror)
+        : m_root(mirror.path)
+        , m_goodRun(mirror.goodRun)
+    {
+        if (mirror.goodRun <= 0 || mirror.lists.isEmpty())
+            return;
+        m_cloud = read(mirror.lists, QStringLiteral("*.path1.lst")); // (after a stop they have other names)
+        m_here = read(mirror.lists, QStringLiteral("*.path2.lst"));
+    }
+
+    /// Both sides had this file as it is now.
+    bool has(const QString &file, const struct stat &st) const
+    {
+        const QString name = m_root.relativeFilePath(file);
+        const auto here = m_here.constFind(name);
+        return here != m_here.constEnd() && m_cloud.contains(name) && here->size == qint64(st.st_size)
+            && (here->time < 0 || here->time == contentTime(st)) && changeTime(st) < m_goodRun;
+    }
+    bool knows(const QString &file) const { return m_here.contains(m_root.relativeFilePath(file)); }
+
+private:
+    static QHash<QString, Listed> read(const QString &folder, const QString &pattern)
+    {
+        const QStringList names = QDir(folder).entryList({pattern}, QDir::Files);
+        QFile list(folder + QLatin1Char('/') + names.value(0));
+        return names.count() == 1 && list.open(QIODevice::ReadOnly) ? readList(list.readAll()) : QHash<QString, Listed>();
+    }
+
+    const QDir m_root;
+    const qint64 m_goodRun;
+    QHash<QString, Listed> m_cloud;
+    QHash<QString, Listed> m_here;
+};
+}
+
+Changes changes(const Mirror &mirror)
+{
+    Changes found;
+    const LastRun last(mirror);
+    const QString mark = QDir(mirror.path).filePath(idFile()); // Panero's own, never synchronised
+    eachFile(mirror.path, [&](const QString &file, const struct stat &st) {
+        if (!S_ISREG(st.st_mode) || isPartFile(file) || file == mark)
+            return true;
+        found.changed = changeTime(st) >= mirror.goodRun;
+        if (!found.changed && !last.knows(file))
+            found.unlisted << file;
+        return !found.changed;
     });
-    return changed;
+    found.unlisted.sort();
+    return found;
 }
 
 Released release(const Mirror &mirror)
@@ -238,13 +326,14 @@ Released release(const Mirror &mirror)
         }
     }
     const QDir root(mirror.path);
+    const LastRun last(mirror);
     QStringList known;
     eachFile(mirror.path, [&](const QString &file, const struct stat &st) {
         bool inCloud = false;
         if (S_ISREG(st.st_mode)) {
-            inCloud = isPartFile(file) || changeTime(st) < mirror.goodRun
-                // it still has the time the cloud gave it
-                || (contentTime(st) < mirror.firstRun && copied.contains(root.relativeFilePath(file)));
+            inCloud = isPartFile(file) || last.has(file, st)
+                // it came with the first run and still has the time the cloud gave it
+                || (contentTime(st) < mirror.firstRun && changeTime(st) >= mirror.firstRun && copied.contains(root.relativeFilePath(file)));
         }
         if (inCloud)
             known << file;

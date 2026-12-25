@@ -78,6 +78,7 @@ private slots:
     void bisyncAnswers_data();
     void bisyncAnswers();
     void bisyncArguments();
+    void bisyncLists();
     void releasedCopies();
     void filesOpenThroughRclone();
     void notesThatAreBeingWritten();
@@ -876,7 +877,22 @@ void PaneroCloudTest::bisyncArguments()
     QCOMPARE(copiedNames(log), (QStringList{QStringLiteral("sub/photo 1.jpg"), QStringLiteral("big.bin")}));
 }
 
-// review 2-5: only what the cloud is known to have is deleted, the rest goes to the Trash
+// names as Go quotes them, and a drive without times
+void PaneroCloudTest::bisyncLists()
+{
+    const auto files = PaneroBisync::readList("# bisync listing v1 from 2026-12-25T09:04:01.473708554+0000\n"
+                                              "-        6 - - 2026-12-25T09:04:00.387820173+0000 \"a.txt\"\n"
+                                              "d       -1 - - 2026-12-25T09:04:00.388820181+0000 \"empty\"\n"
+                                              "-        4 md5:0123 - - \"sub/b \\\"q\\\" \\\\ \303\274\\t\\u00a0.txt\"\n");
+    QCOMPARE(files.count(), 2);
+    QCOMPARE(files.value(QStringLiteral("a.txt")).time, QDateTime(QDate(2026, 12, 25), QTime(9, 4, 0, 387), Qt::UTC).toMSecsSinceEpoch());
+    const auto b = files.constFind(QString::fromUtf8("sub/b \"q\" \\ \303\274\t\302\240.txt"));
+    QVERIFY(b != files.constEnd());
+    QCOMPARE(b->size, qint64(4));
+    QCOMPARE(b->time, qint64(-1));
+}
+
+// review 2-5 and the second review: only what the cloud is known to have is deleted, the rest goes to the Trash
 void PaneroCloudTest::releasedCopies()
 {
     using namespace PaneroBisync;
@@ -892,16 +908,35 @@ void PaneroCloudTest::releasedCopies()
         QVERIFY(put(m.path + QLatin1String(name), "in the cloud"));
     QTest::qWait(30);
     m.goodRun = QDateTime::currentMSecsSinceEpoch();
-    QVERIFY(!changedSince(m.path, m.goodRun));
+    // bisync's lists of that run, as rclone 1.76 writes them
+    m.lists = m_tmp.path() + QStringLiteral("/lists");
+    const auto line = [&m](const char *name) {
+        const QDateTime time = QFileInfo(m.path + QLatin1Char('/') + QLatin1String(name)).lastModified().toUTC();
+        return QStringLiteral("-       12 - - %1 \"%2\"\n").arg(time.toString(QStringLiteral("yyyy-MM-ddTHH:mm:ss.zzz")) + QLatin1String("123456+0000"), QLatin1String(name)).toUtf8();
+    };
+    const QByteArray list = "# bisync listing v1 from 2026-12-25T09:04:01.473708554+0000\n" + line("old.txt")
+        + "d       -1 - - 2026-12-25T09:04:00.387820173+0000 \"sub\"\n" + line("sub/old.txt");
+    QVERIFY(put(m.lists + QStringLiteral("/gd_Docs..home_kept_Docs.path1.lst"), list));
+    QVERIFY(put(m.lists + QStringLiteral("/gd_Docs..home_kept_Docs.path2.lst"), list));
+    QVERIFY(!changes(m).changed);
+    QCOMPARE(changes(m).unlisted, QStringList());
+    // a folder that is moved in brings old files: only the lists show that the cloud has none of them
+    QVERIFY(put(m_tmp.path() + QStringLiteral("/home/Trip/holiday.jpg"), "only here too"));
+    m.goodRun = QDateTime::currentMSecsSinceEpoch() + 40;
+    QTest::qWait(60);
+    QVERIFY(QDir().rename(m_tmp.path() + QStringLiteral("/home/Trip"), m.path + QStringLiteral("/Trip")));
+    QVERIFY(!changes(m).changed);
+    QCOMPARE(changes(m).unlisted, QStringList{m.path + QStringLiteral("/Trip/holiday.jpg")});
     QTest::qWait(30);
     QVERIFY(put(m.path + QStringLiteral("/sub/new.txt"), "only here"));
     QVERIFY(QFile::link(QStringLiteral("old.txt"), m.path + QStringLiteral("/link")));
-    QVERIFY(changedSince(m.path, m.goodRun));
+    QVERIFY(changes(m).changed);
     Released r = release(m);
     QVERIFY2(r.error.isEmpty(), qPrintable(r.error));
     QCOMPARE(r.deleted, 3);
-    QCOMPARE(r.toTrash, 2);
+    QCOMPARE(r.toTrash, 3);
     QVERIFY(!QFileInfo::exists(m.path));
+    QVERIFY(QFileInfo::exists(trash + QStringLiteral("/Docs/Trip/holiday.jpg")));
     QVERIFY(QFileInfo::exists(trash + QStringLiteral("/Docs/sub/new.txt")));
     QVERIFY(QFileInfo(trash + QStringLiteral("/Docs/link")).isSymLink());
     QVERIFY(!QFileInfo::exists(trash + QStringLiteral("/Docs/old.txt")));
