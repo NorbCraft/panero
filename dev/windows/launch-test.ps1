@@ -1,27 +1,28 @@
 # SPDX-FileCopyrightText: 2026 Panero contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
-# Launch check for the portable Windows ZIP, run on a fresh GitHub runner.
-#  1. Unzip, hide MSYS2 (C:\msys64) and give Panero a PATH with Windows folders
-#     only, so nothing outside the ZIP can satisfy a missing DLL.
+# Launch check for the folder that the installer packs, run on a fresh GitHub runner.
+#  1. Hide MSYS2 (C:\msys64) and give Panero a PATH with Windows folders
+#     only, so nothing outside the folder can satisfy a missing DLL.
 #  2. gui-test.py starts panero.exe as a first-time user would, goes through the
 #     first-run dialogs, checks that every module loaded by Panero and its KIO
-#     workers comes from the ZIP folder or Windows, then runs the Total
+#     workers comes from the folder or Windows, then runs the Total
 #     Commander style checks on disposable files.
 param(
-    [Parameter(Mandatory)] [string] $ZipDir,
+    [Parameter(Mandatory)] [string] $FolderDir,
     [Parameter(Mandatory)] [string] $OutDir
 )
 $ErrorActionPreference = 'Stop'
 
 New-Item -ItemType Directory -Force $OutDir | Out-Null
 $OutDir = (Resolve-Path $OutDir).Path
-$zip = Get-ChildItem $ZipDir -Filter 'panero-*-windows-x64.zip' | Select-Object -First 1
-if (-not $zip) { throw "No ZIP found in $ZipDir" }
+$folder = Get-ChildItem $FolderDir -Recurse -Filter 'panero.exe' | Select-Object -First 1
+if (-not $folder) { throw "No panero.exe found in $FolderDir" }
 $root = 'C:\pt'
 Remove-Item -Recurse -Force $root -ErrorAction SilentlyContinue
-Expand-Archive $zip.FullName -DestinationPath $root
-"ZIP: $($zip.Name) ($([math]::Round($zip.Length / 1MB, 1)) MB, " +
-    "$((Get-ChildItem -Recurse -File "$root\Panero").Count) files)" | Tee-Object "$OutDir\summary.txt"
+New-Item -ItemType Directory $root | Out-Null
+Copy-Item -Recurse $folder.DirectoryName "$root\Panero"
+$files = Get-ChildItem -Recurse -File "$root\Panero"
+"Folder: $([math]::Round(($files | Measure-Object Length -Sum).Sum / 1MB, 1)) MB, $($files.Count) files" | Tee-Object "$OutDir\summary.txt"
 
 if (Test-Path 'C:\msys64') {
     Rename-Item 'C:\msys64' 'C:\msys64-hidden-by-test'

@@ -1,23 +1,21 @@
 # SPDX-FileCopyrightText: 2026 Panero contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
-# Native Windows x64 build of Panero (D-015, D-019: one code base): MSYS2
-# UCRT64, Qt 5.15, the pinned KF5 5.116 builds. Builds and tests, makes the
-# portable ZIP, then starts the ZIP on a fresh runner without MSYS2 (every
-# loaded DLL must come from the ZIP or Windows) and runs the GUI checks
-# (dev/windows/gui-test.py). See dev/windows/README.md.
+# Native Windows x64 build of Panero with its tools (D-015, D-019: one code base;
+# D-077): MSYS2 UCRT64, Qt 5.15, the pinned KF5 5.116 builds. Builds, makes the
+# installer (Inno Setup, D-020) and runs the unit tests. Then a fresh runner without
+# MSYS2 starts Panero from the folder that the installer packs (every loaded DLL must
+# come from there or Windows), runs the GUI checks (dev/windows/gui-test.py) and tests
+# the installer (install, start, upgrade, uninstall). See dev/windows/README.md.
 #
-# Also builds the Inno Setup installer from the same folder (D-020) and tests
-# it on the fresh runner (install, start, upgrade, uninstall).
-#
-# Runs on pull requests, on pushes to main (and to the Windows integration
-# branch), manually, and from the release workflow (workflow_call), which
-# attaches the ZIP and the installer to the release. Read-only token; no secrets are used.
+# Runs on pull requests, on pushes to main and to the Windows branches, manually, and
+# from the release workflow (workflow_call), which attaches the installer to the
+# release. Read-only token; no secrets are used.
 name: Windows
 
 on:
   push:
-    branches: [main, feature/windows-main]
+    branches: [main, 'feature/windows-*']
   pull_request:
   workflow_dispatch:
   workflow_call:
@@ -40,9 +38,14 @@ jobs:
     name: Build, test and package (MSYS2 UCRT64)
     runs-on: windows-2025
     timeout-minutes: 90
+    outputs:
+      installer: ${{ steps.installer.outcome }}
     defaults:
       run:
         shell: msys2 {0}
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 600M
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -57,11 +60,29 @@ jobs:
           update: true
           cache: true
           install: >-
-            curl zip
+            curl
           pacboy: >-
-            gcc:p cmake:p ninja:p pkgconf:p extra-cmake-modules:p
+            gcc:p cmake:p ninja:p pkgconf:p extra-cmake-modules:p ccache:p
             qt5-base:p qt5-svg:p qt5-tools:p qt5-winextras:p qt5-imageformats:p
+            qt5-multimedia:p qt5-declarative:p
             gettext-tools:p zlib:p bzip2:p xz:p dbus:p
+            exiv2:p libjpeg-turbo:p libraw:p libheif:p
+            poppler-qt5:p poppler-data:p qpdf:p mpv:p ffmpeg:p
+
+      # MSYS2 has these KDE files only as old ones: a copy here means a build does not
+      # depend on its server
+      - name: Keep the pinned KDE Frameworks 5 files
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .kf5-packages
+          key: kf5-${{ hashFiles('dev/windows/kf5-packages.sha256') }}
+
+      - name: Keep what the compiler made
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .ccache
+          key: ccache-windows-${{ github.sha }}-${{ github.run_attempt }}
+          restore-keys: ccache-windows-
 
       - name: Install pinned KDE Frameworks 5
         run: dev/windows/install-kf5.sh
@@ -70,28 +91,26 @@ jobs:
         run: >
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
           -DBUILD_TESTING=ON -DCMAKE_INSTALL_PREFIX="$PWD/stage"
+          -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+          -DPANERO_QUICKVIEW_PDF=ON -DPANERO_PLAYER=ON -DPANERO_TEXT=ON
 
       - name: Build
-        run: ninja -C build -k 0
+        run: ninja -C build -k 0 && ccache -s
 
-      - name: Test
-        env:
-          QT_QPA_PLATFORM: offscreen
-        run: cd build && ctest --output-on-failure
-
-      - name: Package portable ZIP
+      - name: Make the folder that the installer packs
         run: dev/windows/package.sh build stage dist
 
-      - name: Upload ZIP
+      # for the test job only: people get the installer (D-077)
+      - name: Upload the folder
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: panero-windows-x64
-          path: dist/panero-*-windows-x64.zip
+          name: panero-windows-x64-folder
+          path: dist/panero-*-windows-x64/
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 3
 
-      # The installer (D-020) packs the same folder as the ZIP.
       - name: Build the installer (Inno Setup)
+        id: installer
         shell: pwsh
         run: |
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
@@ -113,11 +132,18 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  # Start the ZIP on a fresh runner without MSYS2 on PATH, check that every
-  # loaded DLL comes from the ZIP or from Windows, and run the GUI checks.
+      # last: a failed test still leaves an installer to look at, and the window tests run
+      - name: Unit tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: cd build && ctest --output-on-failure --timeout 180 -j 4
+
+  # Start Panero on a fresh runner without MSYS2, check that every loaded DLL
+  # comes from its folder or from Windows, and run the GUI checks.
   windows-gui-test:
     name: Launch check and GUI test (fresh runner)
     needs: windows-build
+    if: ${{ !cancelled() && needs.windows-build.outputs.installer == 'success' }}
     runs-on: windows-2025
     timeout-minutes: 30
     defaults:
@@ -131,11 +157,11 @@ jobs:
           persist-credentials: false
           sparse-checkout: dev/windows
 
-      - name: Download ZIP
+      - name: Download the folder
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: panero-windows-x64
-          path: zip
+          name: panero-windows-x64-folder
+          path: folder
 
       - name: Download installer
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -149,7 +175,7 @@ jobs:
           python-version: '3.12'
 
       - name: Launch check and GUI test
-        run: dev/windows/launch-test.ps1 -ZipDir zip -OutDir results
+        run: dev/windows/launch-test.ps1 -FolderDir folder -OutDir results
 
       # install, start, upgrade, uninstall (per user, no administrator rights)
       - name: Installer test

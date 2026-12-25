@@ -8,13 +8,12 @@
 ; user profile (%LOCALAPPDATA%\panerorc, ...), not in the program folder, so
 ; upgrades keep them; uninstalling leaves them too.
 ;
-; Built by .github/workflows/windows.yml from the folder that becomes the
-; portable ZIP:
+; Built by .github/workflows/windows.yml from the folder that package.sh makes:
 ;   ISCC.exe /DSourceDir=<dist>\panero-<ver>-windows-x64\Panero /DAppVersion=<ver>
 ;            /DNumericVersion=<x.y.z> /DOutputDir=<dist> dev\windows\panero.iss
 
 #ifndef SourceDir
-  #error SourceDir (the unpacked portable folder) must be given with /DSourceDir=...
+  #error SourceDir (the folder made by package.sh) must be given with /DSourceDir=...
 #endif
 #ifndef AppVersion
   #error AppVersion must be given with /DAppVersion=...
@@ -75,6 +74,8 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 ; the settings are elsewhere and stay
 Type: filesandordirs; Name: "{app}\plugins"
 Type: filesandordirs; Name: "{app}\data"
+Type: filesandordirs; Name: "{app}\share"
+Type: filesandordirs; Name: "{app}\licenses"
 Type: files; Name: "{app}\*.dll"
 
 [Files]

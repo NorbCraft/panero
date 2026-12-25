@@ -1,14 +1,17 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: 2026 Panero contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
-# Build the portable Windows ZIP from an MSYS2 UCRT64 build tree.
+# The folder that the Windows installer (panero.iss) packs, from an MSYS2 UCRT64 build tree.
 #   dev/windows/package.sh <build-dir> <install-prefix> <dist-dir>
-# Layout inside the ZIP (folder "Panero"):
-#   panero.exe, kioslave5.exe, *.dll   executable, KIO helpers, all DLLs
-#   qt.conf                            Plugins=plugins
-#   plugins/                           Qt + KIO plugins (file, trash, ftp, krarc, ...)
-#   data/                              UI files, Panero data, icons (Qt finds <exe dir>/data)
-#   licenses/                          license texts and the source offer
+#   -> <dist-dir>/panero-<version>-windows-x64/Panero
+#   panero.exe, *.dll           Panero and every library it loads
+#   kioslave5.exe, kiod5.exe    KDE's helpers for reading folders and archives
+#   panero-trim.exe, qpdf.exe   what Panero Player and Panero PDF start
+#   7-Zip/                      archives
+#   qt.conf, plugins/           Plugins=plugins; Panero's tools in plugins/tools
+#   data/                       UI files, Panero's data, icons (Qt finds <exe dir>/data)
+#   share/poppler/              Poppler's tables for Asian text in PDFs
+#   licenses/                   the licence texts; LIBRARIES.txt: each library with its source
 set -euo pipefail
 
 build=$1 stage=$2 dist=$3
@@ -25,6 +28,8 @@ rm -rf "$dist"
 mkdir -p "$out/plugins/kf5" "$out/data" "$out/licenses"
 
 cp "$stage/bin/panero.exe" "$out/"
+# started by Panero Player (Trim) and Panero PDF
+cp "$stage/bin/panero/panero-trim.exe" "$P/bin/qpdf.exe" "$out/"
 # KIO 5 runs its workers in kioslave5.exe; kiod5 hosts the password/SSL modules.
 cp "$P/bin/kioslave5.exe" "$P/bin/kiod5.exe" "$out/"
 
@@ -32,9 +37,16 @@ cp "$P/bin/kioslave5.exe" "$P/bin/kiod5.exe" "$out/"
 for d in platforms styles imageformats iconengines; do
     cp -r "$P/share/qt5/plugins/$d" "$out/plugins/"
 done
-# Quick View's audio and video come from Panero Player (libmpv), not built for Windows yet
-# KDE plugins: KIO workers (file, trash = Recycle Bin, ftp, http, ...) and kiod modules
-cp -r "$P/share/qt5/plugins/kf5/kio" "$P/share/qt5/plugins/kf5/kiod" "$out/plugins/kf5/"
+# KDE plugins: KIO workers (file, trash = Recycle Bin, ftp, http, ...) and kiod modules, the
+# text editor as a part, what reads a file's details
+for d in kio kiod parts kfilemetadata; do
+    cp -r "$P/share/qt5/plugins/kf5/$d" "$out/plugins/kf5/"
+done
+# Panero Photos, PDF, Player and Text
+cp -r "$stage/lib/panero/plugins/tools" "$out/plugins/"
+for t in photos pdf player text; do
+    ls "$out/plugins/tools" | grep -qi "$t" || { echo "missing tool: $t" >&2; exit 1; }
+done
 # Panero's own KIO worker (krarc: browse archives)
 find "$stage" -iname 'kio_krarc.dll' -o -iname 'krarc.dll' | while read -r f; do
     cp "$f" "$out/plugins/kf5/kio/"
@@ -52,11 +64,17 @@ done
 # Breeze icon theme as one resource file (KIconThemes loads data/icontheme.rcc)
 cp "$P/bin/data/icontheme.rcc" "$out/data/"
 
+mkdir -p "$out/share"
+cp -r "$P/share/poppler" "$out/share/"
+
 cat > "$out/qt.conf" <<'EOF'
 [Paths]
 Prefix=.
 Plugins=plugins
 EOF
+
+# not libdvdcss (see there): Panero plays files, no discs
+gcc -O2 -shared -s -o "$out/libdvdcss-2.dll" "$here/nodvdcss.c"
 
 # Copy every DLL the executables and plugins import, until nothing new appears.
 changed=1
@@ -94,11 +112,32 @@ cp "$out/7-Zip/License.txt" "$out/licenses/7-Zip-License.txt"
 cp "$here/7-Zip/LGPL-2.1.txt" "$out/licenses/7-Zip-LGPL-2.1.txt"
 "$out/7-Zip/7z.exe" i > "$build/7z-info.txt" && head -3 "$build/7z-info.txt"
 
-# Licenses and source offer (GPL): Panero, Krusader, KDE Frameworks, Qt, MinGW runtime
+# Licences and where the source is (GPL): Panero, Krusader, and each library's package
 cp "$root"/LICENSES/*.txt "$out/licenses/"
-cp "$here/README-ZIP.txt" "$out/README.txt"
+cp "$here/README-installed.txt" "$out/README.txt"
+mkdir -p "$out/licenses/libraries"
+find "$out" -iname '*.dll' -o -iname '*.exe' | sed 's|.*/||' | sort -u > "$build/shipped.txt"
+{
+    echo "The libraries in this folder are MSYS2's builds (https://www.msys2.org/), unchanged."
+    echo "Each line: package, version, licence, home page, source code."
+    echo "The licence texts are in the folder \"libraries\". FFmpeg is under the GNU GPL version 3"
+    echo "or later, so this folder as a whole is, too; Panero alone is under version 2 or later."
+    echo
+    pacman -Ql $(pacman -Qq | grep '^mingw-w64-ucrt-x86_64-') \
+        | awk -v P="$P/" 'NR == FNR { ours[$1] = 1; next }
+            index($2, P "bin/") == 1 || index($2, P "share/qt5/plugins/") == 1 { n = $2; sub(/.*\//, "", n); if (n in ours) print $1 }' "$build/shipped.txt" - \
+        | sort -u | while read -r package; do
+        desc=/var/lib/pacman/local/$package-$(pacman -Q "$package" | cut -d' ' -f2)/desc
+        field() { awk -v k="%$1%" '$0 == k { on = 1; next } /^$/ { on = 0 } on' "$desc" | tr '\n' ' ' | sed 's/ $//'; }
+        version=$(field VERSION) short=${package#mingw-w64-ucrt-x86_64-}
+        printf '%s\t%s\t%s\t%s\thttps://repo.msys2.org/mingw/sources/%s-%s.src.tar.zst\n' \
+            "$short" "$version" "$(field LICENSE | sed 's/spdx://g')" "$(field URL)" "$(field BASE)" "${version/:/~}"
+        [ -d "$P/share/licenses/$short" ] && cp -r "$P/share/licenses/$short" "$out/licenses/libraries/"
+        true
+    done
+} > "$out/licenses/LIBRARIES.txt"
+[ "$(grep -c 'repo.msys2.org' "$out/licenses/LIBRARIES.txt")" -gt 100 ] || { echo "the list of libraries is incomplete" >&2; exit 1; }
 
 du -sh "$out"
-ls "$out" | head -100
-(cd "$dist/$name" && zip -qr9 "../$name.zip" Panero)
-ls -la "$dist/$name.zip"
+du -k "$out"/*.dll | sort -rn | head -12
+echo "$(ls "$out"/*.dll | wc -l) libraries"
