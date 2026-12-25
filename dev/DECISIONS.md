@@ -87,6 +87,7 @@ when a new decision supersedes an older one.
 | D-075 | 0.5.0~rc.1 tested (page `v050-rc1`): another build first; Panero started again without a folder opens a second window, a double click on a photo always brings Panero to the front, Undo says what it brought back; old branches, two issues and the stash as recommended | active; supersedes "the icon brings the open window to the front" of D-070 Q1 for a start that reaches Panero, and what D-074 says about X1 |
 | D-076 | 0.5.0~rc.2 accepted (page `v050-rc2`): 0.5.0 is merged and pushed, but not released; Linux and Windows come out together as 0.5.1 | active; changes "0.5.0 is the next public release" of D-073 |
 | D-077 | Panero for Windows (page `win-decisions`): everything in the first version, clouds through the providers' own folders, phones, Windows' own question for administrator rights, only an installer | active; adds to D-015, D-019, D-020 and D-022 |
+| D-078 | Choices made while building for Windows: administrator files through Windows' own file operation, no program of Panero's with those rights; phones as `mtp:/`; launchers per tool; one Panero over a pipe | active; the way W12 of D-077 is done |
 
 ## D-001 — Base on Krusader v2.8.1 (Qt5/KF5) (2026-11-17, accepted)
 
@@ -2828,3 +2829,36 @@ Against the recommendation: W6, W12 and W13.
 - **W16 (a) Tests** in the owner's virtual machine and on GitHub's Windows computers. The
   owner sets the access up once more.
 - **W17 (a)** one test build with everything, `0.5.1~dev.1`, then 0.5.1 for both.
+
+## D-078 — Choices made while building Panero for Windows (from 2026-12-25, agent)
+
+What D-077 left open. The owner can change each of them.
+
+- **Files of an administrator (W12): no program of Panero's gets the rights.** The answer
+  spoke of "a small program with administrator rights, reviewed on its own". Windows has
+  one already: its file operation (`IFileOperation`, which Explorer uses) asks "Do you want
+  to allow…" and does the one step itself. Panero names the files and never has the rights,
+  so there is nothing of Panero's to attack or to review, and the question names Windows
+  itself instead of an unknown publisher. The code is `app/windows/paneroadminfiles.*`.
+  - It is used for copying, moving, renaming, a new folder or text file, the Recycle Bin
+    and deleting in the panels, for Undo of these, and in Panero Text for "Edit as
+    Administrator…". Other places (Multi-Rename, Synchronize Folders, Photos, unpacking an
+    archive there) say that the folder may not be changed.
+  - Panero asks for it only when the user's own rights are not enough. That is looked at
+    before the operation, for 0.3 s at most, and never on a network drive, where an
+    administrator of this computer has no say.
+  - Undo is offered only where it cannot take anything that was there before.
+- **What may be changed is asked of Windows** (`PaneroAccess`): Qt knows only the read-only
+  mark there, and "C:\Program Files" counted as writable.
+- **Phones (W6)** are a KIO worker of Panero's own, `mtp:/Phone/Storage/…`, over Windows
+  Portable Devices, with the same address as on Linux. A file that is replaced on the
+  phone is renamed first and deleted when the new one is there.
+- **One small program per tool** (`panero-photos.exe` …): Windows names a program under
+  "Open with", in its settings and on the taskbar after its file. Each only starts
+  `panero.exe --tool …`.
+- **One Panero** (Linux: D-Bus) is a named pipe that only the same user can open.
+- **Printing:** Panero draws the pages itself through GDI at the printer's resolution (at
+  most 600 dpi for PDF), and "Printer Settings…" opens the printer's own window. No PDF
+  goes to the printer, since Windows' printers do not take one.
+- **An installed Panero changes no default.** Windows allows that only to the user; the
+  installer offers the tools and the settings page opens Windows' own page.

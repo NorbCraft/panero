@@ -4,8 +4,11 @@ A native Windows x64 build of Panero that keeps the twin-panel layout and the
 Panero look, with Windows drive, folder and file icons. Since preview 11 it is
 built from the same code base as the Linux version (D-019): Windows-specific
 code sits behind `Q_OS_WIN` / CMake `WIN32`, and every pull request and every
-push to `main` is built and tested on Windows. The experiment that started it
-is D-015 (branch `experiment/windows`, merged through `feature/windows-main`).
+push to `main` or `feature/windows-*` is built and tested on Windows. The
+experiment that started it is D-015. What the first public version has is
+decided in D-077, how it is done in D-078. The sections from "Preview 11
+fixes" on are older; they say how those parts came to be and still hold,
+unless a section before them says otherwise.
 
 ## Toolchain
 
@@ -13,13 +16,14 @@ is D-015 (branch `experiment/windows`, merged through `feature/windows-main`).
   from the live MSYS2 repository.
 - **KDE Frameworks 5.116**, the final KF5 release. MSYS2 removed the KF5 (`*-qt5`)
   packages from its database after moving to KF6. The final builds are still
-  served by `repo.msys2.org`. `install-kf5.sh` downloads the 32 files listed in
+  served by `repo.msys2.org`. `install-kf5.sh` downloads the 34 files listed in
   `kf5-packages.sha256`, checks every SHA-256 and installs them with `pacman -U`.
   The dependency closure and DLL imports were checked against the live
   repository on 2026-11-20 (`kf5-closure.py`). The only unresolved import is
   `kwalletd5.exe` → `libgpgmepp-6.dll`, a daemon Panero does not use.
   `syntax-highlighting-qt5` (Quick View's code colours, preview 13) was added on
-  2026-11-24; its only dependency is `qt5-base`. Qt Multimedia (Quick View's
+  2026-11-24, `ktexteditor-qt5` (Panero Text) and `kfilemetadata-qt5` on 2026-12-25.
+  GitHub's cache keeps the files between two builds. Qt Multimedia (Quick View's
   player) is still in the live repository (`qt5-multimedia`).
 - If the files ever disappear from the mirror, rebuild them from the MSYS2
   `MINGW-packages` history, or move Panero to Qt 6 / KF6 (MSYS2 ships KF6).
@@ -27,11 +31,11 @@ is D-015 (branch `experiment/windows`, merged through `feature/windows-main`).
 ## Build locally (Windows, MSYS2 UCRT64 shell)
 
 ```sh
-pacman -S --needed mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,pkgconf,extra-cmake-modules,qt5-base,qt5-svg,qt5-tools,qt5-winextras,qt5-imageformats,qt5-multimedia,gettext-tools,zlib,bzip2,xz,dbus} curl zip
+pacman -S --needed mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,pkgconf,extra-cmake-modules,qt5-base,qt5-svg,qt5-tools,qt5-winextras,qt5-imageformats,qt5-multimedia,qt5-declarative,gettext-tools,zlib,bzip2,xz,dbus,exiv2,libjpeg-turbo,libraw,libheif,poppler-qt5,poppler-data,qpdf,mpv,ffmpeg} curl
 dev/windows/install-kf5.sh
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DPANERO_QUICKVIEW_PDF=ON -DPANERO_PLAYER=ON -DPANERO_TEXT=ON
 ninja -C build && (cd build && QT_QPA_PLATFORM=offscreen ctest --output-on-failure)
-dev/windows/package.sh build stage dist      # -> dist/panero-<version>-windows-x64.zip
+dev/windows/package.sh build stage dist      # -> dist/panero-<version>-windows-x64/Panero, for panero.iss
 ```
 
 ## Does it compile? Check it on Linux
@@ -56,47 +60,71 @@ Then `dev/windows/wine-check.sh tests` runs the unit tests of that build in Wine
 and takes pictures (`build/windows-check/wine/`). Wine is not Windows: Explorer's menu,
 cloud folders, printers and the title bar still need a real one.
 
-## Portable ZIP
+## Does it work? Try it on Linux
 
-`package.sh` installs into a staging prefix and builds a self-contained folder:
-`panero.exe`, `kioslave5.exe`/`kiod5.exe` (KIO 5 runs workers out of process),
-every DLL the executables and plugins import (followed recursively with
-`objdump -p`), `plugins/` (Qt platform/style/image/icon plugins, KIO workers
-`file`, `trash` = Recycle Bin, `ftp`, `http`, ..., Panero's `krarc`), `data/`
-(UI files, Panero data, Breeze icons as `icontheme.rcc`) and `qt.conf`.
+`dev/windows/wine-check.sh tests [name…]` runs the unit tests of that build in Wine, all of
+them in about a minute; `pictures` starts the main window and each tool. Run
+`dev/scripts/make-fixtures.sh` before, or the tests of PDF and Player are skipped. Wine has
+no printer, no phone, no Recycle Bin, no rights of files and no file operation of
+Explorer's: those tests are skipped there and run on GitHub's Windows.
+
+## The folder and the installer
+
+`package.sh` builds a self-contained folder: `panero.exe`, the tools' programs
+(`panero-photos.exe` …), `kioslave5.exe`/`kiod5.exe` (KIO 5 runs workers out of process),
+`qpdf.exe`, Trim's helper, every DLL that they and the plugins import (followed recursively
+with `objdump -p`), `plugins/` (Qt's, the tools, the KIO workers with Panero's `krarc` and
+`mtp`), `data/` (UI files, Breeze icons as `icontheme.rcc`), `licenses/` and `qt.conf`. It
+also writes `filetypes.iss`, the entries for "Open with", from `filetypes.txt`. People get
+only the installer (D-077 W13); the folder is for the tests.
 
 ## CI
 
-`.github/workflows/windows.yml` (the Linux workflow `ci.yml` is separate and
-unchanged):
+`.github/workflows/windows.yml` (the Linux workflow `ci.yml` is separate):
 
-- Triggers: every pull request, pushes to `main` (and to `feature/windows-main`),
-  manual runs (`workflow_dispatch`), and `workflow_call` from the release
-  workflow.
-- `windows-build`: build, `ctest` (every suite except the two rclone cloud
-  suites, which are Linux-only), package, upload the ZIP artifact
-  `panero-windows-x64`; then the Inno Setup installer from the same folder
-  (`panero.iss`, artifact `panero-windows-x64-setup`).
-- `windows-gui-test`: a fresh runner. It renames `C:\msys64`, strips `PATH` to
-  the Windows folders, starts `panero.exe` and checks that every module loaded
-  by Panero and its KIO workers comes from the ZIP or `C:\Windows`. Then it runs
-  `gui-test.py` (pywinauto) on disposable files: first run straight to the
-  panels, the title bar buttons (minimize, maximize, restore, close), the active
-  panel's outline with each panel active (keyboard and mouse, normal and
-  maximized), the shell icons of the pins, the Windows words (Recycle Bin,
-  Panero Settings) and the Total Commander habits (F5–F8, F2, Insert, Del, Tab,
-  Enter/Backspace, Alt+F1/F2, Shift+F6, Ctrl+click, F3/F4/F9) and the Explorer
-  right-click menu (see "Explorer right-click menu"). Phase C (D-020)
-  checks the folder icons on `C:\` (panel and tree), registers a real Cloud
-  Files sync root with `cloud-provider.py` and browses it (see "Cloud
-  folders"). `installer-test.ps1` then installs, starts, upgrades and
-  uninstalls the installer. Screenshots, logs, `gui-results.md` and
-  `installer-results.md` are uploaded as `panero-windows-test-results`.
-- Release (`release.yml`, tags `v*`): its `windows` job calls `windows.yml` on
-  the tag; the ZIP and the installer are added to the release as
-  `panero-<version>-windows-x64.zip` and `panero-<version>-windows-x64-setup.exe`,
-  next to the `.deb`, and listed in `SHA256SUMS`. A failing Windows build, GUI
-  test or installer test stops the release.
+- Triggers: every pull request, pushes to `main` and `feature/windows-*`, manual runs, and
+  `workflow_call` from the release workflow. A push stops the run of the push before.
+- `windows-build`: build (with ccache), the folder, the installer (artifacts
+  `panero-windows-x64-folder` and `panero-windows-x64-setup`), the test files, then `ctest`.
+  The tests come last, so that a failed one still leaves an installer to look at.
+- `windows-gui-test`, on a fresh computer without MSYS2 (`C:\msys64` is renamed, `PATH` has
+  only Windows' folders). `launch-test.ps1` runs, on disposable files:
+  - `gui-test.py`: the first start, every loaded module comes from Panero's folder or
+    Windows, the title bar, the panels, F-keys, Recycle Bin, Explorer's menu, a real Cloud
+    Files folder (`cloud-provider.py`), archives, Quick Settings;
+  - `quickview-test.py`, `jobs-gui-test.py`: Quick View; progress, Undo, marks;
+  - `tools-gui-test.py`: one Panero, the four tools as "Open with" starts them, F4.
+
+  Then `installer-test.ps1`: install, start, install again, "Open with", the Start menu,
+  Explorer's menu with and without its tick, uninstall. Screenshots, logs and lists:
+  artifact `panero-windows-test-results`.
+- `release.yml` calls it on a tag; the installer is added to the release beside the `.deb`.
+
+## What is different on Windows
+
+- **One Panero** (`app/windows/paneropipe.*`): a named pipe that only the same user can open
+  does what D-Bus does on Linux: a second start gives its folder to the first one and ends;
+  "New Window" is a second process, as on Linux.
+- **The tools** have a small program each (`app/windows/launcher.cpp`), because Windows names
+  a program after its file. The windows have IDs of their own for the taskbar
+  (`app/Tools/panerotoolidentity.*`), the same as their entries in the Start menu.
+- **Open with:** the installer offers the tools and changes no default (only the user can,
+  in Windows' settings; Settings › Windows Integration has the button). "Open in Panero" in
+  Explorer's menu is a tick in the installer; on Windows 11 it is under "Show more options".
+- **Files of an administrator** (D-078): `PaneroAccess` asks Windows what the user may do;
+  `PaneroAdminFiles` lets Windows' file operation do the step, which asks "Do you want to
+  allow…". Nothing of Panero's runs with administrator rights.
+- **Phones:** `app/windows/phone/`, a KIO worker `mtp:/` over Windows Portable Devices.
+  `PaneroPhoneTree` (paths, cache, replacing) knows nothing of Windows and is tested on both.
+- **Printing** (`app/Print/panerowinprinter.*`): Panero's page draws through GDI; "Printer
+  Settings…" opens the printer's window. With `PANERO_PRINT_TEST_FILE` "Microsoft Print to
+  PDF" writes there without asking (tests).
+- **Saving:** Windows replaces no file that is open, and `QTemporaryFile::close()` keeps it
+  open: `PaneroSafeWriter::release()` first. A file held by a virus scanner for a moment is
+  tried again for 1.5 s.
+- **A log-off with unsaved work** is held up with a text on Windows' own screen
+  (`WM_QUERYENDSESSION`); the work is kept as on Linux.
+- Text that a helper program writes ends in CR LF unless it switches its output to binary.
 
 ## Windows-specific code
 
@@ -115,8 +143,8 @@ unchanged):
   Alt+F2 open the left / right list, on every platform since preview 11).
 - `app/Panel/panerodrivebar.cpp` (drive buttons, off by default): drive letters
   from `QStorageInfo` in a worker thread, polled every 5 s; no cloud entries.
-- `app/main.cpp`: no D-Bus on Windows, so no single-instance mode or remote
-  control. Plugins are found through `qt.conf`.
+- `app/main.cpp`: no D-Bus on Windows, so no remote control. Plugins are found through
+  `qt.conf`.
 - `app/krusader.cpp`: the main window is a plain `Qt::Window` on Windows (see
   below); no welcome box, no first-run Konfigurator / tool search; the default
   window size also applies on the first run.
@@ -369,7 +397,8 @@ Same code as Linux (`app/JobMan`); the Windows differences:
 
 ## Developer VM (D-022)
 
-The owner's Windows 11 VM is reachable over SSH from the host only.
+The owner's Windows 11 VM is reachable over SSH from the host only, after the owner has run
+`dev/windows/vm-access.sh` once on the host.
 `dev/windows/vm.sh` reads the connection from `~/.config/panero-dev/vm.env`
 (never committed) and works in clones under the VM root folder, one per helper
 (`sync <name> [ref]`, `build`, `stage`, `run`, `gui`, `get`; see the script's

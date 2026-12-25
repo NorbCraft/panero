@@ -212,20 +212,28 @@ development build) is in `dev/archive/PLAN-history.md`.
    What is known: `dev/IMPROVEMENTS.md`, "What a Windows round needs", and
    `dev/windows/README.md`. Every fault gets a test that fails first; Linux keeps working
    (the window suite before the test build). In parts:
-   - [ ] **Part 1, the base:** the pushed `main` builds and its tests pass on GitHub's
-         Windows, with PDF, Player and Text on; the old KF5 packages in a safe place; the
-         package takes the tools, `qpdf` and their libraries; only the installer. The faults
-         seen in Wine: saving (error 32), Replace Original, paths, the Recycle Bin in What
-         Takes Space and duplicates, the tests that ask for the rights of Linux.
-   - [ ] **Part 2, in Windows:** one Panero without D-Bus, a second window as on Linux;
-         "Open with" for the tools and the button to Windows' settings; "Open in Panero"
-         in Explorer; unsaved work at a log-out; no Cloud button.
-   - [ ] **Part 3, the tools:** Trim's helper process, printing with Panero's page and the
-         printer's own settings, saving and Undo with the Recycle Bin.
-   - [ ] **Part 4, phones** (Windows Portable Devices).
-   - [ ] **Part 5, files of an administrator:** Windows' own question; the small helper is
-         reviewed on its own.
-   - [ ] **Part 6:** everything in the owner's virtual machine and in GitHub's Windows,
+   - [x] **Part 1, the base:** the branch builds on GitHub's Windows with PDF, Player and
+         Text; the package takes the tools, `qpdf` and their libraries (two more pinned KF5
+         files, 34 now); only the installer. The faults seen in Wine are repaired: saving
+         (error 32), Replace Original, paths, the Recycle Bin in What Takes Space and
+         duplicates, the tests that asked for the rights of Linux.
+         Open: a safe place for the old KF5 files. GitHub's cache holds them and
+         `build/windows-check/packages/` on the owner's computer does; a file of a GitHub
+         release would be public, so the owner is asked.
+   - [x] **Part 2, in Windows:** one Panero over a named pipe, a second window as on Linux;
+         a small program per tool for "Open with" and the taskbar; the settings page
+         "Windows Integration"; "Open in Panero" in Explorer; unsaved work at a log-off; no
+         Cloud button.
+   - [x] **Part 3, the tools:** Trim's helper ends with Panero; Photos and PDF print with
+         Panero's page and the printer's own settings; saving and Undo with the Recycle Bin.
+   - [~] **Part 4, phones** (Windows Portable Devices, `app/windows/phone/`): written, the
+         paths are tested. No phone was there yet: the owner's test.
+   - [~] **Part 5, files of an administrator** (D-078, `app/windows/paneroadminfiles.*`):
+         written, tested in ordinary folders. The question itself: the owner's test, or the
+         virtual machine.
+   - [~] **Part 6:** everything on GitHub's Windows (`windows.yml`: unit tests, `gui-test.py`,
+         `quickview-test.py`, `jobs-gui-test.py`, `tools-gui-test.py`, `installer-test.ps1`)
+         and in the owner's virtual machine, when `dev/windows/vm-access.sh` was run;
          `0.5.1~dev.1` as an installer and a `.deb`, a page for the owner.
 
 3. **Then fixes only** (the owner, 2026-12-22): the review's and the
