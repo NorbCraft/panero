@@ -838,7 +838,9 @@ int main(int argc, char *argv[])
         url = parser.positionalArguments().first();
     }
 
-#ifndef Q_OS_WIN // (Windows has no session bus: canAskOthers())
+#ifdef Q_OS_WIN // (it has no session bus: canAskOthers())
+    PaneroArchivePasswords::listen();
+#else
     QDBusConnection dbus = QDBusConnection::sessionBus();
     const bool haveDBus = dbus.isConnected();
     if (!haveDBus) {

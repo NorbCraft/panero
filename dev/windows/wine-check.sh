@@ -32,7 +32,7 @@ Xvfb :7 -screen 0 1400x900x24 >/dev/null 2>&1 & wineboot -i >/dev/null 2>&1
 if [ "$what" = tests ]; then
   F="$WINEPREFIX/drive_c/windows/Fonts"; mkdir -p "$F"; cp /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf "$F/arial.ttf" # (Poppler embeds Windows' Arial)
   printf 'REGEDIT4\n\n[HKEY_LOCAL_MACHINE\\Software\\Microsoft\\Windows NT\\CurrentVersion\\Fonts]\n"Arial (TrueType)"="arial.ttf"\n' > /tmp/f.reg; wine regedit /tmp/f.reg >/dev/null 2>&1
-  export WINEPATH="Z:${R//\//\\};Z:${S//\//\\}\\bin;Z:\\w\\build\\bin" WINEQT_QPA_PLATFORM=offscreen WINEQT_QPA_FONTDIR="Z:/usr/share/fonts/truetype/dejavu" QT_PLUGIN_PATH="Z:${P//\//\\}"
+  export WINEPATH="Z:${R//\//\\};Z:${S//\//\\}\\bin;Z:\\w\\build\\bin;Z:\\w\\7zip\\7-Zip" WINEQT_QPA_PLATFORM=offscreen WINEQT_QPA_FONTDIR="Z:/usr/share/fonts/truetype/dejavu" QT_PLUGIN_PATH="Z:${P//\//\\}"
   cp -r /w/build/bin /tmp/bin; cd /tmp/bin # (some write beside the program)
   [ $# -gt 0 ] || set -- $(ls *test.exe | sed 's/\.exe//')
   printf '%s\n' "$@" | xargs -P 8 -I{} sh -c \

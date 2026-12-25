@@ -10,7 +10,9 @@
 /**
  * How the archive worker (kio_krarc, a process of its own) asks Panero for the password of
  * an archive (D-072): over the session bus, at the Panero that started it. Its name on the
- * bus is in the worker's environment; the password itself is only in the answer.
+ * bus is in the worker's environment; the password itself is only in the answer. Windows has
+ * no such bus: there it is the name of Panero's private pipe (PaneroPipe), and the last
+ * argument of a call is the worker's process id.
  */
 namespace PaneroArchiveBus
 {

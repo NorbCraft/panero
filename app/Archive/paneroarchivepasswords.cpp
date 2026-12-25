@@ -21,13 +21,26 @@
 
 #include <KI18n/KLocalizedString>
 
+#ifdef Q_OS_WIN
+#include "../windows/paneropipe.h"
+
+#include <QWinEventNotifier>
+
+#include <windows.h>
+#endif
+
 PaneroArchivePasswords::PaneroArchivePasswords(QObject *parent)
     : QObject(parent)
+#ifndef Q_OS_WIN
     , m_workers(new QDBusServiceWatcher(this))
 {
     m_workers->setWatchMode(QDBusServiceWatcher::WatchForUnregistration);
     connect(m_workers, &QDBusServiceWatcher::serviceUnregistered, this, &PaneroArchivePasswords::workerLeft);
 }
+#else
+{
+}
+#endif
 
 PaneroArchivePasswords *PaneroArchivePasswords::self()
 {
@@ -35,6 +48,42 @@ PaneroArchivePasswords *PaneroArchivePasswords::self()
     return instance;
 }
 
+#ifdef Q_OS_WIN
+void PaneroArchivePasswords::listen()
+{
+    PaneroArchivePasswords *passwords = self();
+    const QString name = QStringLiteral("archives-%1").arg(QCoreApplication::applicationPid());
+    // the pipe has a thread of its own; the pop-up is the main thread's
+    static PaneroPipe pipe(name, [passwords](const QString &method, const QVariantList &arguments, const PaneroPipe::Reply &reply) {
+        QMetaObject::invokeMethod(passwords, [=]() {
+            if (method == QLatin1String("password")) {
+                passwords->asked({arguments.value(0).toString(), arguments.value(1).toString(), arguments.value(3).toString(),
+                                  [reply](const QVariantList &answer) { reply(QVariant(answer)); }}, arguments.value(2).toBool());
+                return;
+            }
+            if (method == QLatin1String("forget"))
+                passwords->forget(arguments.value(0).toString(), arguments.value(1).toString());
+            reply(QVariant());
+        }, Qt::QueuedConnection);
+    });
+    if (pipe.claim())
+        qputenv(PaneroArchiveBus::NameVariable, name.toLatin1());
+}
+
+void PaneroArchivePasswords::watch(const QString &worker)
+{
+    const HANDLE process = OpenProcess(SYNCHRONIZE, FALSE, worker.toULong());
+    if (!process)
+        return;
+    auto *ended = new QWinEventNotifier(process, this);
+    connect(ended, &QWinEventNotifier::activated, this, [this, ended, process, worker]() {
+        ended->setEnabled(false);
+        ended->deleteLater();
+        CloseHandle(process);
+        workerLeft(worker);
+    });
+}
+#else
 void PaneroArchivePasswords::listen(QDBusConnection &bus)
 {
     PaneroArchivePasswords *passwords = self();
@@ -45,6 +94,12 @@ void PaneroArchivePasswords::listen(QDBusConnection &bus)
     passwords->m_workers->setConnection(bus);
     qputenv(PaneroArchiveBus::NameVariable, bus.baseService().toLatin1());
 }
+
+void PaneroArchivePasswords::watch(const QString &worker)
+{
+    m_workers->addWatchedService(worker);
+}
+#endif
 
 const PaneroArchivePasswords::Known *PaneroArchivePasswords::known(const QString &archive)
 {
@@ -121,12 +176,16 @@ QString PaneroArchivePasswords::askNow(const QString &archive, bool wrong, bool 
 void PaneroArchivePasswords::password(const QString &archive, const QString &tried, bool mayAsk, const QDBusMessage &message)
 {
     message.setDelayedReply(true);
-    Request request;
-    request.archive = archive;
-    request.tried = tried;
-    request.message = message;
+    asked({archive, tried, message.service(), [message](const QVariantList &answer) {
+        QDBusConnection::sessionBus().send(message.createReply(answer));
+    }}, mayAsk);
+}
+
+void PaneroArchivePasswords::asked(const Request &request, bool mayAsk)
+{
+    const QString archive = request.archive;
     const Known *password = known(archive);
-    if (password && password->password != tried) { // also when another job has asked meanwhile
+    if (password && password->password != request.tried) { // also when another job has asked meanwhile
         answer(request, PaneroArchiveBus::Given, password->password);
         return;
     }
@@ -139,7 +198,7 @@ void PaneroArchivePasswords::password(const QString &archive, const QString &tri
         return;
     }
     m_requests.append(request);
-    m_workers->addWatchedService(message.service());
+    watch(request.worker);
     QTimer::singleShot(0, this, &PaneroArchivePasswords::next);
 }
 
@@ -167,12 +226,14 @@ void PaneroArchivePasswords::next()
     askNow(request.archive, !request.tried.isEmpty(), true); // answers it
 }
 
-void PaneroArchivePasswords::workerLeft(const QString &service)
+void PaneroArchivePasswords::workerLeft(const QString &worker)
 {
-    m_workers->removeWatchedService(service);
+#ifndef Q_OS_WIN
+    m_workers->removeWatchedService(worker);
+#endif
     bool wanted = false;
     for (int i = m_requests.size() - 1; i >= 0; --i) {
-        if (m_requests.at(i).message.service() == service)
+        if (m_requests.at(i).worker == worker)
             m_requests.removeAt(i);
         else
             wanted = wanted || m_requests.at(i).archive == m_asking;
@@ -184,5 +245,5 @@ void PaneroArchivePasswords::workerLeft(const QString &service)
 
 void PaneroArchivePasswords::answer(const Request &request, int what, const QString &password)
 {
-    QDBusConnection::sessionBus().send(request.message.createReply(QVariantList{what, password}));
+    request.reply({what, password});
 }

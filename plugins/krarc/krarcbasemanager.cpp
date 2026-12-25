@@ -35,7 +35,8 @@ KrArcBaseManager::AutoDetectParams KrArcBaseManager::autoDetectParams[] = {{"zip
 int KrArcBaseManager::autoDetectElems = sizeof(autoDetectParams) / sizeof(AutoDetectParams);
 const int KrArcBaseManager::maxLenType = 5;
 
-KrArcBaseManager::KrArcBaseManager() : krConf(QStringLiteral("panerorc")), dependGrp(&krConf, "Dependencies") {}
+// (the variable: a test's own settings; Windows has no XDG_CONFIG_HOME)
+KrArcBaseManager::KrArcBaseManager() : krConf(qEnvironmentVariable("PANERO_ARCHIVE_CONFIG", QStringLiteral("panerorc"))), dependGrp(&krConf, "Dependencies") {}
 
 QString KrArcBaseManager::findExecutable(const QString &name)
 {

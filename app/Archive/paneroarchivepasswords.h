@@ -15,6 +15,8 @@
 #include <QPointer>
 #include <QString>
 
+#include <functional>
+
 class PaneroPopup;
 class QDBusConnection;
 class QDBusServiceWatcher;
@@ -22,8 +24,8 @@ class QDBusServiceWatcher;
 /**
  * The passwords of archives (D-059 P1, D-072), asked with one pop-up in all of Panero: for
  * Extract and Test, which run here, and for the archive worker (kio_krarc), which reads the
- * files of an archive that is open in a panel and asks over the bus
- * (plugins/krarc/paneroarchivebus.h).
+ * files of an archive that is open in a panel and asks over the bus, on Windows over a
+ * private pipe (plugins/krarc/paneroarchivebus.h).
  *
  * A password is kept in memory only: until Panero closes when the user says so, otherwise
  * for a few minutes, so that the next file of the archive does not ask again. Nothing goes
@@ -37,7 +39,11 @@ public:
     static PaneroArchivePasswords *self();
 
     /// Lets the archive workers that are started from now on ask this process.
+#ifdef Q_OS_WIN
+    static void listen();
+#else
     static void listen(QDBusConnection &bus);
+#endif
 
     /// Asks for the password of @p archive (a path); a null string when it was cancelled.
     /// A password that is known is filled in, so that Enter takes it. @p wrong: the one
@@ -64,15 +70,18 @@ private:
     struct Request {
         QString archive;
         QString tried;
-        QDBusMessage message;
+        QString worker; ///< its name on the bus, or its process id
+        std::function<void(const QVariantList &)> reply;
     };
 
     explicit PaneroArchivePasswords(QObject *parent);
     /// The password known for @p archive, or nullptr.
     const Known *known(const QString &archive);
     QString askNow(const QString &archive, bool wrong, bool forWorker);
+    void asked(const Request &request, bool mayAsk);
     void next();
-    void workerLeft(const QString &service);
+    void watch(const QString &worker);
+    void workerLeft(const QString &worker);
     static void answer(const Request &request, int what, const QString &password = QString());
 
     QHash<QString, Known> m_known;
@@ -80,7 +89,9 @@ private:
     QList<Request> m_requests;
     QString m_asking; ///< the archive of the open pop-up
     QPointer<PaneroPopup> m_popup; ///< of a worker's request
+#ifndef Q_OS_WIN
     QDBusServiceWatcher *m_workers;
+#endif
     bool m_waiting = false;
 };
 

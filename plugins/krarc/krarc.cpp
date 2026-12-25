@@ -39,9 +39,8 @@
 #include <errno.h>
 
 #ifdef Q_OS_WIN
-// Windows _mkdir() has no permission argument
-#undef QT_MKDIR
-#define QT_MKDIR(path, mode) ::_mkdir(path)
+#include "../../app/windows/paneropipe.h"
+#include <fcntl.h>
 #endif
 
 #define MAX_IPC_SIZE           (1024*32)
@@ -151,6 +150,54 @@ extern "C"
 } // extern "C"
 
 #ifdef KRARC_ENABLED
+// The files and folders in the temporary folder. On Linux a name is the bytes that the
+// archive's encoding gives (@p encoded). Windows' names are Unicode, and its open() changes
+// line ends and stops at a Ctrl+Z unless it is told not to: a picture came out damaged.
+static int openFile(const QString &path, const QByteArray &encoded, int flags, mode_t mode = 0)
+{
+#ifdef Q_OS_WIN
+    Q_UNUSED(encoded)
+    Q_UNUSED(mode)
+    return ::_wopen(reinterpret_cast<const wchar_t *>(QDir::toNativeSeparators(path).utf16()), flags | _O_BINARY, _S_IREAD | _S_IWRITE);
+#else
+    Q_UNUSED(path)
+    return QT_OPEN(encoded.constData(), flags, mode);
+#endif
+}
+
+static void makeFolder(const QString &path, const QByteArray &encoded, mode_t mode)
+{
+#ifdef Q_OS_WIN
+    Q_UNUSED(encoded)
+    Q_UNUSED(mode)
+    QDir().mkdir(path);
+#else
+    Q_UNUSED(path)
+    QT_MKDIR(encoded.constData(), mode);
+#endif
+}
+
+/// The kind, rights and size of @p path; false, with errno, when it is not there.
+static bool lookAt(const QString &path, const QByteArray &encoded, QT_STATBUF *buff, bool followLinks)
+{
+#ifdef Q_OS_WIN
+    Q_UNUSED(encoded)
+    Q_UNUSED(followLinks)
+    const QFileInfo info(path);
+    if (!info.exists()) {
+        errno = ENOENT;
+        return false;
+    }
+    *buff = {};
+    buff->st_mode = info.isDir() ? S_IFDIR | 0755 : S_IFREG | 0644;
+    buff->st_size = info.size();
+    return true;
+#else
+    Q_UNUSED(path)
+    return (followLinks ? QT_STAT(encoded.constData(), buff) : QT_LSTAT(encoded.constData(), buff)) == 0;
+#endif
+}
+
 kio_krarcProtocol::kio_krarcProtocol(const QByteArray &pool_socket, const QByteArray &app_socket)
         : WorkerBase("kio_krarc", pool_socket, app_socket), encrypted(false), namesEncrypted(false), listedEncrypted(false),
         archiveChanged(true), archiveChanging(false), newArchiveURL(true), noencoding(false), decompressedLen(0), arcFile(nullptr),
@@ -159,12 +206,7 @@ kio_krarcProtocol::kio_krarcProtocol(const QByteArray &pool_socket, const QByteA
     KRFUNC;
     KConfigGroup group(&krConf, "General");
     QString tmpDirPath = group.readEntry("Temp Directory", _TempDirectory);
-    QDir tmpDir(tmpDirPath);
-    if(!tmpDir.exists()) {
-        for (int i = 1 ; i != -1 ; i = tmpDirPath.indexOf('/', i + 1))
-            QDir().mkdir(tmpDirPath.left(i));
-        QDir().mkdir(tmpDirPath);
-    }
+    QDir().mkpath(tmpDirPath); // (not piece by piece: "C:/Temp" made a folder "C" in the current one)
 
     // Panero: a folder of its own for every worker. Two that started in the same second
     // shared one, and with it the unpacked contents of a package.
@@ -175,11 +217,34 @@ kio_krarcProtocol::kio_krarcProtocol(const QByteArray &pool_socket, const QByteA
     krArcCodec = new KrArcCodec(QTextCodec::codecForLocale());
 }
 
-/// A call to the Panero that started this worker.
-static QDBusMessage messageToPanero(const char *method)
+/// Asks the Panero that started this worker, and waits as long as the user needs: its
+/// answer (PaneroArchiveBus::Answer, password), or nothing.
+static QVariantList askPanero(const QVariantList &arguments)
 {
-    return QDBusMessage::createMethodCall(qEnvironmentVariable(PaneroArchiveBus::NameVariable), QLatin1String(PaneroArchiveBus::ObjectPath),
-                                          QLatin1String(PaneroArchiveBus::Interface), QLatin1String(method));
+    const QString name = qEnvironmentVariable(PaneroArchiveBus::NameVariable);
+#ifdef Q_OS_WIN
+    return PaneroPipe::call(name, QStringLiteral("password"), arguments + QVariantList{QCoreApplication::applicationPid()}, INT_MAX).toList();
+#else
+    QDBusMessage ask = QDBusMessage::createMethodCall(name, QLatin1String(PaneroArchiveBus::ObjectPath), QLatin1String(PaneroArchiveBus::Interface),
+                                                      QStringLiteral("password"));
+    ask.setArguments(arguments);
+    const QDBusMessage reply = QDBusConnection::sessionBus().call(ask, QDBus::Block, INT_MAX);
+    return reply.type() == QDBusMessage::ReplyMessage ? reply.arguments() : QVariantList();
+#endif
+}
+
+/// @p password was not the one of @p archive.
+static void letPaneroForget(const QString &archive, const QString &password)
+{
+    const QString name = qEnvironmentVariable(PaneroArchiveBus::NameVariable);
+#ifdef Q_OS_WIN
+    PaneroPipe::call(name, QStringLiteral("forget"), {archive, password}, 3000);
+#else
+    QDBusMessage forget = QDBusMessage::createMethodCall(name, QLatin1String(PaneroArchiveBus::ObjectPath), QLatin1String(PaneroArchiveBus::Interface),
+                                                         QStringLiteral("forget"));
+    forget << archive << password;
+    QDBusConnection::sessionBus().call(forget, QDBus::NoBlock);
+#endif
 }
 
 /// Whether the names of the files in a rar archive are encrypted, too.
@@ -200,18 +265,19 @@ static QString packedName(const QString &arcType)
 kio_krarcProtocol::~kio_krarcProtocol()
 {
     KRFUNC;
-    // delete the temp directory
-    KProcess proc;
-    proc << fullPathName("rm") << "-rf" << arcTempDir;
-    proc.start();
-    proc.waitForFinished(-1);
+    QDir::setCurrent(QDir::rootPath()); // (Windows keeps the folder a program is in)
+    QDir(arcTempDir).removeRecursively();
 }
 
 bool kio_krarcProtocol::runProgram(KrLinecountingProcess &proc, bool withPassword, bool encodedNames)
 {
     QByteArray input;
     if (withPassword && programAsks && !password.isEmpty()) {
+#ifdef Q_OS_WIN
+        input = password.toUtf8() + '\n'; // (-sccUTF-8)
+#else
         input = password.toLocal8Bit() + '\n';
+#endif
         input += input; // 7z asks twice when it packs
     }
     if (encodedNames) {
@@ -339,7 +405,7 @@ KIO::WorkerResult kio_krarcProtocol::mkdir(const QUrl &url, int permissions)
     for (int i = 0;i < tempDir.length() && i >= 0; i = tempDir.indexOf(DIR_SEPARATOR, i + 1)) {
         QByteArray newDirs = encodeString(tempDir.left(i));
         newDirs.prepend(arcTempDirEnc);
-        QT_MKDIR(newDirs, permissions);
+        makeFolder(arcTempDir + tempDir.left(i), newDirs, permissions);
     }
 
     if (tempDir.endsWith(DIR_SEPARATOR))
@@ -412,14 +478,14 @@ KIO::WorkerResult kio_krarcProtocol::put(const QUrl &url, int permissions, KIO::
     for (int i = 0;i < tempDir.length() && i >= 0; i = tempDir.indexOf(DIR_SEPARATOR, i + 1)) {
         QByteArray newDirs = encodeString(tempDir.left(i));
         newDirs.prepend(arcTempDirEnc);
-        QT_MKDIR(newDirs, 0755);
+        makeFolder(arcTempDir + tempDir.left(i), newDirs, 0755);
     }
 
     int fd;
     if (resume) {
         QByteArray ba = encodeString(tempFile);
         ba.prepend(arcTempDirEnc);
-        fd = QT_OPEN(ba, O_RDWR);    // append if resuming
+        fd = openFile(arcTempDir + tempFile, ba, O_RDWR);    // append if resuming
         QT_LSEEK(fd, 0, SEEK_END); // Seek to end
     } else {
         // WABA: Make sure that we keep writing permissions ourselves,
@@ -432,7 +498,7 @@ KIO::WorkerResult kio_krarcProtocol::put(const QUrl &url, int permissions, KIO::
 
         QByteArray ba = encodeString(tempFile);
         ba.prepend(arcTempDirEnc);
-        fd = QT_OPEN(ba, O_CREAT | O_TRUNC | O_WRONLY, initialMode);
+        fd = openFile(arcTempDir + tempFile, ba, O_CREAT | O_TRUNC | O_WRONLY, initialMode);
     }
 
     QByteArray buffer;
@@ -595,9 +661,7 @@ KIO::WorkerResult kio_krarcProtocol::get(const QUrl &url, bool wrongPassword)
                 if (decompressedLen == 0)
                     return get(url, true);
                 // a part of what it is not has gone out already: the next time it is asked again
-                QDBusMessage forget = messageToPanero("forget");
-                forget << arcPath << password;
-                QDBusConnection::sessionBus().call(forget, QDBus::NoBlock);
+                letPaneroForget(arcPath, password);
                 password.clear();
                 return WorkerResult::fail(KIO::ERR_SLAVE_DEFINED, i18n("That is not the password of “%1”.", arcFile->url().fileName()));
             }
@@ -615,7 +679,7 @@ KIO::WorkerResult kio_krarcProtocol::get(const QUrl &url, bool wrongPassword)
         // $Id: krarc.cpp,v 1.43 2007/01/13 13:39:51 ckarai Exp $
         QByteArray _path(QFile::encodeName(arcTempDir + file));
         QT_STATBUF buff;
-        if (QT_LSTAT(_path.data(), &buff) == -1) {
+        if (!lookAt(arcTempDir + file, _path, &buff, false)) {
             if (errno == EACCES)
                 return WorkerResult::fail(KIO::ERR_ACCESS_DENIED, getPath(url));
             return WorkerResult::fail(KIO::ERR_DOES_NOT_EXIST, getPath(url));
@@ -626,7 +690,7 @@ KIO::WorkerResult kio_krarcProtocol::get(const QUrl &url, bool wrongPassword)
         if (!S_ISREG(buff.st_mode)) {
             return WorkerResult::fail(KIO::ERR_CANNOT_OPEN_FOR_READING, getPath(url));
         }
-        int fd = QT_OPEN(_path.data(), O_RDONLY);
+        int fd = openFile(arcTempDir + file, _path, O_RDONLY);
         if (fd < 0) {
             return WorkerResult::fail(KIO::ERR_CANNOT_OPEN_FOR_READING, getPath(url));
         }
@@ -769,7 +833,8 @@ KIO::WorkerResult kio_krarcProtocol::stat(const QUrl &url)
     // we might be stating a real file
     if (QFileInfo::exists(path)) {
         QT_STATBUF buff;
-        QT_STAT(path.toLocal8Bit(), &buff);
+        if (!lookAt(path, path.toLocal8Bit(), &buff, true))
+            return WorkerResult::fail(KIO::ERR_DOES_NOT_EXIST, path);
         QString mime;
         QMimeDatabase db;
         QMimeType result = db.mimeTypeForFile(path);
@@ -901,7 +966,7 @@ KIO::WorkerResult kio_krarcProtocol::rename(const QUrl& src, const QUrl& dest, K
     }
 
     KrLinecountingProcess proc;
-    proc << renCmd << arcPath << src.path().mid(arcPath.length() + 1) << dest.path().mid(arcPath.length() + 1);
+    proc << renCmd << arcPath << getPath(src).mid(arcPath.length() + 1) << getPath(dest).mid(arcPath.length() + 1);
     runProgram(proc);
 
     if (proc.exitStatus() != QProcess::NormalExit || !checkStatus(proc.exitCode()))  {
@@ -1001,8 +1066,8 @@ KIO::WorkerResult kio_krarcProtocol::setArcFile(const QUrl &url)
         for (int pos = 0; pos >= 0; pos = newPath.indexOf(DIR_SEPARATOR, pos + 1)) {
             QFileInfo qfi(newPath.left(pos));
             if (qfi.exists() && !qfi.isDir()) {
-                QT_STATBUF stat_p;
-                QT_LSTAT(newPath.left(pos).toLocal8Bit(), &stat_p);
+                QT_STATBUF stat_p{};
+                lookAt(newPath.left(pos), newPath.left(pos).toLocal8Bit(), &stat_p, false);
                 arcFile = new KFileItem(QUrl::fromLocalFile(newPath.left(pos)), QString(), stat_p.st_mode);
                 break;
             }
@@ -1055,8 +1120,11 @@ KIO::WorkerResult kio_krarcProtocol::setArcFile(const QUrl &url)
     // the Panero folder lists and extracts these (7z output and exit codes)
     static const QStringList by7z = {QStringLiteral("zip"), QStringLiteral("rar"), QStringLiteral("tar"), QStringLiteral("gzip"),
                                      QStringLiteral("bzip2"), QStringLiteral("lzma"), QStringLiteral("xz")};
-    if (by7z.contains(arcType) && !find7zExecutable().isEmpty())
+    if (by7z.contains(arcType) && !find7zExecutable().isEmpty()) {
+        if (arcType == QLatin1String("zip") || arcType == QLatin1String("rar")) // (its list does not say it, as unzip's does)
+            checkIf7zIsEncrypted(encrypted, arcPath);
         arcType = QStringLiteral("7z");
+    }
 #endif
 
     return initArcParameters();
@@ -1564,6 +1632,7 @@ void kio_krarcProtocol::parseLine(int lineNo, QString line)
 
         // full name
         fullName = nextWord(line, '\n');
+        REPLACE_DIR_SEP2(fullName) // (7-Zip writes "sub\\file" on Windows)
     }
 
     if (fullName.right(1) == DIR_SEPARATOR) fullName = fullName.left(fullName.length() - 1);
@@ -1776,15 +1845,19 @@ KIO::WorkerResult kio_krarcProtocol::initArcParameters()
         // 7z asks for the password when it needs one (runProgram); -p alone makes it
         // encrypt what it adds.
         programAsks = true;
-        listCmd << cmd << "l" << "-y" << "--";
-        getCmd  << cmd << "e" << "-y" << "-spd" << "--";
-        copyCmd << cmd << "e" << "-y" << "-spd" << "--";
-        delCmd  << cmd << "d" << "-y" << "-spd" << "--";
-        putCmd  << cmd << "a" << "-y" << "-spd";
+        QStringList always{QStringLiteral("-y")};
+#ifdef Q_OS_WIN
+        always << QStringLiteral("-sccUTF-8"); // what it writes and reads there is in the code page of DOS
+#endif
+        listCmd << cmd << "l" << always << "--";
+        getCmd  << cmd << "e" << always << "-spd" << "--";
+        copyCmd << cmd << "e" << always << "-spd" << "--";
+        delCmd  << cmd << "d" << always << "-spd" << "--";
+        putCmd  << cmd << "a" << always << "-spd";
         if (!password.isEmpty())
             putCmd << "-p";
         putCmd << "--";
-        renCmd  << cmd << "rn" << "-y" << "-spd" << "--";
+        renCmd  << cmd << "rn" << always << "-spd" << "--";
     }
     // checking if it's an absolute path
 #ifdef Q_OS_WIN
@@ -1882,12 +1955,9 @@ KIO::WorkerResult kio_krarcProtocol::needPassword(bool wrong)
         return WorkerResult::pass();
 
     // Panero asks, with its own pop-up, and knows the ones given before (D-072)
-    QDBusMessage ask = messageToPanero("password");
-    ask << arcPath << (wrong ? password : QString()) << (metaData(QLatin1String(PaneroArchiveBus::MayAsk)) != QLatin1String("0"));
-    password.clear();
     const QString name = arcFile->url().fileName();
-    const QDBusMessage reply = QDBusConnection::sessionBus().call(ask, QDBus::Block, INT_MAX); // as long as the user needs
-    const QVariantList answer = reply.type() == QDBusMessage::ReplyMessage ? reply.arguments() : QVariantList();
+    const QVariantList answer = askPanero({arcPath, wrong ? password : QString(), metaData(QLatin1String(PaneroArchiveBus::MayAsk)) != QLatin1String("0")});
+    password.clear();
     const int what = answer.size() == 2 ? answer.at(0).toInt() : int(PaneroArchiveBus::NotAsked);
     if (what == PaneroArchiveBus::Cancelled)
         return WorkerResult::fail(ERR_USER_CANCELED, name);
@@ -1946,8 +2016,13 @@ QByteArray kio_krarcProtocol::encodeString(const QString& str)
 QString kio_krarcProtocol::decodeString(char * buf)
 {
     // Note: KRFUNC was not used here in order to avoid filling the log with too much information
+#ifdef Q_OS_WIN
+    if (noencoding)
+        return QString::fromUtf8(buf); // (-sccUTF-8)
+#else
     if (noencoding)
         return QTextCodec::codecForLocale()->toUnicode(buf);
+#endif
     return codec->toUnicode(buf);
 }
 

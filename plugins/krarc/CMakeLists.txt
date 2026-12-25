@@ -5,6 +5,10 @@ set(kio_krarc_PART_SRCS
     ../../app/krdebuglogger.cpp
 )
 
+if(WIN32)
+    list(APPEND kio_krarc_PART_SRCS ../../app/windows/paneropipe.cpp) # the password of an archive
+endif()
+
 # Panero: build as a plain module and install it into Panero's private plugin
 # directory (not the global kf5/kio namespace) to avoid colliding with Krusader.
 add_library(kio_krarc MODULE ${kio_krarc_PART_SRCS})
@@ -25,3 +29,6 @@ target_link_libraries(kio_krarc
     KF5::I18n
     KF5::KIOCore
 )
+if(WIN32)
+    target_link_libraries(kio_krarc Qt5::Network)
+endif()

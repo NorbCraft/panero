@@ -6,7 +6,8 @@
 
 // Archives opened as folders (the krarc worker): every name is a name (review 1-10), a
 // password is never on a command line (1-16), two packages opened in the same second keep
-// apart (1-11). Runs the built worker in kioslave5 with a home and a session bus of its own.
+// apart (1-11), and a file comes out byte for byte. Runs the built worker in kioslave5 with a
+// home and a session bus of its own, on Windows with Panero's pipe (D-078).
 
 #include "../plugins/krarc/paneroarchivebus.h"
 
@@ -23,8 +24,13 @@
 #include <KIO/CopyJob>
 #include <KIO/DeleteJob>
 #include <KIO/ListJob>
+#include <KIO/MkdirJob>
 #include <KIO/SimpleJob>
 #include <KIO/StoredTransferJob>
+
+#ifdef Q_OS_WIN
+#include "../app/windows/paneropipe.h"
+#endif
 
 /// Answers the worker instead of Panero's pop-up (PaneroArchivePasswords).
 class Passwords : public QObject
@@ -55,7 +61,9 @@ class PaneroKrArcTest : public QObject
     Q_OBJECT
 private:
     QTemporaryDir m_home;
+#ifndef Q_OS_WIN
     QProcess m_bus;
+#endif
     const QString Right = QStringLiteral("pass-word-17");
     Passwords m_passwords;
 
@@ -110,6 +118,7 @@ private:
         result.sort();
         return result;
     }
+#ifndef Q_OS_WIN
     /// 7z, zip and unzip that write their command line down and then do their work
     void spyOn(const QString &program)
     {
@@ -123,11 +132,38 @@ private:
         QFile file(m_home.filePath(QStringLiteral("commands")));
         return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
     }
+#endif
 
 private Q_SLOTS:
     void initTestCase()
     {
         QVERIFY(m_home.isValid());
+        write(m_home.filePath(QStringLiteral("archives.conf")), "[kio_krarc]\nEnableWrite=true\n");
+        qputenv("PANERO_ARCHIVE_CONFIG", QFile::encodeName(m_home.filePath(QStringLiteral("archives.conf"))));
+        // (the variable: another build's worker, to see the test fail)
+        const QString plugins = qEnvironmentVariable("PANERO_TEST_PLUGINS", QStringLiteral(KRARC_PLUGINS));
+        qputenv("QT_PLUGIN_PATH", QFile::encodeName(plugins + QDir::listSeparator() + qEnvironmentVariable("QT_PLUGIN_PATH")));
+        QCoreApplication::addLibraryPath(plugins);
+#ifdef Q_OS_WIN
+        if (QStandardPaths::findExecutable(QStringLiteral("7z")).isEmpty())
+            QSKIP("7z is not there");
+        for (const char *name : {"TMP", "TEMP"})
+            qputenv(name, QFile::encodeName(QDir::toNativeSeparators(m_home.path())));
+        const QString name = QStringLiteral("archives-%1").arg(QCoreApplication::applicationPid());
+        static PaneroPipe pipe(name, [this](const QString &method, const QVariantList &arguments, const PaneroPipe::Reply &reply) {
+            QMetaObject::invokeMethod(&m_passwords, [=]() {
+                if (method == QLatin1String("forget")) {
+                    m_passwords.forget(arguments.at(0).toString(), arguments.at(1).toString());
+                    return reply(QVariant());
+                }
+                QString given;
+                const int answer = m_passwords.password(arguments.at(0).toString(), arguments.at(1).toString(), arguments.at(2).toBool(), given);
+                reply(QVariantList{answer, given});
+            }, Qt::QueuedConnection);
+        });
+        QVERIFY(pipe.claim());
+        qputenv(PaneroArchiveBus::NameVariable, name.toLatin1());
+#else
         for (const char *program : {"7z", "zip", "unzip", "dbus-daemon"}) {
             if (QStandardPaths::findExecutable(QLatin1String(program)).isEmpty())
                 QSKIP("7z, zip, unzip or dbus-daemon is not there");
@@ -137,7 +173,6 @@ private Q_SLOTS:
             QDir().mkpath(dir);
             qputenv(name, QFile::encodeName(dir));
         }
-        write(m_home.filePath(QStringLiteral("xdg_config_home/panerorc")), "[kio_krarc]\nEnableWrite=true\n");
         m_bus.start(QStringLiteral("dbus-daemon"), {QStringLiteral("--session"), QStringLiteral("--nofork"), QStringLiteral("--print-address")});
         QVERIFY(m_bus.waitForReadyRead(5000));
         qputenv("DBUS_SESSION_BUS_ADDRESS", m_bus.readLine().trimmed());
@@ -146,18 +181,68 @@ private Q_SLOTS:
         spyOn(QStringLiteral("zip"));
         spyOn(QStringLiteral("unzip"));
         qputenv("PATH", QFile::encodeName(m_home.filePath(QStringLiteral("bin"))) + ':' + qgetenv("PATH"));
-        // (the variable: another build's worker, to see the test fail)
-        const QString plugins = qEnvironmentVariable("PANERO_TEST_PLUGINS", QStringLiteral(KRARC_PLUGINS));
-        qputenv("QT_PLUGIN_PATH", QFile::encodeName(plugins) + ':' + qgetenv("QT_PLUGIN_PATH"));
-        QCoreApplication::addLibraryPath(plugins);
 
         QVERIFY(QDBusConnection::sessionBus().registerObject(QLatin1String(PaneroArchiveBus::ObjectPath), &m_passwords, QDBusConnection::ExportAllSlots));
         qputenv(PaneroArchiveBus::NameVariable, QDBusConnection::sessionBus().baseService().toLatin1());
+#endif
     }
     void cleanupTestCase()
     {
+#ifndef Q_OS_WIN
         m_bus.kill();
         m_bus.waitForFinished();
+#endif
+    }
+
+    void folders_data()
+    {
+        oddNames_data();
+    }
+    void folders()
+    {
+        QFETCH(QString, type);
+        const QString dir = m_home.filePath(QStringLiteral("folders-") + type);
+        QByteArray every; // line ends of both systems, a Ctrl+Z, zeros
+        for (int i = 0; i < 100000; ++i)
+            every += char(i % 256);
+        every += "\r\n\n\r\x1a the end";
+        const QString umlauts = QString::fromUtf8("Größe & mehr.bin");
+        const QString kanji = QString::fromUtf8("日本.bin");
+        write(dir + QStringLiteral("/in/one.txt"), "one");
+        write(dir + QStringLiteral("/in/sub/") + umlauts, every);
+        write(dir + QStringLiteral("/in/sub/deeper/") + kanji, every);
+        const QString archive = dir + QStringLiteral("/folders.") + type;
+        QCOMPARE(run(dir + QStringLiteral("/in"), QStringLiteral("7z"), {QStringLiteral("a"), QStringLiteral("-t") + type, archive, QStringLiteral(".")}), 0);
+
+        QCOMPARE(names(archive), QStringList({QStringLiteral("one.txt"), QStringLiteral("sub")}));
+        const QString sub = archive + QStringLiteral("/sub");
+        QCOMPARE(names(sub), QStringList({umlauts, QStringLiteral("deeper")}));
+        QCOMPARE(names(sub + QStringLiteral("/deeper")), QStringList{kanji});
+        QString error;
+        QVERIFY(get(inArchive(sub, umlauts), &error) == every);
+        QCOMPARE(error, QString());
+        QVERIFY(get(inArchive(sub, QStringLiteral("deeper/") + kanji), &error) == every);
+        QCOMPARE(error, QString());
+
+        QTest::qSleep(1100); // the worker looks at the archive's time
+        const QString added = QString::fromUtf8("hinzugefügt.bin");
+        KIO::StoredTransferJob *put = KIO::storedPut(every, inArchive(sub, added), -1, KIO::HideProgressInfo);
+        QVERIFY2(put->exec(), qPrintable(put->errorString()));
+        KIO::MkdirJob *folder = KIO::mkdir(inArchive(sub, QStringLiteral("new folder")));
+        QVERIFY2(folder->exec(), qPrintable(folder->errorString()));
+        KIO::SimpleJob *rename = KIO::rename(inArchive(sub, umlauts), inArchive(sub, QStringLiteral("renamed.bin")), KIO::HideProgressInfo);
+        QVERIFY2(rename->exec(), qPrintable(rename->errorString()));
+        KIO::SimpleJob *del = KIO::file_delete(inArchive(sub, QStringLiteral("deeper/") + kanji), KIO::HideProgressInfo);
+        QVERIFY2(del->exec(), qPrintable(del->errorString()));
+        QStringList expected{added, QStringLiteral("new folder"), QStringLiteral("renamed.bin")};
+        QStringList now = names(sub);
+        now.removeAll(QStringLiteral("deeper")); // (some archives keep the empty folder)
+        QCOMPARE(now, expected);
+        QVERIFY(get(inArchive(sub, added), &error) == every);
+        QCOMPARE(error, QString());
+        QVERIFY(get(inArchive(sub, QStringLiteral("renamed.bin")), &error) == every);
+        QCOMPARE(error, QString());
+        QCOMPARE(names(archive), QStringList({QStringLiteral("one.txt"), QStringLiteral("sub")}));
     }
 
     void oddNames_data()
@@ -170,8 +255,14 @@ private Q_SLOTS:
     {
         QFETCH(QString, type);
         const QString dir = m_home.filePath(QStringLiteral("odd-") + type);
-        const QStringList odd = {QStringLiteral("-x.txt"),  QStringLiteral("a[1].txt"), QStringLiteral("a1.txt"),       QStringLiteral("a*b.txt"),
+#ifdef Q_OS_WIN // (no * ? \ in names)
+        const QString gone = QStringLiteral("a[1].txt");
+        const QStringList odd = {QStringLiteral("-x.txt"), gone, QStringLiteral("a1.txt"), QStringLiteral("100%.txt"), QStringLiteral("@list")};
+#else
+        const QString gone = QStringLiteral("a*b.txt");
+        const QStringList odd = {QStringLiteral("-x.txt"),  QStringLiteral("a[1].txt"), QStringLiteral("a1.txt"),       gone,
                                  QStringLiteral("aXb.txt"), QStringLiteral("q?.txt"),   QStringLiteral("back\\sl.txt"), QStringLiteral("@list")};
+#endif
         for (const QString &name : odd)
             write(dir + QStringLiteral("/in/") + name, "this is " + name.toUtf8());
         const QString archive = dir + QStringLiteral("/odd.") + type;
@@ -188,11 +279,11 @@ private Q_SLOTS:
         QTest::qSleep(1100); // the worker looks at the archive's time
         KIO::StoredTransferJob *put = KIO::storedPut(QByteArray("new one"), inArchive(archive, QStringLiteral("-new.txt")), -1, KIO::HideProgressInfo);
         QVERIFY2(put->exec(), qPrintable(put->errorString()));
-        KIO::SimpleJob *del = KIO::file_delete(inArchive(archive, QStringLiteral("a*b.txt")), KIO::HideProgressInfo);
+        KIO::SimpleJob *del = KIO::file_delete(inArchive(archive, gone), KIO::HideProgressInfo);
         QVERIFY2(del->exec(), qPrintable(del->errorString()));
         KIO::SimpleJob *rename = KIO::rename(inArchive(archive, QStringLiteral("-x.txt")), inArchive(archive, QStringLiteral("-y.txt")), KIO::HideProgressInfo);
         QVERIFY2(rename->exec(), qPrintable(rename->errorString()));
-        expected.removeAll(QStringLiteral("a*b.txt"));
+        expected.removeAll(gone);
         expected.removeAll(QStringLiteral("-x.txt"));
         expected << QStringLiteral("-new.txt") << QStringLiteral("-y.txt");
         expected.sort();
@@ -222,7 +313,9 @@ private Q_SLOTS:
         const QString file = QFileInfo(archive).fileName();
         QCOMPARE(run(dir + QStringLiteral("/in"), QStringLiteral("7z"),
                      QStringList{QStringLiteral("a"), QStringLiteral("-p") + Right} + how + QStringList{archive, QStringLiteral(".")}), 0);
+#ifndef Q_OS_WIN
         QFile::remove(m_home.filePath(QStringLiteral("commands")));
+#endif
 
         // the archive opens without a question when its names can be read, and Cancel is one Cancel
         m_passwords.questions.clear();
@@ -265,8 +358,10 @@ private Q_SLOTS:
         m_passwords.answers = QStringList{Right}; // the archive is another one now
         QCOMPARE(get(inArchive(archive, QStringLiteral("b.txt")), &error), QByteArray("added"));
         m_passwords.answers.clear();
+#ifndef Q_OS_WIN
         QVERIFY(!commands().isEmpty());
         QVERIFY2(!commands().contains(Right.toUtf8()), commands().constData());
+#endif
 
         // what was added is locked as well
         QProcess list;
