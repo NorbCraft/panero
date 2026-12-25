@@ -4,8 +4,8 @@
 
 - A second start with a folder opens it in the Panero that runs, and ends.
 - "Panero Photos", "PDF", "Player" and "Text" open a file in a window of their own, with their
-  own place on the taskbar. PDF, Player and Text are programs of their own and end with the
-  window; a photo opens in the Panero that runs, which stays.
+  own place on the taskbar: in the Panero that runs, which stays, and without one in a
+  process of their own, which ends with the window.
 - F4 opens Panero Text; a changed text is saved into the file.
 - Enter opens a file in the program that Windows has for it.
 - Send by E-mail says that no mail program is set up.
@@ -172,25 +172,30 @@ if second.poll() is None:
     second.kill()
 
 # ---- the tools, as "Open with" starts them
-for tool, file, app_id in (('photos', 'photo.jpg', 'NorbCraft.Panero.Photos'), ('pdf', 'paper.pdf', 'NorbCraft.Panero.PDF'),
-                           ('player', 'sound.wav', 'NorbCraft.Panero.Player'), ('text', 'words.txt', 'NorbCraft.Panero.Text')):
-    launcher = start(EXE.parent / f'panero-{tool}.exe', [str(LEFT / file)], tool)
-    found = wait_for(lambda name=file: window_named(name), 40)
-    record(f'panero-{tool}.exe opens {file} in a window', bool(found),
+TOOLS = (('photos', 'photo.jpg', 'NorbCraft.Panero.Photos'), ('pdf', 'paper.pdf', 'NorbCraft.Panero.PDF'),
+         ('player', 'sound.wav', 'NorbCraft.Panero.Player'), ('text', 'words.txt', 'NorbCraft.Panero.Text'))
+
+
+def tool_opens(tool, file, app_id, panero):
+    """Opens @p file with the tool's program; @p panero is the process that runs already, or None."""
+    name = tool if panero else f'{tool} alone'
+    launcher = start(EXE.parent / f'panero-{tool}.exe', [str(LEFT / file)], name.replace(' ', '-'))
+    found = wait_for(lambda: window_named(file), 40)
+    record(f'{name}: panero-{tool}.exe opens {file} in a window', bool(found),
            '' if found else f'windows: {[w.window_text() for _, w in panero_windows()]}')
     if not found:
-        shot(f'3-{tool}-missing')
-        continue
+        shot(f'3-{name}-missing')
+        return
     pid, window = found
-    own = tool != 'photos'
-    left = wait_for(lambda s=launcher: s.poll() is not None, 10)
-    record(f'{tool}: ' + ('a program of its own' if own else 'in the Panero that runs'), bool(left) and (pid != main.pid) == own,
-           f'process {pid}, Panero {main.pid}, launcher ended {launcher.poll()}')
+    if panero:
+        left = wait_for(lambda: launcher.poll() is not None, 10)
+        record(f'{name}: in the Panero that runs', bool(left) and pid == panero.pid,
+               f'process {pid}, Panero {panero.pid}, launcher ended {launcher.poll()}')
     time.sleep(2.5)
-    shot(f'3-{tool}')
+    shot(f'3-{name}')
     seen = taskbar_id(window.handle)
-    record(f'{tool}: its own place on the taskbar', seen == app_id, seen, info=seen.startswith('not read'))
-    if tool == 'text':
+    record(f'{name}: its own place on the taskbar', seen == app_id, seen, info=seen.startswith('not read'))
+    if tool == 'text' and panero:
         window.set_focus()
         keys('^{HOME}', 0.3)
         keys('typed ', 0.5)
@@ -199,15 +204,19 @@ for tool, file, app_id in (('photos', 'photo.jpg', 'NorbCraft.Panero.Photos'), (
         text = (LEFT / file).read_bytes()
         record('Text: Ctrl+S writes the file, its line ends stay', text == b'typed first line\r\nsecond line\r\n', repr(text))
     window.close()
-    if not own:
-        gone = wait_for(lambda name=file: not window_named(name), 10)
-        record(f'{tool}: the window closes, Panero stays', bool(gone) and main.poll() is None)
-        continue
-    ended = wait_for(lambda p=pid: not psutil.pid_exists(p), 15)
-    record(f'{tool}: ends with its window', bool(ended))
+    if panero:
+        gone = wait_for(lambda: not window_named(file), 10)
+        record(f'{name}: the window closes, Panero stays', bool(gone) and psutil.pid_exists(panero.pid))
+        return
+    ended = wait_for(lambda: not psutil.pid_exists(pid), 15)
+    record(f'{name}: the process ends with its window', bool(ended))
     if not ended:
-        shot(f'5-{tool}-still-there')
+        shot(f'5-{name}-still-there')
         psutil.Process(pid).kill()
+
+
+for tool, file, app_id in TOOLS:
+    tool_opens(tool, file, app_id, main)
 
 # ---- F4 in Panero
 win.set_focus()
@@ -290,7 +299,7 @@ if again:
     win = again[1]
     main = psutil.Process(again[0])
 
-# ---- the end: a tool that is still open does not keep Panero
+# ---- the end, and the tools without a Panero that runs
 win.set_focus()
 win.close()
 try:
@@ -300,6 +309,9 @@ except (subprocess.TimeoutExpired, psutil.TimeoutExpired):
     shot('11-still-running')
     record('Panero ends', False)
     main.kill()
+    time.sleep(2)
+for tool, file, app_id in TOOLS:
+    tool_opens(tool, file, app_id, None)
 
 md = '| Check | Result | Note |\n|---|---|---|\n' + ''.join(f'| {c} | {s} | {n} |\n' for s, c, n in results)
 (OUT / 'tools-results.md').write_text(md, encoding='utf-8')

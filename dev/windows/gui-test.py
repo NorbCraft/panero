@@ -22,6 +22,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tarfile
 import time
 from pathlib import Path
 
@@ -1640,6 +1641,12 @@ ARC_WANT = {'one.txt', 'two.txt', 'sub/three.txt'}
 
 def archive_names(path):
     """Entries of an archive, as the bundled 7-Zip lists them (files and folders)."""
+    if path.name.endswith('.tar.gz'):   # (7-Zip lists only the tar in it)
+        try:
+            with tarfile.open(path) as archive:
+                return {n[2:] if n.startswith('./') else n for n in archive.getnames()}
+        except (OSError, EOFError, tarfile.TarError):   # not there yet, or not all of it
+            return set()
     try:
         out = subprocess.run([str(SEVENZIP), 'l', '-ba', '-slt', str(path)], capture_output=True, text=True,
                              timeout=30).stdout
