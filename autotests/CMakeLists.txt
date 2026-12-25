@@ -252,6 +252,14 @@ ecm_add_test(paneroimagedecodertest.cpp ../app/ImageViewer/harness/fixtures.cpp
     TEST_NAME paneroimagedecodertest
     LINK_LIBRARIES ImageViewerData Qt5::Test)
 
+# Checksums without md5sum and the like (Windows): the same lines as those programs write.
+ecm_add_test(panerohashtest.cpp ../app/Dialogs/panerohash.cpp
+    TEST_NAME panerohashtest
+    LINK_LIBRARIES KF5::I18n Qt5::Test)
+if(WIN32)
+    target_link_libraries(panerohashtest bcrypt)
+endif()
+
 # The panels' thumbnails by Panero's own tools (Windows has no KDE thumbnail programs).
 ecm_add_test(panerothumbnailjobtest.cpp
     TEST_NAME panerothumbnailjobtest

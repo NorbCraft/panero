@@ -35,6 +35,10 @@ QString local(const QString &path);
 /// something else: a name, a path below the folder shown, an address.
 QString typed(const QString &text);
 
+/// A shared folder of the network as people write it, "\\\\server\\folder", "//server/folder"
+/// or "smb://server/folder". Empty for anything else, also for a server alone.
+QUrl share(const QString &text);
+
 /// @p url, or the folder of the disk that it names although it is an archive's address: the
 /// folder above "krarc:/home/me/a.zip" is "krarc:/home/me", which only the disk has.
 QUrl outOfArchive(const QUrl &url);

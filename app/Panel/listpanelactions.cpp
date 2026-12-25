@@ -145,7 +145,7 @@ ListPanelActions::ListPanelActions(QObject *parent, KrMainWindow *mainWindow) :
         {QKeySequence(Qt::CTRL + Qt::Key_Delete), QKeySequence(Qt::SHIFT + Qt::Key_Delete), QKeySequence(Qt::SHIFT + Qt::Key_F8)});
 
     // navigation
-    actRoot = action(i18n("File System Root (/)"), "drive-harddisk-root", Qt::CTRL + Qt::Key_Backspace, _func, SLOT(root()), "root");
+    actRoot = action(PANERO_TEXT(i18n("File System Root (/)"), i18n("Top of the Drive")), "drive-harddisk-root", Qt::CTRL + Qt::Key_Backspace, _func, SLOT(root()), "root");
     actCdToOther = action(i18n("Go to Other Panel's Folder"), nullptr, Qt::CTRL + Qt::Key_Equal, _func, SLOT(cdToOtherPanel()), "cd to other panel");
     // Panero (D-024): the counterpart of Ctrl+=; "Sync Panels" (Alt+Shift+O) does the same
     // and is the key for it where Ctrl+Shift+= is Ctrl++, see markByPatternWins()
@@ -153,8 +153,12 @@ ListPanelActions::ListPanelActions(QObject *parent, KrMainWindow *mainWindow) :
                             SLOT(syncOtherPanel()), "panero send folder to other panel");
     action(i18n("&Reload"), "view-refresh", Qt::CTRL + Qt::Key_R, _func, SLOT(reloadByUser()), "std_redisplay");
     actCancelRefresh = action(i18n("Cancel Refresh of View"), "dialog-cancel", 0, _gui, SLOT(cancelProgress()), "cancel refresh");
-    actFTPNewConnect = action(i18n("&Connect to Server…"), "network-connect", Qt::CTRL + Qt::Key_N, _func, SLOT(newFTPconnection()), "ftp new connection");
+    // (Windows: shared folders, \\\\server\\share; D-077 W7)
+    actFTPNewConnect = action(PANERO_TEXT(i18n("&Connect to Server…"), i18n("Open &Network Path…")), "network-connect", Qt::CTRL + Qt::Key_N, _func, SLOT(newFTPconnection()), "ftp new connection");
     actFTPDisconnect = action(i18n("&Disconnect"), "network-disconnect", Qt::SHIFT + Qt::CTRL + Qt::Key_D, _func, SLOT(FTPDisconnect()), "ftp disconnect");
+#ifdef Q_OS_WIN
+    _mainWindow->actions()->takeAction(actFTPDisconnect); // (a shared folder is left like any other)
+#endif
     action(i18n("Sync Panels"), nullptr, Qt::ALT + Qt::SHIFT + Qt::Key_O, _func, SLOT(syncOtherPanel()), "sync panels");
     actJumpBack = action(i18n("Jump Back"), "go-jump", Qt::CTRL + Qt::Key_J, _gui, SLOT(jumpBack()), "jump_back");
     actSetJumpBack = action(i18n("Set Jump Back Point"), "go-jump-definition", Qt::CTRL + Qt::SHIFT + Qt::Key_J, _gui, SLOT(setJumpBack()), "set_jump_back");

@@ -380,6 +380,13 @@ void KrActions::setupActions(Krusader *krusaderApp)
     NEW_KACTION(tmp, i18n("Move Focus Down"), nullptr, Qt::CTRL + Qt::SHIFT + Qt::Key_Down, MAIN_VIEW, SLOT(focusDown()), "move_focus_down");
 
 
+#ifdef Q_OS_WIN
+    // not in the menus, the shortcuts and Find Action: what needs a program that Windows does not
+    // have (locate, Konsole's terminal, mounting) and the settings of Krusader
+    for (QAction *action : {actLocate, static_cast<QAction *>(actToggleTerminal), actExecTerminalEmbedded, actSwitchFullScreenTE, actMountMan, actImportKrusader})
+        krusaderApp->actionCollection()->takeAction(action);
+#endif
+
     // job manager actions
     actJobControl = krJobMan->controlAction();
     krusaderApp->actionCollection()->addAction("job control", actJobControl);

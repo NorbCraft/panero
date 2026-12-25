@@ -1945,6 +1945,12 @@ void ListPanelFunc::FTPDisconnect()
 
 void ListPanelFunc::newFTPconnection()
 {
+#ifdef Q_OS_WIN
+    const QUrl share = PaneroConnectPopup::askShare(krMainWindow);
+    if (!share.isEmpty())
+        openUrl(share);
+    return;
+#endif
     QUrl url = PaneroConnectPopup::ask(krMainWindow); // Panero (D-059 P5)
     // if the user canceled - quit
     if (url.isEmpty())
@@ -2156,7 +2162,12 @@ void ListPanelFunc::home()
 
 void ListPanelFunc::root()
 {
+#ifdef Q_OS_WIN
+    const QString top = PaneroPaths::mountPoint(panel->virtualPath()); // (empty: a phone)
+    openUrl(QUrl::fromLocalFile(top.isEmpty() ? QStringLiteral(ROOT_DIR) : top));
+#else
     openUrl(QUrl::fromLocalFile(ROOT_DIR));
+#endif
 }
 
 void ListPanelFunc::cdToOtherPanel()

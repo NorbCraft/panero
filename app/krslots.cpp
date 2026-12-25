@@ -20,6 +20,7 @@
 #include <QMimeDatabase>
 
 // QtCore
+#include <QDesktopServices>
 #include <QDir>
 #include <QPoint>
 #include <QStringList>
@@ -209,6 +210,19 @@ bool downloadToTemp(const QUrl &url, QString &dest) {
 // Panero: find the content comparison tool (configured path, else KDiff3, Kompare, xxdiff)
 static QString findDiffTool()
 {
+#ifdef Q_OS_WIN
+    // (their installers do not add them to PATH)
+    const QString configured = KConfigGroup(krConfig, "Dependencies").readEntry("diff utility", QString());
+    if (QFileInfo(configured).isFile())
+        return configured;
+    for (const char *folder : {"ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"}) {
+        const QString place = QDir::fromNativeSeparators(qEnvironmentVariable(folder)) + QLatin1String(qstrcmp(folder, "LOCALAPPDATA") == 0 ? "/Programs/" : "/");
+        for (const char *program : {"WinMerge/WinMergeU.exe", "KDiff3/bin/kdiff3.exe", "KDiff3/kdiff3.exe"}) {
+            if (QFileInfo(place + QLatin1String(program)).isFile())
+                return place + QLatin1String(program);
+        }
+    }
+#endif
     const QStringList lst = KrServices::supportedTools();
     const int i = lst.indexOf("DIFF");
     return i >= 0 ? lst.value(i + 1) : QString();
@@ -217,6 +231,22 @@ static QString findDiffTool()
 // Panero: offer to install KDiff3 through PackageKit; true once a diff tool is available
 static bool offerKDiff3Install()
 {
+#ifdef Q_OS_WIN
+    if (PaneroMessage::questionTwoActions(krApp,
+            i18n("<p>Comparing files by content needs <b>WinMerge</b> or <b>KDiff3</b>, and neither is installed. Both are free.</p>"),
+            i18n("Install WinMerge?"), KGuiItem(i18n("Get WinMerge"), QStringLiteral("download")), KStandardGuiItem::cancel())
+        != KMessageBox::PrimaryAction)
+        return false;
+    QDesktopServices::openUrl(QUrl(QStringLiteral("https://winmerge.org/downloads/")));
+    while (findDiffTool().isEmpty()) {
+        if (PaneroMessage::questionTwoActions(krApp, i18n("<p>Install WinMerge from the page that opened, then click <b>Compare</b>.</p>"),
+                                              i18n("Compare by Content"), KGuiItem(i18n("Compare"), QStringLiteral("kr_comparedirs")),
+                                              KStandardGuiItem::cancel())
+            != KMessageBox::PrimaryAction)
+            return false;
+    }
+    return true;
+#endif
     for (;;) {
         const auto answer = PaneroMessage::questionTwoActions(krApp,
             i18n("<p>Comparing files by content uses <b>KDiff3</b>, which is not installed.</p>"
@@ -307,19 +337,20 @@ void KrSlots::compareContent(const QUrl& url1, const QUrl& url2)
             if (!downloadToTemp(url1, tmp1)) {
                 return;
             }
-        } else tmp1 = url1.path();
+        } else tmp1 = QDir::toNativeSeparators(url1.toLocalFile());
         if (!url2.isLocalFile()) {
             if (!downloadToTemp(url2, tmp2)) {
-                if (tmp1 != url1.path()) {
+                if (!url1.isLocalFile()) {
                     QFile::remove(tmp1);
                 }
                 return;
             }
-        } else tmp2 = url2.path();
+        } else tmp2 = QDir::toNativeSeparators(url2.toLocalFile());
     }
 
-    KrProcess *p = new KrProcess(tmp1 != url1.path() ? tmp1 : QString(),
-                                 tmp2 != url2.path() ? tmp2 : QString());
+    // (KDiff3 and Kompare fetch a file themselves: there the texts are addresses, nothing to delete)
+    const bool fetched = !kKioSupportCompareApps.contains(QUrl::fromLocalFile(diffProg).fileName());
+    auto *p = new KrProcess(fetched && !url1.isLocalFile() ? tmp1 : QString(), fetched && !url2.isLocalFile() ? tmp2 : QString());
     *p << diffProg << tmp1 << tmp2;
     p->start();
     if (!p->waitForStarted()) {

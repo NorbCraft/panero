@@ -6,9 +6,11 @@
 
 #include "paneroconnectpopup.h"
 
+#include "paneromessage.h"
 #include "paneropopup.h"
 #include "paneropopupparts.h"
 
+#include "../FileSystem/paneropaths.h"
 #include "../krglobal.h"
 
 #include <QIntValidator>
@@ -23,6 +25,17 @@
 #include <KIOCore/KProtocolInfo>
 
 #include <cstdio>
+
+#ifdef Q_OS_WIN
+#include <QApplication>
+#include <QDir>
+#include <QEventLoop>
+#include <QFutureWatcher>
+#include <QtConcurrentRun>
+#include <system_error>
+#include <windows.h>
+#include <winnetwk.h>
+#endif
 
 namespace
 {
@@ -67,6 +80,96 @@ QUrl PaneroConnectPopup::urlFor(const QString &address, const QString &scheme, c
     if (url.path().isEmpty())
         url.setPath(QStringLiteral("/"));
     return url;
+}
+
+#ifdef Q_OS_WIN
+namespace
+{
+/// Signs in to the share of @p folder where that is needed; what Windows says when it cannot.
+QString connectShare(QWidget *window, const QUrl &folder, bool *cancelled)
+{
+    // the connection is to "\\\\server\\share", not to a folder in it
+    const std::wstring share = QDir::toNativeSeparators(folder.toLocalFile().section(QLatin1Char('/'), 0, 3)).toStdWString();
+    const HWND owner = reinterpret_cast<HWND>(window->window()->winId());
+    // (a server that is not there is waited for: not in the GUI thread)
+    QFutureWatcher<DWORD> watcher;
+    QEventLoop loop;
+    QObject::connect(&watcher, &QFutureWatcher<DWORD>::finished, &loop, &QEventLoop::quit);
+    watcher.setFuture(QtConcurrent::run([share, owner]() {
+        NETRESOURCEW resource = {};
+        resource.dwType = RESOURCETYPE_DISK;
+        resource.lpRemoteName = const_cast<wchar_t *>(share.c_str());
+        return WNetAddConnection3W(owner, &resource, nullptr, nullptr, CONNECT_INTERACTIVE);
+    }));
+    QApplication::setOverrideCursor(Qt::BusyCursor);
+    if (!watcher.isFinished())
+        loop.exec(QEventLoop::ExcludeUserInputEvents);
+    QApplication::restoreOverrideCursor();
+    const DWORD result = watcher.result();
+    *cancelled = result == ERROR_CANCELLED;
+    // (signed in already, perhaps with another name: Windows uses that one)
+    if (result == NO_ERROR || result == ERROR_SESSION_CREDENTIAL_CONFLICT || result == ERROR_ALREADY_ASSIGNED)
+        return QString();
+    return QString::fromStdString(std::system_category().message(int(result)));
+}
+}
+#endif
+
+QUrl PaneroConnectPopup::askShare(QWidget *parent)
+{
+    KConfigGroup config(krConfig, Group);
+    QStringList recent = config.readEntry("Recent Shares", QStringList());
+    QString text;
+    for (;;) {
+        PaneroPopup popup(parent, PaneroPopup::Question, i18n("Open a shared folder"),
+                          i18n("The computer and the folder it shares, as in Explorer."));
+        popup.setObjectName(QStringLiteral("paneroShare"));
+        popup.setBadgeIcon(QIcon::fromTheme(QStringLiteral("network-connect"), QIcon::fromTheme(QStringLiteral("network-server"))));
+        auto *address = new QLineEdit(text, &popup);
+        address->setObjectName(QStringLiteral("paneroShareAddress"));
+        address->setPlaceholderText(QStringLiteral("\\\\server\\folder"));
+        PaneroPopupParts::styleField(address);
+        popup.addContent(PaneroPopupParts::form(&popup, {{i18n("Folder"), address}}));
+        if (!recent.isEmpty()) {
+            QList<QPair<QString, QString>> chips;
+            for (const QString &place : qAsConst(recent))
+                chips << qMakePair(QString(place).remove(0, 2), place);
+            auto *row = new PaneroChips(&popup);
+            row->setChips(chips, QIcon::fromTheme(QStringLiteral("folder-network")));
+            QObject::connect(row, &PaneroChips::chosen, address, [address](const QString &value) {
+                address->setText(value);
+                address->setFocus();
+            });
+            popup.addContent(PaneroPopupParts::note(i18n("Recent"), &popup));
+            popup.addContent(row);
+        }
+        popup.addButton(i18n("Cancel"), QIcon(), 2, PaneroPopup::Cancel);
+        QPushButton *go = popup.addButton(i18n("Open"), QIcon(), 1, PaneroPopup::Primary);
+        const auto update = [address, go]() { go->setEnabled(!PaneroPaths::share(address->text()).isEmpty()); };
+        QObject::connect(address, &QLineEdit::textChanged, &popup, update);
+        popup.setInitialFocus(address);
+        update();
+        const int answer = popup.run();
+        text = address->text();
+        const QUrl url = answer == 1 ? PaneroPaths::share(text) : QUrl();
+        if (url.isEmpty())
+            return QUrl();
+#ifdef Q_OS_WIN
+        bool cancelled = false;
+        const QString problem = connectShare(parent, url, &cancelled);
+        if (cancelled)
+            continue;
+        if (!problem.isEmpty()) {
+            PaneroMessage::error(parent, i18n("Panero cannot open “%1”.", QDir::toNativeSeparators(url.toLocalFile())) + QStringLiteral("\n\n") + problem.trimmed());
+            continue;
+        }
+#endif
+        const QString place = QString(url.toLocalFile()).replace(QLatin1Char('/'), QLatin1Char('\\'));
+        recent.removeAll(place);
+        recent.prepend(place);
+        config.writeEntry("Recent Shares", recent.mid(0, MaxRecent));
+        return url;
+    }
 }
 
 QUrl PaneroConnectPopup::ask(QWidget *parent)

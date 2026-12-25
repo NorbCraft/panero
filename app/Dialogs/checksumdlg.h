@@ -14,7 +14,12 @@
 // QtCore
 #include <QString>
 #include <QStringList>
+#include <QSharedPointer>
 #include <QTemporaryFile>
+
+#include "panerohash.h"
+
+#include <functional>
 
 #include <KCoreAddons/KProcess>
 
@@ -23,18 +28,42 @@
  * - create(): the method as choices (the last one used first); it calculates at once,
  *   shows the checksums (Copy) and Save writes the checksum file next to the files.
  * - verify(): checks the files a checksum file lists and says which differ.
- * The work is done by the coreutils tools (md5sum, sha256sum, …) in a process; the
- * folders are listed in a worker thread.
+ * The work is done by the coreutils tools (md5sum, sha256sum, …) in a process, on Windows by
+ * Panero itself; the folders are listed in a worker thread.
  */
 namespace Checksum
 {
 void create(const QString &path, const QStringList &fileNames);
 void verify(const QString &path, const QString &checksumFile);
-/// "md5" -> "md5sum", for the methods whose tool is installed
-QStringList availableMethods();
 /// what a checksum tool's "-c" output says: files checked and files that differ
 void countCheck(const QStringList &output, int *checked, int *differ);
 }
+
+/**
+ * One calculation or check: by the coreutils tool of the method, or, where it is not installed
+ * (Windows), by Panero itself (PaneroHash) in a worker thread. Deleting it stops the work.
+ */
+class ChecksumRun : public QObject
+{
+    Q_OBJECT
+public:
+    ChecksumRun(QObject *parent, const QString &folder);
+    ~ChecksumRun() override;
+    void calculate(const QString &method, const QStringList &files);
+    void check(const QString &method, const QString &checksumFile);
+    const PaneroHash::Result &result() const { return m_result; }
+
+signals:
+    void resultReady();
+
+private:
+    void startTool(const QString &tool, const QStringList &arguments);
+    void startOwn(const std::function<PaneroHash::Result(const QAtomicInt &)> &work);
+
+    QString m_folder;
+    PaneroHash::Result m_result;
+    QSharedPointer<QAtomicInt> m_stop;
+};
 
 /** Runs a checksum tool; its output is read from temporary files when it ends. */
 class ChecksumProcess : public KProcess

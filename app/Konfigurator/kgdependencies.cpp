@@ -46,6 +46,12 @@ KgDependencies::KgDependencies(bool first, QWidget* parent) :
     pathsGrid->setContentsMargins(11, 11, 11, 11);
     pathsGrid->setAlignment(Qt::AlignTop);
 
+#ifdef Q_OS_WIN
+    // the other programs do not exist here, or are Panero's own (7-Zip)
+    addApplication("diff utility", pathsGrid, 0, general_tab, PAGE_GENERAL);
+    kgDependenciesLayout->addWidget(tabWidget, 0, 0);
+    return;
+#endif
     addApplication("kget",     pathsGrid, 0, general_tab, PAGE_GENERAL);
     addApplication("mailer",   pathsGrid, 1, general_tab, PAGE_GENERAL);
     addApplication("diff utility",  pathsGrid, 2, general_tab, PAGE_GENERAL);

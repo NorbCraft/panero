@@ -65,6 +65,16 @@ QList<Method> methods()
             {QStringLiteral("sha384"), QStringLiteral("sha384sum"), QStringLiteral("SHA-384")}};
 }
 
+bool hasTool(const QString &tool)
+{
+#ifdef Q_OS_WIN
+    Q_UNUSED(tool) // (one from Git or Cygwin writes its lines in its own way)
+    return false;
+#else
+    return KrServices::cmdExist(tool);
+#endif
+}
+
 QString toolFor(const QString &key)
 {
     for (const Method &m : methods()) {
@@ -150,6 +160,7 @@ bool writeLines(QWidget *parent, const QString &filePath, const QStringList &lin
     QFile file(filePath);
     if (file.open(QIODevice::WriteOnly)) {
         QTextStream stream(&file);
+        stream.setCodec("UTF-8"); // names, on both systems
         for (const QString &line : lines)
             stream << line << "\n";
         file.close();
@@ -161,16 +172,6 @@ bool writeLines(QWidget *parent, const QString &filePath, const QStringList &lin
     return true;
 }
 } // namespace
-
-QStringList Checksum::availableMethods()
-{
-    QStringList keys;
-    for (const Method &m : methods()) {
-        if (KrServices::cmdExist(m.tool))
-            keys << m.key;
-    }
-    return keys;
-}
 
 void Checksum::countCheck(const QStringList &output, int *checked, int *differ)
 {
@@ -198,19 +199,10 @@ void Checksum::create(const QString &path, const QStringList &fileNames)
 {
     if (fileNames.isEmpty())
         return;
-    const QStringList available = availableMethods();
-    if (available.isEmpty()) {
-        PaneroMessage::error(krMainWindow, i18n("Panero finds no checksum tool (md5sum, sha256sum, …). Install the coreutils package."));
-        return;
-    }
-    QList<Method> offered;
+    const QList<Method> offered = methods().mid(0, 4);
     QStringList labels;
-    for (const Method &m : methods()) {
-        if (available.contains(m.key) && offered.size() < 4) {
-            offered << m;
-            labels << m.label;
-        }
-    }
+    for (const Method &m : offered)
+        labels << m.label;
     KConfigGroup config(krConfig, "Checksums");
     const QString lastKey = config.readEntry("Method", QStringLiteral("sha256"));
     int current = 0;
@@ -254,7 +246,7 @@ void Checksum::create(const QString &path, const QStringList &fileNames)
 
     // the work: list the files (worker thread), then run the tool (process)
     auto stop = QSharedPointer<QAtomicInt>::create(0);
-    QPointer<ChecksumProcess> process;
+    QPointer<ChecksumRun> run;
     QFutureWatcher<QStringList> lister;
     QStringList lines;
     QString key = offered[current].key;
@@ -271,11 +263,7 @@ void Checksum::create(const QString &path, const QStringList &fileNames)
     };
     auto start = [&]() {
         stop->storeRelease(1); // an earlier listing ends
-        if (process) {
-            process->disconnect();
-            process->kill();
-            process->deleteLater();
-        }
+        delete run;
         stop = QSharedPointer<QAtomicInt>::create(0);
         key = offered[method->current()].key;
         lines.clear();
@@ -296,11 +284,10 @@ void Checksum::create(const QString &path, const QStringList &fileNames)
             PaneroPopupParts::setProblem(problem, i18n("There are no files to calculate."));
             return;
         }
-        process = new ChecksumProcess(&popup, path);
-        process->setProgram(KrServices::fullPathName(toolFor(key)), QStringList{QStringLiteral("--")} + files); // (a file can be named "-c")
-        QObject::connect(process.data(), &ChecksumProcess::resultReady, &popup, [&]() {
-            lines = process->stdOutput();
-            const QStringList errors = process->errOutput();
+        run = new ChecksumRun(&popup, path);
+        QObject::connect(run.data(), &ChecksumRun::resultReady, &popup, [&]() {
+            lines = run->result().lines;
+            const QStringList errors = run->result().errors;
             showLines(view, lines);
             copy->setVisible(!lines.isEmpty());
             perFile->setVisible(lines.size() > 1);
@@ -313,7 +300,7 @@ void Checksum::create(const QString &path, const QStringList &fileNames)
             if (trace())
                 fprintf(stderr, "ui: checksums method=%s lines=%d errors=%d\n", qPrintable(key), int(lines.size()), int(errors.size()));
         });
-        process->start();
+        run->calculate(key, files);
     });
     QObject::connect(method, &PaneroSegments::currentChanged, &popup, start);
     QObject::connect(perFile, &QCheckBox::toggled, &popup, showSaveNote);
@@ -354,10 +341,6 @@ void Checksum::verify(const QString &path, const QString &checksumFile)
                                                       "files it lists."));
         return;
     }
-    if (!KrServices::cmdExist(toolFor(key))) {
-        PaneroMessage::error(krMainWindow, i18n("Panero cannot find %1 to check this file. Install the coreutils package.", toolFor(key)));
-        return;
-    }
     Q_UNUSED(path)
 
     PaneroPopup popup(krMainWindow, PaneroPopup::Information, i18n("Check “%1”", info.fileName()));
@@ -373,15 +356,14 @@ void Checksum::verify(const QString &path, const QString &checksumFile)
     popup.addButton(i18n("Close"), QIcon(), 1, PaneroPopup::Cancel);
 
     // the files are listed relative to the checksum file
-    auto *process = new ChecksumProcess(&popup, info.absolutePath());
-    process->setProgram(KrServices::fullPathName(toolFor(key)), {QStringLiteral("--strict"), QStringLiteral("-c"), QStringLiteral("--"), info.fileName()});
-    QObject::connect(process, &ChecksumProcess::resultReady, &popup, [&]() {
-        const QStringList output = process->stdOutput();
-        const QStringList errors = process->errOutput();
+    auto *run = new ChecksumRun(&popup, info.absolutePath());
+    QObject::connect(run, &ChecksumRun::resultReady, &popup, [&]() {
+        const QStringList output = run->result().lines;
+        const QStringList errors = run->result().errors;
         int checked = 0;
         int differ = 0;
         Checksum::countCheck(output, &checked, &differ);
-        const bool fine = process->exitCode() == 0 && errors.isEmpty() && differ == 0 && checked > 0;
+        const bool fine = run->result().good && errors.isEmpty() && differ == 0 && checked > 0;
         if (fine)
             summary->setText(i18np("The file is as recorded.", "All %1 files are as recorded.", checked));
         else if (differ > 0)
@@ -405,8 +387,68 @@ void Checksum::verify(const QString &path, const QString &checksumFile)
         if (trace())
             fprintf(stderr, "ui: checksum check checked=%d differ=%d fine=%d\n", checked, differ, int(fine));
     });
-    process->start();
+    run->check(key, info.fileName());
     popup.run();
+}
+
+// ------------- One calculation or check
+
+ChecksumRun::ChecksumRun(QObject *parent, const QString &folder)
+    : QObject(parent)
+    , m_folder(folder)
+    , m_stop(QSharedPointer<QAtomicInt>::create(0))
+{
+}
+
+ChecksumRun::~ChecksumRun()
+{
+    m_stop->storeRelease(1); // the worker ends by itself; a tool goes with its ChecksumProcess
+}
+
+void ChecksumRun::calculate(const QString &method, const QStringList &files)
+{
+    const QString tool = toolFor(method);
+    if (hasTool(tool)) {
+        startTool(tool, QStringList{QStringLiteral("--")} + files); // (a file can be named "-c")
+        return;
+    }
+    const QString folder = m_folder;
+    startOwn([folder, method, files](const QAtomicInt &stop) { return PaneroHash::calculate(folder, method, files, stop); });
+}
+
+void ChecksumRun::check(const QString &method, const QString &checksumFile)
+{
+    const QString tool = toolFor(method);
+    if (hasTool(tool)) {
+        startTool(tool, {QStringLiteral("--strict"), QStringLiteral("-c"), QStringLiteral("--"), checksumFile});
+        return;
+    }
+    const QString folder = m_folder;
+    startOwn([folder, method, checksumFile](const QAtomicInt &stop) { return PaneroHash::check(folder, method, checksumFile, stop); });
+}
+
+void ChecksumRun::startTool(const QString &tool, const QStringList &arguments)
+{
+    auto *process = new ChecksumProcess(this, m_folder);
+    process->setProgram(KrServices::fullPathName(tool), arguments);
+    connect(process, &ChecksumProcess::resultReady, this, [this, process]() {
+        m_result.lines = process->stdOutput();
+        m_result.errors = process->errOutput();
+        m_result.good = process->exitCode() == 0;
+        emit resultReady();
+    });
+    process->start();
+}
+
+void ChecksumRun::startOwn(const std::function<PaneroHash::Result(const QAtomicInt &)> &work)
+{
+    auto *watcher = new QFutureWatcher<PaneroHash::Result>(this);
+    connect(watcher, &QFutureWatcher<PaneroHash::Result>::finished, this, [this, watcher]() {
+        m_result = watcher->result();
+        emit resultReady();
+    });
+    const auto stop = m_stop;
+    watcher->setFuture(QtConcurrent::run([work, stop]() { return work(*stop); }));
 }
 
 // ------------- Checksum Process

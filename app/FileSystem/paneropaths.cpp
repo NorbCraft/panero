@@ -45,6 +45,22 @@ QString PaneroPaths::typed(const QString &text)
     return QDir::cleanPath(path);
 }
 
+QUrl PaneroPaths::share(const QString &text)
+{
+    QString path = text.trimmed();
+    if (path.startsWith(QLatin1String("smb:"), Qt::CaseInsensitive) || path.startsWith(QLatin1String("file:"), Qt::CaseInsensitive))
+        path = QUrl::fromPercentEncoding(path.mid(path.indexOf(QLatin1Char(':')) + 1).toUtf8());
+    path.replace(QLatin1Char('\\'), QLatin1Char('/'));
+    while (path.startsWith(QLatin1Char('/')))
+        path.remove(0, 1);
+    while (path.endsWith(QLatin1Char('/')))
+        path.chop(1);
+    const int slash = path.indexOf(QLatin1Char('/'));
+    if (slash < 1 || path.at(slash + 1) == QLatin1Char('/') || path.left(slash).contains(QLatin1Char(':')) || path.left(slash).contains(QLatin1Char(' ')))
+        return QUrl(); // no folder, a drive ("C:/Data"), no name of a computer
+    return QUrl::fromLocalFile(QStringLiteral("//") + path);
+}
+
 QUrl PaneroPaths::fromText(const QString &text, const QString &workingFolder)
 {
 #ifdef Q_OS_WIN

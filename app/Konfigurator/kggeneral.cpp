@@ -217,12 +217,14 @@ void KgGeneral::createGeneralTab()
                                        terminalGrp);
     terminalGrid->addWidget(terminalLabel, 1, 1);
 
+#ifndef Q_OS_WIN // (no embedded terminal there)
     KONFIGURATOR_CHECKBOX_PARAM terminal_settings[] = { //   cfg_class  cfg_name     default        text            restart tooltip
         {"General", "Send CDs", _SendCDs, i18n("Embedded terminal follows the active panel"), false, i18n("When checked, whenever the panel is changed (for example, by pressing Tab), Panero changes the current folder in the embedded terminal.") },
         {"General", "Follow Terminal CD", _FollowTerminalCD, i18n("Active panel follows the embedded terminal"), false, i18n("When checked, the active panel goes where the embedded terminal goes (for example with the command cd).") },
     };
     cbs = createCheckBoxGroup(1, 0, terminal_settings, 2 /*count*/, terminalGrp, PAGE_GENERAL);
     terminalGrid->addWidget(cbs, 2, 0, 1, 2);
+#endif
 
 
     kgGeneralLayout->addWidget(terminalGrp, 2 , 0);

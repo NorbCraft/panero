@@ -77,7 +77,6 @@
 #include "../windows/phone/panerophonewpd.h"
 #include "panerowinshell.h"
 #include "panerowinshellmenu.h"
-#include <QInputDialog>
 #include <windows.h>
 #endif
 
@@ -1179,11 +1178,7 @@ void PaneroDriveBar::showNetworkMenu(QToolButton *button)
     if (!menu.isEmpty())
         menu.addSeparator();
     menu.addAction(Icon(QStringLiteral("network-connect")), i18n("Open Network Path…"), this, [this]() {
-        bool ok = false;
-        const QString path = QInputDialog::getText(this, i18n("Open Network Path"), i18n("Network path, for example \\\\server\\share:"),
-                                                   QLineEdit::Normal, QStringLiteral("\\\\"), &ok).trimmed();
-        if (ok && path.size() > 2)
-            m_panel->func->openUrl(QUrl::fromLocalFile(QDir::fromNativeSeparators(path)));
+        m_panel->func->newFTPconnection();
     });
     menu.exec(button->mapToGlobal(QPoint(0, button->height())));
 #else

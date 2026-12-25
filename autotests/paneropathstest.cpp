@@ -86,6 +86,17 @@ private slots:
 #endif
     }
 
+    void aSharedFolder()
+    {
+        for (const char *text : {"\\\\nas\\Films", "//nas/Films/", "nas\\Films", " smb://nas/Films ", "file://nas/Films"})
+            QCOMPARE(PaneroPaths::share(QString::fromLatin1(text)), QUrl(QStringLiteral("file://nas/Films")));
+        QCOMPARE(PaneroPaths::share(QStringLiteral("smb://nas/Two%20words/a")), QUrl(QStringLiteral("file://nas/Two words/a")));
+        QCOMPARE(PaneroPaths::share(QStringLiteral("\\\\localhost\\C$\\Data")), QUrl(QStringLiteral("file://localhost/C$/Data")));
+        // a computer alone, a drive, an empty name, words
+        for (const char *other : {"", "\\\\", "\\\\nas", "\\\\nas\\", "C:\\Data", "file:///C:/Data", "\\\\nas\\\\Films", "my files/Films"})
+            QCOMPARE(PaneroPaths::share(QString::fromLatin1(other)), QUrl());
+    }
+
     void outsideHomeIsDriveRoot()
     {
 #ifdef Q_OS_WIN

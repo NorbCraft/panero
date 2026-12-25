@@ -108,6 +108,9 @@ KgStartup::KgStartup(bool first, QWidget* parent) :
     };
 
     uiCbGroup = createCheckBoxGroup(1, 0, uiCheckBoxes, 4, uiGrp);
+#ifdef Q_OS_WIN
+    uiCbGroup->find("Show Terminal Emulator")->hide(); // (no embedded terminal there)
+#endif
     connect(uiCbGroup->find("UI Save Settings"), &KonfiguratorCheckBox::stateChanged, this, &KgStartup::slotDisable);
 
     uiGrid->addWidget(uiCbGroup, 2, 0);

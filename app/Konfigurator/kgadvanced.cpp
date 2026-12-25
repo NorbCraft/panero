@@ -25,6 +25,7 @@ KgAdvanced::KgAdvanced(bool first, QWidget* parent) :
     auto *kgAdvancedLayout = new QGridLayout(innerWidget);
     kgAdvancedLayout->setSpacing(6);
 
+#ifndef Q_OS_WIN // (mounting and the file database of "locate" are Linux')
     //  -------------------------- GENERAL GROUPBOX ----------------------------------
 
     QGroupBox *generalGrp = createFrame(i18n("General"), innerWidget);
@@ -52,6 +53,7 @@ KgAdvanced::KgAdvanced(bool first, QWidget* parent) :
 #endif
 
     kgAdvancedLayout->addWidget(generalGrp, 0 , 0);
+#endif
 
     //  ----------------------- CONFIRMATIONS GROUPBOX -------------------------------
 
@@ -95,11 +97,13 @@ KgAdvanced::KgAdvanced(bool first, QWidget* parent) :
     spinBox->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     fineTuneGrid->addWidget(spinBox, 0, 1);
 
+#ifndef Q_OS_WIN
     QLabel *labelArgUpdate = addLabel(fineTuneGrid, 1, 0, i18n("Arguments of updatedb:"),
              fineTuneGrp);
     KonfiguratorEditBox *updatedbArgs = createEditBox("Locate", "UpdateDB Arguments", "",
                                                       labelArgUpdate, fineTuneGrp, false);
     fineTuneGrid->addWidget(updatedbArgs, 1, 1);
+#endif
 
     kgAdvancedLayout->addWidget(fineTuneGrp, 2 , 0);
 }
