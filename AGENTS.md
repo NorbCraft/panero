@@ -31,13 +31,11 @@ D-065); Phase 30 (with the owner's 0.11.0~dev.1 fixes, D-067) and
 Phase 31, Panero Text, are built and merged into `main` (D-068). The
 fixes of the owner's 0.12.0~dev.1 test (D-069), of the full review
 (`dev/REVIEW-2026-12-0.12-dev2.md`, D-070 to D-072), of the owner's test of
-0.12.0~dev.3 (D-074), of 0.5.0~rc.1 (D-075) and of a second review are on
-`feature/fixes-0.12-dev2` as the test build **0.5.0~rc.2**, the last one before
-the next public release, 0.5.0 (D-073). Now: the owner tests it (page `v050-rc2`)
-and answers the decisions for Windows later (page `win-decisions`). **Nothing of the
-branch is merged, pushed or released before the owner's OK on `v050-rc2`** (R1);
-then the merge, the push, the release 0.5.0, and the work for Windows. The steps
-are in `dev/PLAN.md`, Priorities 2. Phase 31 was the last phase of the master
+0.12.0~dev.3 (D-074), of 0.5.0~rc.1 (D-075) and of a second review are **0.5.0**:
+merged into `main` and pushed on 2026-12-25 (tag `v0.5.0`), not released (D-076).
+**Now: Panero for Windows** (D-077) on `feature/windows-0.5.1`; the parts are in
+`dev/PLAN.md`, Priorities 2b. The next public release is 0.5.1, for Linux and Windows
+together, only after the owner's OK. Phase 31 was the last phase of the master
 plan; Qt 6 waits. What stays open for later is the short list at the top of
 `dev/IMPROVEMENTS.md`.
 Window tests run on Xvfb (X11), all of them with
@@ -106,8 +104,8 @@ so another developer or agent can continue without the chat history.
 - Do not touch `~/.local/share/kservices5/ServiceMenus/copy-path.desktop`
   (the owner's own). Never commit the owner's untracked notes
   `docs/prompts_history.md` and `docs/windows preview build response`.
-- Linux only until the owner asks for a "Windows round"; the Windows VM
-  rules are in the header of `dev/windows/vm.sh`.
+- The owner asked for the Windows round (2026-12-25, D-077). The rules for the
+  Windows VM are in the header of `dev/windows/vm.sh`.
 - Sessions (owner, 2026-12-02): planning sessions (architecture, reviews,
   decisions) and implementation sessions (one per phase or fix round) are
   separate and each starts fresh (`/clear`). Keep `dev/PLAN.md` and

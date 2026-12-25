@@ -85,6 +85,8 @@ when a new decision supersedes an older one.
 | D-073 | The next public release is 0.5.0; after it the last number grows | active; supersedes "versions only increase" (D-038, D-040) for versions that were never public, and "a new tool is a new minor version" (D-067) |
 | D-074 | 0.12.0~dev.3 tested (page `p31-dev3`): fixes for New Window, the Open dialog's views, the message after F8 and the Activity button; old branches deleted here, history kept, nothing on GitHub changed before the owner's OK; then 0.5.0, then Windows | active; changes the tags of D-073 (they stay here) |
 | D-075 | 0.5.0~rc.1 tested (page `v050-rc1`): another build first; Panero started again without a folder opens a second window, a double click on a photo always brings Panero to the front, Undo says what it brought back; old branches, two issues and the stash as recommended | active; supersedes "the icon brings the open window to the front" of D-070 Q1 for a start that reaches Panero, and what D-074 says about X1 |
+| D-076 | 0.5.0~rc.2 accepted (page `v050-rc2`): 0.5.0 is merged and pushed, but not released; Linux and Windows come out together as 0.5.1 | active; changes "0.5.0 is the next public release" of D-073 |
+| D-077 | Panero for Windows (page `win-decisions`): everything in the first version, clouds through the providers' own folders, phones, Windows' own question for administrator rights, only an installer | active; adds to D-015, D-019, D-020 and D-022 |
 
 ## D-001 — Base on Krusader v2.8.1 (Qt5/KF5) (2026-11-17, accepted)
 
@@ -2778,3 +2780,51 @@ later. The notes:
 - **T4:** after Undo or Ctrl+Z the same short message says what happened: "2 items
   restored from the Trash", "Undone: Move". Only when it worked; an undo that fails
   shows its error alone.
+
+## D-076 — 0.5.0~rc.2 accepted; 0.5.0 pushed, not released (2026-12-25, owner)
+
+The page `v050-rc2`: all three pictures accepted, T1 to T3 work. **N1 (a)** Panero chosen
+again in the menu opens a second window. **R1 (a)** "OK: merge, push and release 0.5.0".
+Then, in the chat, the owner changed the last part: "the 0.5.0 is done. we can skip
+releasing it. you can finish and push the 0.5.0, and after that work on the windows
+version. When the windows works, we release together the linux and windows."
+
+- **0.5.0** is the program of rc.2 with its version number: merged into `main`, tagged
+  `v0.5.0`, pushed. No release on GitHub. The owner uses its package.
+- **The next public release is 0.5.1, for Linux and Windows on the same day.** Its notes
+  say what is new since 0.4.0, because 0.5.0 had no release.
+- A serious fault in the meantime (files lost, a crash) is no reason to wait: then Linux
+  gets the next number at once, if the owner says so.
+- After the push: the old branches on GitHub are deleted and the archive tags pushed
+  (R2 of `v050-rc1`). The issues 17 and 27 wait for the release (R3: "after the
+  release").
+
+## D-077 — Panero for Windows: what the first version has (2026-12-25, owner)
+
+The page `win-decisions` (its options and reasons: `dev/pages/win-decisions.json`).
+Against the recommendation: W6, W12 and W13.
+
+- **W1 (a) Everything**, the file manager and all four tools. **W2 (a)** Panero's look with
+  Windows' icons for files, folders and drives, and Windows' title bar. **W3 (a)** Windows
+  11, tested there; Windows 10 as far as it goes.
+- **W4 (a) Clouds** are the folders of the programs the user has (OneDrive, Google Drive,
+  Dropbox …), as D-020 says: Panero signs in nowhere. **W5 (a)** no Cloud button on the
+  toolbar.
+- **W6 (b) Phones now**, not later. The owner: "I will leave another smartphone connected
+  and tested once in vm by me."
+- **W7 (a)** shared folders only, no SFTP for now.
+- **W8 (a)** Photos and PDF print with Panero's page; the printer's own settings are behind
+  a button.
+- **W9 (a)** F3 and F4 open Panero Text. **W10 (a)** Panero offers its tools under Open
+  with, the user chooses; a button opens Windows' settings. **W11 (a)** "Open in Panero" in
+  Explorer's menu for folders and drives, a tick in the installer.
+- **W12 (b) Windows' own question** (Do you want to allow…) for files that only an
+  administrator may change. It needs a small program with administrator rights; it does
+  as little as possible and is reviewed on its own.
+- **W13 (b) Only the installer**, no ZIP to run without installing. (CI may still make the
+  folder it tests.)
+- **W14 (a)** the first release without a signature, then SignPath is asked. **W15 (a)**
+  people download a newer version themselves.
+- **W16 (a) Tests** in the owner's virtual machine and on GitHub's Windows computers. The
+  owner sets the access up once more.
+- **W17 (a)** one test build with everything, `0.5.1~dev.1`, then 0.5.1 for both.

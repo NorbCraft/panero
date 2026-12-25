@@ -32,7 +32,7 @@ something. The reasons are in `dev/DECISIONS.md`, the work day by day in
 | 28 | Photo work, the Cloud button (D-064, D-065) | 2026-12-19 to 21 | `feature/p28-photos`, `p28-photo-work` | `e76978d47` | `v0.9.0-dev.1` |
 | 29 | Fill & Sign, Trim, tabs (D-066) | 2026-12-21 to 22 | `feature/p29-trim`, `p29-work` | `e76978d47` | `v0.10.0-dev.1` |
 | 30, 31 | Files, phones, Panero Text (D-067, D-068) | 2026-12-22 | `feature/p30-files`, `p30-work` | `e76978d47` | `v0.11.0-dev.1`, `v0.12.0-dev.1` |
-| after 31 | The full review and its 182 findings (D-069 to D-074) | 2026-12-22 to 25 | `feature/fixes-0.12-dev2` | not yet | `v0.12.0-dev.2`, `dev.3`, `v0.5.0-rc.1` |
+| after 31 | The full review and its 182 findings (D-069 to D-074) | 2026-12-22 to 25 | `feature/fixes-0.12-dev2` | the merge commit of `v0.5.0` | `v0.12.0-dev.2`, `dev.3`, `v0.5.0-rc.1`, `rc.2`, `v0.5.0` |
 
 Test builds up to 0.12.0~dev.3 have higher numbers than the release after them, 0.5.0
 (D-073).

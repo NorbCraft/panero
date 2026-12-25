@@ -21,14 +21,11 @@ development build) is in `dev/archive/PLAN-history.md`.
   check), the test build **0.12.0~dev.1** (local tag `v0.12.0-dev.1` on
   the merge commit, `dist/panero_0.12.0~dev.1-1_amd64.deb`); nothing
   pushed. Work continues from `main`.
-- **Now, `feature/fixes-0.12-dev2`** (from `main`): the fixes of the owner's
-  0.12.0~dev.1 test (D-069), of the full review of 0.12.0~dev.2
-  (`dev/REVIEW-2026-12-0.12-dev2.md`, 182 findings; D-070 to D-072), of the
-  owner's tests of 0.12.0~dev.3 (D-074) and 0.5.0~rc.1 (D-075) and of a second
-  review. It is the test build **0.5.0~rc.2** (2026-12-25; local tag `v0.5.0-rc.2`),
-  which waits for the owner's check on the page `v050-rc2` (Priorities 2). **Nothing of
-  this branch is merged, pushed or released before the owner says so there.** After
-  it: Windows.
+- **Now, Windows** (D-077), on `feature/windows-0.5.1` from `main`: Priorities 2b.
+- **0.5.0 is done** (2026-12-25, D-076): the fixes of the owner's tests, of the full
+  review of 0.12.0~dev.2 (`dev/REVIEW-2026-12-0.12-dev2.md`, 182 findings; D-069 to D-075)
+  and of a second review, merged into `main` and pushed, tag `v0.5.0`, **no release on
+  GitHub**. The next public release is 0.5.1, for Linux and Windows together.
 - **Before that, `feature/p30-work`** (2026-12-22), made from
   `feature/p29-work`. The owner tested `0.10.0~dev.1` (D-066): Phase 29
   is done; the fixes (tabs in Panero PDF, Fill & Sign beside Pages,
@@ -188,25 +185,19 @@ development build) is in `dev/archive/PLAN-history.md`.
    - [x] **0.5.0~rc.2** (D-075): New Window for a desktop that read the menu entry
          before the update, Panero in front after a double click on a photo, the
          message after Undo. Numbers of the checks in `dev/LOG.md`.
-   - [ ] **The owner's test of 0.5.0~rc.2**, page `v050-rc2`:
-         https://claude.ai/artifact/G8ffCxaEwLNprLCFTYLUxV (db doc `tests/v050-rc2`). N1 Panero chosen again in the menu;
-         R1 merge, push and release.
-   - [ ] **The release**, only after the OK to R1, in this order:
-         1. The owner's notes, if any. Then `CMakeLists.txt` 0.5.0, the metainfo
-            (`0.5.0`, no `type`), `debian/changelog` (`0.5.0-1`), the date in
-            both; the package once more with `build-deb.sh` and `test-deb.sh`.
-         2. `git switch main && git merge --no-ff feature/fixes-0.12-dev2`, the last
-            row of `dev/HISTORY.md`, tag `v0.5.0` (annotated).
-         3. `git push origin main v0.5.0`; wait for CI (`ci.yml` and, on `main`,
-            `windows.yml`: the first real Windows build since November; a fault
-            there does not hold the Linux release).
-         4. Actions › Release by hand with the tag, first without "publish", then
-            with it, without Windows and AppImage. Look at the published files.
-         5. R2 and R3 as answered on `v050-rc1` (the list: `git ls-remote --heads origin`; 45 of 47
-            are in `main`, two are the tags `archive/backports` and
-            `archive/image-viewer-plan`).
-   - [ ] **Then:** Windows (0.5.1 for both systems, D-073) with the answers of
-         `win-decisions`; and the proposal for a cloud icon in the system tray
+   - [x] **The owner's test of 0.5.0~rc.2** (D-076), page `v050-rc2`:
+         https://claude.ai/artifact/G8ffCxaEwLNprLCFTYLUxV (db doc `tests/v050-rc2`).
+         Everything accepted.
+   - [x] **0.5.0:** version, package, merge into `main`, tag, push. Not released.
+   - [ ] **The release, 0.5.1 for both systems**, only after the owner's OK to the Windows
+         test build:
+         1. `CMakeLists.txt`, the metainfo, `debian/changelog`, What's New, and
+            `dev/release-notes/v0.5.0.md` becomes `v0.5.1.md` (new since 0.4.0). The
+            README's note under "Installing" goes.
+         2. Actions › Release by hand with the tag, with "windows", first without
+            "publish", then with it. Look at the published files.
+         3. Close the issues 17 and 27 (D-075, R3).
+   - [ ] **Later:** the proposal for a cloud icon in the system tray
          (`dev/IMPROVEMENTS.md`, "Ideas"; a page with options, nothing built).
 
    Where the fix should differ from the review's suggestion: a kept cloud
@@ -217,6 +208,26 @@ development build) is in `dev/archive/PLAN-history.md`.
    owner's computer (`work-*/scripts`).
    Phases 25A–29 are accepted (D-064–D-066). Phase 31 was the last phase
    of the master plan.
+   **2b. Now: Panero for Windows** (D-077), branch `feature/windows-0.5.1` from `main`.
+   What is known: `dev/IMPROVEMENTS.md`, "What a Windows round needs", and
+   `dev/windows/README.md`. Every fault gets a test that fails first; Linux keeps working
+   (the window suite before the test build). In parts:
+   - [ ] **Part 1, the base:** the pushed `main` builds and its tests pass on GitHub's
+         Windows, with PDF, Player and Text on; the old KF5 packages in a safe place; the
+         package takes the tools, `qpdf` and their libraries; only the installer. The faults
+         seen in Wine: saving (error 32), Replace Original, paths, the Recycle Bin in What
+         Takes Space and duplicates, the tests that ask for the rights of Linux.
+   - [ ] **Part 2, in Windows:** one Panero without D-Bus, a second window as on Linux;
+         "Open with" for the tools and the button to Windows' settings; "Open in Panero"
+         in Explorer; unsaved work at a log-out; no Cloud button.
+   - [ ] **Part 3, the tools:** Trim's helper process, printing with Panero's page and the
+         printer's own settings, saving and Undo with the Recycle Bin.
+   - [ ] **Part 4, phones** (Windows Portable Devices).
+   - [ ] **Part 5, files of an administrator:** Windows' own question; the small helper is
+         reviewed on its own.
+   - [ ] **Part 6:** everything in the owner's virtual machine and in GitHub's Windows,
+         `0.5.1~dev.1` as an installer and a `.deb`, a page for the owner.
+
 3. **Then fixes only** (the owner, 2026-12-22): the review's and the
    owner's, then the next release from `main`, and the short list in
    `dev/IMPROVEMENTS.md` ("Still open after the tool family"). The Qt 6
@@ -228,25 +239,14 @@ development build) is in `dev/archive/PLAN-history.md`.
 Done: 0.2.0, the redesigned image viewer, and 0.3.0, the editor
 (Phase 21, V0–V6).
 
-**The next session's prompt** (after the owner submitted `v050-rc2`; model
-Opus 5.6, effort extra-high):
+**The next session's prompt** (model Opus 5.6, effort extra-high):
 
-> Continue Panero on feature/fixes-0.12-dev2. Read AGENTS.md, dev/PLAN.md
-> (Priorities 2, "The release"), D-073 to D-075 in dev/DECISIONS.md and the last
-> entry of dev/LOG.md first. I submitted the page v050-rc2 (its address and the db
-> doc are in dev/PLAN.md). Read it and record my answers. My answer to R1 says what
-> you may do: with (a) repair what I noted, then merge into main, push and release
-> 0.5.0 in the order that dev/PLAN.md gives; then the old branches and the two issues
-> as I answered on v050-rc1 (D-075). If something
-> is not clear or a check fails, stop and ask me before the push. When the release is
-> out, look at its page and its files and tell me.
-
-> For Windows, in a session of its own after the release: read
-> dev/IMPROVEMENTS.md ("What a Windows round needs"), dev/windows/README.md and my
-> answers on the page win-decisions. Record them as a decision, make the plan in
-> parts, and build what I chose for 0.5.1. Develop with dev/windows/cross-check.sh and
-> wine-check.sh; what needs a real Windows as I answered in W16. Give me one test build
-> with a page.
+> Continue Panero for Windows on feature/windows-0.5.1. Read AGENTS.md, dev/PLAN.md
+> (Priorities 2b), D-076 and D-077 in dev/DECISIONS.md, "What a Windows round needs" in
+> dev/IMPROVEMENTS.md, dev/windows/README.md and the last entry of dev/LOG.md first. Go on
+> with the first part that is not ticked. Develop with dev/windows/cross-check.sh and
+> wine-check.sh, then in my virtual machine and on GitHub's Windows computers. Give me one
+> test build, 0.5.1~dev.1, with a page. Release nothing.
 
 ## Master plan: the tool family (phases 25–31, D-055–D-057)
 

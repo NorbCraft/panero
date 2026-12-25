@@ -4392,3 +4392,6 @@ One entry for the work on all parts; what was decided on the way is in D-072.
   - The owner's page: https://claude.ai/artifact/G8ffCxaEwLNprLCFTYLUxV. The page test
     counted only the pictures of a gallery, and so none here ("0 of 0" passed); it
     counts those of the rows too.
+- **2026-12-25, evening: 0.5.0 is done** (D-076). The owner accepted 0.5.0~rc.2 and
+  answered the page for Windows (D-077). 0.5.0 is merged into `main`, tagged and pushed,
+  without a release; the next public one is 0.5.1 for Linux and Windows together.

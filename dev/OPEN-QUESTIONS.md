@@ -5,16 +5,19 @@ bottom section.
 
 ## Open
 
-- **0.5.0~rc.2 test and the OK for the release (asked 2026-12-25):** page `v050-rc2`,
-  https://claude.ai/artifact/G8ffCxaEwLNprLCFTYLUxV (db doc `tests/v050-rc2`): pictures P1 to P3, tries T1 to T3, N1 (Panero
-  chosen again in the menu) and R1 (merge, push, release).
-- **Panero for Windows (asked 2026-12-25):** 17 decisions, page `win-decisions`,
-  https://claude.ai/artifact/AGq1YiV2uuXCLFpHwXGPPr (db doc
-  `tests/win-decisions`). The recommended answers are ticked; they count once the
-  owner has submitted the page. The owner answers it later (2026-12-25).
 - **0.4.0~dev.2 test (asked 2026-12-03):** checks S1–D1 and N1 on
   https://claude.ai/artifact/Awj2cGJ91zv9N4RMtL4CBN (db doc
   `decisions/beta-dev2-test`). (dev.1 was answered: D-046.)
+
+## Resolved (0.5.0~rc.2 and Windows, answered 2026-12-25, D-076 and D-077)
+
+- **0.5.0~rc.2 test, page `v050-rc2`** (https://claude.ai/artifact/G8ffCxaEwLNprLCFTYLUxV,
+  db doc `tests/v050-rc2`): everything accepted, N1 (a), R1 (a); in the chat: push 0.5.0
+  without a release, then Windows, then both together.
+- **Panero for Windows, page `win-decisions`**
+  (https://claude.ai/artifact/AGq1YiV2uuXCLFpHwXGPPr, db doc `tests/win-decisions`): as
+  recommended, except W6 (b) phones now, W12 (b) Windows' own question for administrator
+  rights, W13 (b) only the installer.
 
 ## Resolved (0.5.0~rc.1, answered 2026-12-25, D-075)
 
