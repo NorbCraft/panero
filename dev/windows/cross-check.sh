@@ -35,6 +35,7 @@ set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE BOTH)
 set(ENV{PKG_CONFIG_LIBDIR} /w/sysroot/ucrt64/lib/pkgconfig:/w/sysroot/ucrt64/share/pkgconfig)
 set(ENV{PKG_CONFIG_SYSROOT_DIR} /w/sysroot)
 C
+[ -f "$W/sysroot/ucrt64/share/qt5/plugins/imageformats/kimg_heif.dll" ] || PANERO_KF5_CACHE="$W/packages" "$ROOT/dev/windows/kimageformats.sh" fetch
 cat > "$W/inside.sh" <<'I'
 set -uo pipefail
 export HOME=/w/home; mkdir -p "$HOME" /w/build /w/sysroot/include # (pkg-config names that one)
@@ -56,10 +57,13 @@ extern "C" void __once_proxy() { std::__once_call(); }
 R
 cmp -s /w/runtime.new /w/atexit.cpp || { mv /w/runtime.new /w/atexit.cpp; rm -f /w/atexit.o; find /w/build -name '*.exe' -path '*bin*' -delete; find /w/build -name '*.dll' -path '*build*' -delete; }
 [ -e /w/atexit.o ] || x86_64-w64-mingw32ucrt-g++ -c /w/atexit.cpp -o /w/atexit.o
+libs="/w/atexit.o -lkernel32 -luser32 -lgdi32 -lwinspool -lshell32 -lole32 -loleaut32 -luuid -lcomdlg32 -ladvapi32"
+[ -f /w/sysroot/ucrt64/share/qt5/plugins/imageformats/kimg_heif.dll ] || PANERO_KF5_CACHE=/w/packages /src/dev/windows/kimageformats.sh \
+  build /w/sysroot/ucrt64 -DCMAKE_TOOLCHAIN_FILE=/w/toolchain.cmake "-DCMAKE_CXX_STANDARD_LIBRARIES=$libs" || exit 1
 cd /w/build
 cmake -S /src -B . -G Ninja -DCMAKE_TOOLCHAIN_FILE=/w/toolchain.cmake -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON \
   -DTURBOJPEG_STATIC_LIBRARY=/w/sysroot/ucrt64/lib/libturbojpeg.dll.a \
-  "-DCMAKE_CXX_STANDARD_LIBRARIES=/w/atexit.o -lkernel32 -luser32 -lgdi32 -lwinspool -lshell32 -lole32 -loleaut32 -luuid -lcomdlg32 -ladvapi32" "$@" > /w/configure.log 2>&1 \
+  "-DCMAKE_CXX_STANDARD_LIBRARIES=$libs" "$@" > /w/configure.log 2>&1 \
   || { tail -30 /w/configure.log; echo "cmake stopped: build/windows-check/configure.log"; exit 1; }
 ninja -k 0 -j "${JOBS:-8}" > /w/build.log 2>&1; echo "ninja ended with $?"
 I

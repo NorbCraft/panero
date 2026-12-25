@@ -73,6 +73,7 @@ jobs:
             qt5-multimedia:p qt5-declarative:p
             gettext-tools:p zlib:p bzip2:p xz:p dbus:p
             exiv2:p libjpeg-turbo:p libraw:p libheif:p
+            libavif:p libjxl:p openexr:p
             poppler-qt5:p poppler-data:p qpdf:p mpv:p ffmpeg:p
 
       # MSYS2 has these KDE files only as old ones: a copy here means a build does not
@@ -81,7 +82,8 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .kf5-packages
-          key: kf5-${{ hashFiles('dev/windows/kf5-packages.sha256') }}
+          key: kf5-${{ hashFiles('dev/windows/kf5-packages.sha256', 'dev/windows/kimageformats.sh') }}
+          restore-keys: kf5-
 
       - name: What the compiler made before
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -92,6 +94,10 @@ jobs:
 
       - name: Install pinned KDE Frameworks 5
         run: dev/windows/install-kf5.sh
+
+      # HEIC (iPhone), AVIF, JPEG XL, RAW …: from KDE's source, MSYS2's file is too old
+      - name: Build KDE's picture formats
+        run: dev/windows/kimageformats.sh build "$MINGW_PREFIX" -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
 
       - name: Configure
         run: >

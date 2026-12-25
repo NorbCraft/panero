@@ -56,6 +56,7 @@ bundled assets and runtime dependencies is in
 | Win11 icon theme (Linux package, an icon option) | not in the source tree; commit and SHA-256 pinned in `dev/icons/win11.sha256` | GPL-3.0 (see note 6) | yeyushengfan258 and contributors |
 | Inter typeface (Linux package: Regular, Italic, SemiBold, Bold, unchanged; Panero's application font) | not in the source tree; release and SHA-256 pinned in `dev/fonts/inter.sha256` | SIL Open Font License 1.1 (see note 6) | The Inter Project Authors (Rasmus Andersson) |
 | 7-Zip (Windows ZIP and installer only: `7z.exe`, `7z.dll`, unmodified official release) | not in the source tree; version and SHA-256 pinned in `dev/windows/package.sh` | GNU LGPL 2.1 or later, the unRAR restriction for some code, BSD 2-/3-clause for some code (`dev/windows/7-Zip/`, see note 5) | Igor Pavlov |
+| Libraries of the Windows installer (Qt, KDE Frameworks, mpv, FFmpeg …: MSYS2's builds, unchanged; KDE's picture formats, built by `dev/windows/kimageformats.sh` from KDE's source, unchanged) | not in the source tree | each one with version, licence and the address of its source in `licenses/LIBRARIES.txt` of the installed folder | their authors |
 
 Notes:
 

@@ -24,7 +24,7 @@ import urllib.request
 MIRROR = "https://repo.msys2.org/mingw/ucrt64"
 PRE = "mingw-w64-ucrt-x86_64-"
 WANTED = """qt5-base qt5-svg qt5-tools qt5-winextras qt5-imageformats qt5-multimedia zlib bzip2 xz dbus
-gettext-runtime exiv2 libjpeg-turbo libraw libheif mpv ffmpeg qpdf poppler-qt5""".split()
+gettext-runtime exiv2 libjpeg-turbo libraw libheif libavif libjxl openexr mpv ffmpeg qpdf poppler-qt5""".split()
 RUN = "taglib ebook-tools libgcc libstdc++ libgomp libatomic libquadmath libwinpthread qt5-speech qt5-declarative editorconfig-core-c".split()
 NOT = re.compile(r"^(cc|cc-libs|gcc|gcc-libs|crt.*|headers.*|winpthreads.*|libwinpthread.*|binutils|python.*|perl|tcl|tk|cmake|ninja|clang.*|llvm.*)$")
 

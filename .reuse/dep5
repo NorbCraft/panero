@@ -71,6 +71,12 @@ Copyright: 2026 Panero contributors
 License: GPL-2.0-or-later
 Comment: Original Panero application icon; see dev/ICON-PROVENANCE.md
 
+Files: dev/windows/test-files/*
+Copyright: 2026 Panero contributors
+License: GPL-2.0-or-later
+Comment: Four coloured quarters as a HEIC photo, an AVIF photo and a video, made with
+ heif-enc, avifenc and ffmpeg for the window tests on Windows.
+
 Files: dev/windows/screenshots/*
 Copyright: 2026 Panero contributors
 License: GPL-2.0-or-later

@@ -50,6 +50,10 @@ cp -r "$stage/lib/panero/plugins/tools" "$out/plugins/"
 for t in pdf player text; do
     [ -f "$out/plugins/tools/panero_$t.dll" ] || { echo "missing tool: $t" >&2; exit 1; }
 done
+# what filetypes.txt promises for Photos, besides Qt's own formats (kimageformats.sh)
+for f in heif avif jxl raw psd xcf qoi exr; do
+    [ -f "$out/plugins/imageformats/kimg_$f.dll" ] || { echo "missing picture format: $f" >&2; exit 1; }
+done
 # Panero's own KIO workers (krarc: browse archives; mtp: phones)
 find "$stage" -iname 'kio_krarc.dll' -o -iname 'krarc.dll' -o -iname 'mtp.dll' | while read -r f; do
     cp "$f" "$out/plugins/kf5/kio/"
@@ -96,8 +100,8 @@ while [ "$changed" = 1 ]; do
     done < <(find "$out" -iname '*.exe' -o -iname '*.dll')
 done
 
-# 7-Zip for Pack / Unpack and archive browsing (zip, 7z, rar, gzip, bzip2, xz;
-# Windows' own tar.exe does the tar family): the official x64 release at a
+# 7-Zip for Pack / Unpack and archive browsing (zip, 7z, rar, the tar family, gzip,
+# bzip2, xz): the official x64 release at a
 # pinned version, checked by SHA-256. 7z.exe and 7z.dll go to "7-Zip", where
 # Panero looks first (KrArcBaseManager::findExecutable). Licence: GNU LGPL with
 # the unRAR restriction (License.txt).
@@ -123,7 +127,8 @@ cp "$here/README-installed.txt" "$out/README.txt"
 mkdir -p "$out/licenses/libraries"
 find "$out" -iname '*.dll' -o -iname '*.exe' | sed 's|.*/||' | sort -u > "$build/shipped.txt"
 {
-    echo "The libraries in this folder are MSYS2's builds (https://www.msys2.org/), unchanged."
+    echo "The libraries in this folder are MSYS2's builds (https://www.msys2.org/), unchanged;"
+    echo "KDE's picture formats (kimageformats) are built by Panero from KDE's source."
     echo "Each line: package, version, licence, home page, source code."
     echo "The licence texts are in the folder \"libraries\". FFmpeg is under the GNU GPL version 3"
     echo "or later, so this folder as a whole is, too; Panero alone is under version 2 or later."
@@ -140,6 +145,11 @@ find "$out" -iname '*.dll' -o -iname '*.exe' | sed 's|.*/||' | sort -u > "$build
         [ -d "$P/share/licenses/$short" ] && cp -r "$P/share/licenses/$short" "$out/licenses/libraries/"
         true
     done
+    # built by kimageformats.sh, unchanged as well
+    kimg=$(sed -n 's/^version=//p' "$here/kimageformats.sh")
+    printf 'kimageformats\t%s\tLGPL-2.0-or-later AND LGPL-2.1-or-later\thttps://community.kde.org/Frameworks\thttps://download.kde.org/Attic/frameworks/%s/kimageformats-%s.tar.xz\n' \
+        "$kimg" "${kimg%.*}" "$kimg"
+    cp -r "$P/share/licenses/kimageformats" "$out/licenses/libraries/"
 } > "$out/licenses/LIBRARIES.txt"
 [ "$(grep -c 'repo.msys2.org' "$out/licenses/LIBRARIES.txt")" -gt 100 ] || { echo "the list of libraries is incomplete" >&2; exit 1; }
 
