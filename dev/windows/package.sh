@@ -50,8 +50,8 @@ cp -r "$stage/lib/panero/plugins/tools" "$out/plugins/"
 for t in pdf player text; do
     [ -f "$out/plugins/tools/panero_$t.dll" ] || { echo "missing tool: $t" >&2; exit 1; }
 done
-# Panero's own KIO worker (krarc: browse archives)
-find "$stage" -iname 'kio_krarc.dll' -o -iname 'krarc.dll' | while read -r f; do
+# Panero's own KIO workers (krarc: browse archives; mtp: phones)
+find "$stage" -iname 'kio_krarc.dll' -o -iname 'krarc.dll' -o -iname 'mtp.dll' | while read -r f; do
     cp "$f" "$out/plugins/kf5/kio/"
 done
 find "$out/plugins" -name '*.dll.a' -delete

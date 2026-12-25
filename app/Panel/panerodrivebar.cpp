@@ -73,6 +73,7 @@
 #ifndef Q_OS_WIN
 #include "../Cloud/panerocloud.h"
 #else
+#include "../windows/phone/panerophonewpd.h"
 #include "panerowinshell.h"
 #include "panerowinshellmenu.h"
 #include <QInputDialog>
@@ -302,7 +303,8 @@ void PaneroDrives::refresh()
         // icons only in the GUI thread (QIcon/QPixmap are not thread-safe),
         // the ones Explorer shows for each drive
         for (PaneroDrive &d : found)
-            d.icon = PaneroWinShell::driveIcon(d.url.toLocalFile());
+            d.icon = d.kind == PaneroDrive::Phone ? Icon(QStringLiteral("smartphone"), Icon(QStringLiteral("phone")))
+                                                  : PaneroWinShell::driveIcon(d.url.toLocalFile());
         // Total Commander's network button
         PaneroDrive net;
         net.kind = PaneroDrive::NetworkPlaces;
@@ -335,6 +337,17 @@ void PaneroDrives::refresh()
             d.toolTip = root;
             if (v.isReady() && v.bytesTotal() > 0)
                 d.toolTip += QLatin1Char('\n') + i18n("%1 free of %2", formatSize(v.bytesAvailable()), formatSize(v.bytesTotal()));
+            result << d;
+        }
+        // Phones and cameras, as Explorer shows them under This PC (D-077 W6)
+        for (const auto &phone : PaneroPhoneWpd::phones()) {
+            PaneroDrive d;
+            d.kind = PaneroDrive::Phone;
+            d.id = QStringLiteral("phone:") + phone.id;
+            d.label = phone.name;
+            d.protocol = QStringLiteral("mtp");
+            d.removable = true;
+            d.toolTip = i18n("%1\nPhone: unlock it and choose \"File transfer\" on the phone", phone.name);
             result << d;
         }
         return result;
@@ -711,9 +724,11 @@ void PaneroDrives::scanGvfsPhones()
 void PaneroDrives::resolvePhone(const PaneroDrive &phone, QObject *context, const std::function<void(const QUrl &)> &done)
 {
 #ifdef Q_OS_WIN
-    Q_UNUSED(phone)
     Q_UNUSED(context)
-    done(QUrl()); // phones are not detected on Windows (Explorer shows them)
+    QUrl url; // (what is wrong when it is locked, the panel's listing says)
+    url.setScheme(QStringLiteral("mtp"));
+    url.setPath(QLatin1Char('/') + phone.label + QLatin1Char('/'));
+    done(url);
 #else
     const bool iphone = phone.protocol == QLatin1String("afc");
     const QString name = phone.label;

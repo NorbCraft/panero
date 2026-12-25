@@ -57,6 +57,8 @@ if(WIN32)
     target_sources(Panel PRIVATE panerowinshellmenu.cpp)
     # shell icons: system image list (ImageList_GetIcon)
     target_link_libraries(Panel comctl32 ole32 shell32 uuid)
+    # phones among the drives (D-077 W6)
+    target_link_libraries(Panel PaneroPhoneWpd)
 endif()
 
 # port-ready code (D-056): Panero's own files build without removed Qt 5/KF5 API

@@ -1,0 +1,23 @@
+{
+    "KDE-KIO-Protocols": {
+        "mtp": {
+            "Class": ":local",
+            "Icon": "smartphone",
+            "copyFromFile": true,
+            "copyToFile": true,
+            "deleting": true,
+            "exec": "kf5/kio/mtp",
+            "input": "none",
+            "linking": false,
+            "listing": ["Name", "Type", "Size", "Date"],
+            "makedir": true,
+            "maxInstances": 2,
+            "moving": true,
+            "output": "filesystem",
+            "protocol": "mtp",
+            "reading": true,
+            "source": true,
+            "writing": true
+        }
+    }
+}
