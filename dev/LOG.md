@@ -4395,3 +4395,22 @@ One entry for the work on all parts; what was decided on the way is in D-072.
 - **2026-12-25, evening: 0.5.0 is done** (D-076). The owner accepted 0.5.0~rc.2 and
   answered the page for Windows (D-077). 0.5.0 is merged into `main`, tagged and pushed,
   without a release; the next public one is 0.5.1 for Linux and Windows together.
+- **2026-12-25, night: Panero for Windows, Parts 1 to 5** (D-077, D-078), on
+  `feature/windows-0.5.1`. What was built is in `dev/PLAN.md`, Priorities 2b, and
+  `dev/windows/README.md`. Learned on the way:
+  - **Wine shows more than a compiler does.** Pictures of the program there found: Enter on
+    a file opened KDE's empty "Open With" window (KDE knows no programs on Windows, now
+    `PaneroWinOpen`); the toolbar had Breeze's icons, and dark ones on dark in the dark
+    appearance (Panero's line icons were a symbolic link, now two ready layers); files and
+    folders without Windows' icons although D-077 W2 says so; Restart did not start
+    again; Send by E-mail knew no mail program (now Simple MAPI, `PaneroMapi`); settings
+    could not be imported (now `PaneroRestart`).
+  - **GitHub's Windows found what Wine cannot:** Windows does not report a stopped file
+    operation as stopped. Most other failures there were the tests: a file's date needs
+    write access, `convert.exe` is Windows' disk tool, MSYS2's shell gives an administrator's
+    process rights past every file's own, and `ctest` waits for a D-Bus daemon that a test
+    starts. A test writes its messages only with `QT_FORCE_STDERR_LOGGING=1`.
+  - A push stops the run of the push before: let the window tests end first. With
+    `folder_from` they run alone, on an earlier run's folder.
+  - The installer passes its 44 checks on GitHub's Windows (install, start, again,
+    "Open with", Explorer's menu, uninstall with nothing left).
