@@ -119,6 +119,9 @@ bool KrServices::fileToStringList(QFile *file, QStringList& target, bool keepEmp
 
 QString KrServices::quote(const QString& name)
 {
+#ifdef Q_OS_WIN
+    return KShell::quoteArg(name); // for cmd.exe, which knows only double quotes
+#endif
     // (between single quotes the shell reads nothing as a command; double quotes let `…` run)
     QString quoted = name;
     return QLatin1Char('\'') + quoted.replace(QLatin1Char('\''), QLatin1String("'\\''")) + QLatin1Char('\'');

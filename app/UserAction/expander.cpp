@@ -7,6 +7,7 @@
 */
 
 #include "expander.h"
+#include "panerocommand.h"
 
 #include "../krusader.h"
 #include "../krusaderview.h"
@@ -83,7 +84,7 @@ QStringList exp_placeholder::fileList(const KrPanel* const panel, const QString&
         items.clear();
         // parse everything to a single qstring
         foreach(const QUrl &url, list) {
-            items.push_back(useUrl ? url.url() : url.path());
+            items.push_back(useUrl ? url.url() : PaneroCommand::pathOf(url));
         }
     }
 
@@ -252,7 +253,14 @@ TagString exp_Path::expFunc(const KrPanel* panel, const QStringList& parameter, 
     if (useUrl)
         result = panel->func->files()->currentDirectory().url() + '/';
     else
-        result = panel->func->files()->currentDirectory().path() + '/';
+        result = PaneroCommand::pathOf(panel->func->files()->currentDirectory()) + '/';
+#ifdef Q_OS_WIN
+    if (!useUrl && panel->func->files()->currentDirectory().isLocalFile()) {
+        result.chop(1);
+        if (!result.endsWith('\\')) // ("C:\" has it)
+            result += '\\';
+    }
+#endif
 
     if (parameter.count() > 0 && parameter[0].toLower() == "no")    // don't escape spaces
         return TagString(result);
@@ -326,7 +334,7 @@ TagString exp_Current::expFunc(const KrPanel* panel, const QStringList& paramete
         result = item;
     else {
         const QUrl url = panel->func->files()->getUrl(item);
-        result = useUrl ? url.url() : url.path();
+        result = useUrl ? url.url() : PaneroCommand::pathOf(url);
     }
 
     const bool escapeSpaces = parameter.count() < 2 || parameter[1].toLower() != "no";

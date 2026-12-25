@@ -1,5 +1,6 @@
 set(UserAction_SRCS
     kraction.cpp
+    panerocommand.cpp
     expander.cpp
     useractionpopupmenu.cpp
     kractionbase.cpp

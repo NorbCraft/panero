@@ -41,6 +41,7 @@
 #include <KParts/ReadOnlyPart>
 
 #include "expander.h"
+#include "panerocommand.h"
 #include "useraction.h"
 #include "../GUI/terminaldock.h"
 #include "../krglobal.h"
@@ -262,24 +263,30 @@ void KrActionProc::start(QStringList cmdLineList)
         }
     }
 
-    if (_action->execType() == KrAction::RunInTE
+    KrActionBase::ExecType execType = _action->execType();
+#ifdef Q_OS_WIN
+    // (no embedded terminal there; a setting from a Linux computer may say so)
+    if (execType == KrAction::RunInTE)
+        execType = KrAction::Terminal;
+#endif
+    if (execType == KrAction::RunInTE
             && (! MAIN_VIEW->terminalDock()->initialise())) {
         PaneroMessage::error(nullptr, i18n("Embedded terminal emulator does not work, using output collection instead."));
     }
 
-    for (QStringList::Iterator it = cmdLineList.begin(); it != cmdLineList.end(); ++it) {
-        if (! cmd.isEmpty())
-            cmd += " ; "; //TODO make this separator configurable (users may want && or ||)
-        //TODO: read header fom config or action-properties and place it on top of each command
-        if (cmdLineList.count() > 1)
-            cmd += "echo --------------------------------------- ; ";
-        cmd += *it;
-    }
-
     // make sure the command gets executed in the right directory
-    cmd = "(cd " + KrServices::quote(workingDir) + " && (" + cmd + "))";
+    cmd = PaneroCommand::inFolder(cmdLineList, workingDir);
 
-    if (_action->execType() == KrAction::RunInTE
+#ifdef Q_OS_WIN
+    if (execType == KrAction::Terminal) { // a window of cmd.exe, in the terminal the user chose in Windows
+        if (!PaneroCommand::startInConsole(cmd))
+            PaneroMessage::error(nullptr, i18n("Error executing %1.", cmdLineList.join(QStringLiteral(" & "))));
+        deleteLater();
+        return;
+    }
+#endif
+
+    if (execType == KrAction::RunInTE
         && MAIN_VIEW->terminalDock()->isInitialised()) {  //send the commandline contents to the terminal emulator
             if (!_action->user().isEmpty()) {
                 // "-t" is necessary that kdesu displays the terminal-output of the command
@@ -296,11 +303,15 @@ void KrActionProc::start(QStringList cmdLineList)
     else { // will start a new process
         _proc = new KProcess(this);
         _proc->clearProgram(); // this clears the arglist too
+#ifdef Q_OS_WIN
+        _proc->setWorkingDirectory(QDir::tempPath()); // (the command itself goes to the folder; it can be a shared one)
+#else
         _proc->setWorkingDirectory(workingDir);
+#endif
         connect(_proc, QOverload<int, QProcess::ExitStatus>::of(&KProcess::finished), this, &KrActionProc::processExited);
 
-        if (_action->execType() == KrAction::Normal || _action->execType() == KrAction::Terminal) { // not collect output
-            if (_action->execType() == KrAction::Terminal) { // run in terminal
+        if (execType == KrAction::Normal || execType == KrAction::Terminal) { // not collect output
+            if (execType == KrAction::Terminal) { // run in terminal
                 KConfigGroup group(krConfig, "UserActions");
                 QString term = group.readEntry("Terminal", _UserActions_Terminal);
                 QStringList termArgs = KShell::splitArgs(term, KShell::TildeExpand);
@@ -329,7 +340,7 @@ void KrActionProc::start(QStringList cmdLineList)
         }
         else { // collect output
             bool separateStderr = false;
-            if (_action->execType() == KrAction::CollectOutputSeparateStderr)
+            if (execType == KrAction::CollectOutputSeparateStderr)
                 separateStderr = true;
             // Create an unparented top-level output dialog. It deletes itself when it's closed
             // (after that, `_output` must be checked before using it). `_output` is a QPointer,
@@ -367,17 +378,22 @@ void KrActionProc::processExited(int /*exitCode*/, QProcess::ExitStatus /*exitSt
     delete this; // banzai!!
 }
 
+void KrActionProc::kill()
+{
+    PaneroCommand::stop(_proc);
+}
+
 void KrActionProc::addStderr()
 {
     if (_output) {
-        _output->addStderr(QString::fromLocal8Bit(_proc->readAllStandardError().data()));
+        _output->addStderr(PaneroCommand::fromOutput(_proc->readAllStandardError()));
     }
 }
 
 void KrActionProc::addStdout()
 {
     if (_output) {
-        _output->addStdout(QString::fromLocal8Bit(_proc->readAllStandardOutput().data()));
+        _output->addStdout(PaneroCommand::fromOutput(_proc->readAllStandardOutput()));
     }
 }
 

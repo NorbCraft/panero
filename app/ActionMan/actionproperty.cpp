@@ -57,6 +57,13 @@ ActionProperty::ActionProperty(QWidget *parent, KrAction *action)
     connect(ButtonRemoveFile, &QToolButton::clicked, this, &ActionProperty::removeFile);
     connect(KeyButtonShortcut, &KKeySequenceWidget::keySequenceChanged, this, &ActionProperty::changedShortcut);
     // track modifications:
+#ifdef Q_OS_WIN
+    // (there is no embedded terminal and no kdesu)
+    radioTE->hide();
+    chkDifferentUser->hide();
+    leDifferentUser->hide();
+#endif
+
     connect(leDistinctName, &KLineEdit::textChanged, this, [=]() { setModified(true); });
     connect(leTitle, &KLineEdit::textChanged, this, [=]() {setModified(true); });
     connect(ButtonIcon, &KIconButton::iconChanged, this, [=]() {setModified(true); });

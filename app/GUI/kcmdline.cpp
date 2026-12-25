@@ -9,6 +9,7 @@
 #include "kcmdline.h"
 
 // QtCore
+#include <QRegularExpression>
 #include <QDir>
 #include <QStringList>
 #include <QUrl>
@@ -18,6 +19,7 @@
 #include <QFontDatabase>
 #include <QFontMetrics>
 #include <QImage>
+#include <QRegularExpression>
 // QtWidgets
 #include <QSizePolicy>
 #include <QGridLayout>
@@ -74,14 +76,15 @@ void CmdLineCombo::updateLineEditGeometry()
 
 void CmdLineCombo::doLayout()
 {
-    QString pathNameLabel = _path;
+    const QString path = QDir::toNativeSeparators(_path); // (Windows: C:\Letters)
+    QString pathNameLabel = path;
     QFontMetrics fm(_pathLabel->fontMetrics());
-    int textWidth = fm.horizontalAdvance(_path);
+    int textWidth = fm.horizontalAdvance(path);
     int maxWidth = (width() + _pathLabel->width()) * 2 / 5;
-    int letters = _path.length() / 2;
+    int letters = path.length() / 2;
 
     while (letters && textWidth > maxWidth) {
-        pathNameLabel = _path.left(letters) + "..." + _path.right(letters);
+        pathNameLabel = path.left(letters) + "..." + path.right(letters);
         letters--;
         textWidth = fm.horizontalAdvance(pathNameLabel);
     }
@@ -229,8 +232,20 @@ void KCMDLine::slotRun()
     // bugfix by aardvark: current editline is destroyed by addToHistory() in some cases
     cmdLine->setEditText(command1);
 
-    if (command1.simplified().left(3) == "cd ") {     // cd command effect the active panel
-        QString dir = command1.right(command1.length() - command1.indexOf(" ")).trimmed();
+#ifdef Q_OS_WIN
+    // as in the Command Prompt: "D:", "cd /d D:/Letters", names in quotes
+    static const QRegularExpression drive(QStringLiteral("^\\s*[A-Za-z]:[\\\\/]?\\s*$"));
+    const bool isDrive = drive.match(command1).hasMatch();
+#else
+    const bool isDrive = false;
+#endif
+    if (isDrive || command1.simplified().left(3) == "cd ") {     // cd command effect the active panel
+        QString dir = isDrive ? command1.trimmed() : command1.right(command1.length() - command1.indexOf(" ")).trimmed();
+#ifdef Q_OS_WIN
+        if (dir.startsWith(QLatin1String("/d "), Qt::CaseInsensitive))
+            dir = dir.mid(3).trimmed();
+        dir.remove(QLatin1Char('"'));
+#endif
         const QString place = PaneroPaths::typed(dir);
         if (!place.isEmpty())
             dir = place;

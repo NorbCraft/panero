@@ -219,9 +219,7 @@ public:
     void start(QStringList cmdLineList);
 
 protected slots:
-    void kill() {
-        _proc->kill();
-    }
+    void kill();
     void processExited(int exitCode, QProcess::ExitStatus exitStatus);
     void addStderr();
     void addStdout();

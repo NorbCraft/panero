@@ -32,7 +32,7 @@ public:
     static QString      urlToLocalPath(const QUrl &url);
     static bool         fileToStringList(QTextStream *stream, QStringList& target, bool keepEmptyLines = false);
     static bool         fileToStringList(QFile *file, QStringList& target, bool keepEmptyLines = false);
-    /// @p name as one word of a shell command, always in quotes.
+    /// @p name as one word of a shell command, always in quotes (on Windows where cmd.exe needs them).
     static QString      quote(const QString& name);
     /// The same, but a name without special characters stays as it is (as KShell::quoteArg()).
     static QString      shellWord(const QString &name);

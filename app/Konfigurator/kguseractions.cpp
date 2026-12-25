@@ -40,6 +40,7 @@ KgUserActions::KgUserActions(bool first, QWidget* parent) :
 
     kgUserActionLayout->addWidget(InfoGroup, 0 , 0);
 
+#ifndef Q_OS_WIN // (a window of cmd.exe there, in the terminal chosen in Windows)
     // ============= Terminal Group =============
     QGroupBox *terminalGroup = createFrame(i18n("Terminal execution"), innerWidget);
     QGridLayout *terminalGrid = createGridLayout(terminalGroup);
@@ -56,6 +57,7 @@ KgUserActions::KgUserActions(bool first, QWidget* parent) :
     terminalGrid->addWidget(labelTerminal, 1, 1);
 
     kgUserActionLayout->addWidget(terminalGroup, 1 , 0);
+#endif
 
     // ============= Outputcollection Group =============
     QGroupBox *outputGroup = createFrame(i18n("Output collection"), innerWidget);

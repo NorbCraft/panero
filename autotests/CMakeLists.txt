@@ -290,6 +290,12 @@ ecm_add_test(paneroshellquotetest.cpp ../app/krservices.cpp ../plugins/krarc/kra
 target_include_directories(paneroshellquotetest PRIVATE ${CMAKE_SOURCE_DIR}/app)
 endif()
 
+# The commands of user actions and of the command line, run by the system's own shell
+ecm_add_test(panerocommandtest.cpp ../app/UserAction/panerocommand.cpp ../app/krservices.cpp ../plugins/krarc/krarcbasemanager.cpp ../plugins/krarc/krlinecountingprocess.cpp
+    TEST_NAME panerocommandtest
+    LINK_LIBRARIES PaneroSlowPaths Qt5::Test Qt5::Widgets KF5::Archive KF5::ConfigCore KF5::CoreAddons KF5::I18n KF5::KIOCore KF5::KIOWidgets KF5::WidgetsAddons)
+target_include_directories(panerocommandtest PRIVATE ${CMAKE_SOURCE_DIR}/app)
+
 # The operations journal (Phase 25A, D-057 C1): interrupted operations and their partial files.
 ecm_add_test(paneroopjournaltest.cpp ../app/JobMan/paneroopjournal.cpp
     TEST_NAME paneroopjournaltest
