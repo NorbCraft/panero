@@ -53,9 +53,9 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <releases>
-    <release version="0.12.0~dev.3" date="2026-12-24" type="development">
+    <release version="0.5.0~rc.1" date="2026-12-25" type="development">
       <description>
-        <p>Test build with the repairs of a full review: files are written whole or not at all, unsaved work is offered again after a crash or a log-out, a second start uses the window that is open, archives and cloud drives lose nothing, slow drives do not hold the window, notes in a PDF are printed, encrypted USB drives open with their password, and all windows have one look that also fits a small screen.</p>
+        <p>Panero becomes a file manager with a family of tools: Photos, PDF, Player and Text open pictures, PDFs, videos, music and texts in windows that look and work like Panero itself. Find also searches inside documents and shows its results in the panel, duplicates and what takes space are found, a second start uses the window that is open, and other programs can use Panero's Open and Save dialog. Files are written whole or not at all, and unsaved work is offered again after a crash.</p>
       </description>
     </release>
     <release version="0.4.0" date="2026-12-04">

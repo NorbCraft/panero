@@ -11,7 +11,7 @@ archives, remote locations, user actions) are in the menus as before.
   **Compress**, **Extract**, **Search** (Find); **Trash** (Open Trash, Empty Trash);
   **Hidden Files** (Alt+.), **Details | Thumbnails**, **One Panel**
   (Ctrl+Alt+O); **Quick View** (Ctrl+Q). At the right edge: **Activity**,
-  **Quick Settings** (cogwheel) and the **menu** (☰). Settings › Appearance
+  **Cloud** (once a cloud drive is set up), **Quick Settings** (cogwheel) and the **menu** (☰). Settings › Appearance
   › *Menus: Menu bar* brings back the classic menu bar.
 - **Panels**: each is a card with its own tabs and path bar. The active panel
   has a colored outline and a colored status row at the bottom: "11 items
@@ -46,7 +46,7 @@ archives, remote locations, user actions) are in the menus as before.
   terminal, a folder from another program), the window that is open comes to
   the front and shows the folder in a tab. **File › New Window** (or the
   right-click menu of the icon, `panero --new-window`) opens another one with
-  the same folders.
+  the same folders, a little smaller, so that the first one is seen behind it.
 
 ## Ways of working
 
@@ -98,8 +98,9 @@ are in Settings › Advanced › Panel › Selection Mode.
   toolbar button and closes by itself shortly after a short one.
   A folder that is typed and not there yet is made first (the pop-up says so),
   and everything goes into it under its own name.
-- **F8** moves to the Trash without asking and says so, with **Undo**. Only
-  when the items are in different folders (search results) it asks first.
+- **F8** moves to the Trash without asking and says so, with **Undo**; the
+  message goes by itself, or with its **×**. Only when the items are in
+  different folders (search results) it asks first.
 - **Ctrl+Z** takes back the last step: a copy, a move, a rename (all of a
   Multi-Rename), a new folder or what went to the Trash. Undoing a copy deletes
   the copies and asks first; with Cancel it stays the next step.
@@ -162,10 +163,11 @@ are in Settings › Advanced › Panel › Selection Mode.
 The **Activity** button on the toolbar opens a flyout like OneDrive's on
 Windows. While files are copied, moved, packed or deleted it shows the
 progress; how is set in Settings › Appearance › **Activity button**:
-**Percentage and time left** (the button widens a little, the default),
+**Percentage and time left** (left of the button, the default),
 **Ring with the percentage** (one round button with the number inside) or
 **Small card** (what runs, a bar, the percentage and the time left). When
-nothing runs it is a round button. The flyout has:
+nothing runs it is a round button. The other buttons keep their places; in a
+narrow window only the round button shows. The flyout has:
 
 - the status of the file operations;
 - what runs now, with progress, pause and cancel; a click on a file operation
@@ -177,7 +179,7 @@ nothing runs it is a round button. The flyout has:
 A copy or move that starts shows in the button only; click the button to
 see the details. Questions and errors still come as their own pop-ups.
 
-The **Cloud** button beside it appears once a cloud drive is set up: with
+The **Cloud** button right of it appears once a cloud drive is set up: with
 one drive it shows that drive's icon, with several a cloud. A tick means
 everything is uploaded, the ring fills while files upload or download, a
 red **!** means a drive needs attention, and a gray icon means no drive is
@@ -919,8 +921,8 @@ file. It looks like Panero itself:
   files**, the kinds of file the application offers, a name to save under,
   and **Replace** asked for a file that is already there. **Ctrl+Enter**
   takes the folder shown;
-- **Details** or **Thumbnails** (the two buttons at the top right, or
-  **Alt+Shift+D** and **Alt+Shift+T**; **Ctrl** and the mouse wheel change
+- **Details | Thumbnails** and **Sort** at the top right, as on the toolbar
+  (or **Alt+Shift+D** and **Alt+Shift+T**; **Ctrl** and the mouse wheel change
   the size), and **Quick View** (**Ctrl+Q**) beside the files, with the
   picture, text, PDF or video the cursor is on. The next dialog opens the
   way you left this one;

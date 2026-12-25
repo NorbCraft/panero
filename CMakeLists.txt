@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.16)
 project(panero)
 
 # Panero version (Debian mapping: 0.1.0-preview.1 -> 0.1.0~preview.1-1).
-set(VERSION "0.12.0-dev.3")
+set(VERSION "0.5.0-rc.1")
 # Upstream Krusader release this fork is based on (see dev/DECISIONS.md D-001).
 # Shown after the version in About and --version during the public beta (D-045 B01);
 # empty for 1.0.0 and later stable releases
