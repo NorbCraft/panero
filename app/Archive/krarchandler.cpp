@@ -25,6 +25,7 @@
 #include <QHash>
 #include <QLineEdit>
 #include <QMimeDatabase>
+#include <QRegularExpression>
 
 #include <KConfigCore/KSharedConfig>
 #include <KI18n/KLocalizedString>
@@ -53,15 +54,24 @@
 
 static QStringList arcProtocols = QString("tar;bzip;bzip2;lzma;xz;gzip;krarc;zip").split(';');
 
+/// A tar in a compressed file. 7z sees only the outer one: it runs twice.
+static bool isCompressedTar(const QString &type)
+{
+    return type == QLatin1String("tgz") || type == QLatin1String("tbz") || type == QLatin1String("txz") || type == QLatin1String("tlz")
+        || type == QLatin1String("tarz");
+}
+
 // Panero (Windows): there is no Info-ZIP, unrar, gzip, bzip2 or xz. The 7-Zip
 // bundled in the Panero folder (KrArcBaseManager::findExecutable) does these
-// types; Windows' own tar.exe (bsdtar, System32) does the tar family. Elsewhere
-// nothing changes.
+// types. The tar family too: Windows' own tar.exe leaves out a file that another
+// program holds without a word, takes "@name" for an archive, and on Windows 10
+// knows only gzip. Elsewhere nothing changes.
 static bool by7z(const QString &type)
 {
 #ifdef Q_OS_WIN
     return type == QLatin1String("zip") || type == QLatin1String("rar") || type == QLatin1String("gzip")
-        || type == QLatin1String("bzip2") || type == QLatin1String("lzma") || type == QLatin1String("xz");
+        || type == QLatin1String("bzip2") || type == QLatin1String("lzma") || type == QLatin1String("xz")
+        || type == QLatin1String("tar") || isCompressedTar(type);
 #else
     Q_UNUSED(type)
     return false;
@@ -150,24 +160,13 @@ static QString freeArchiveName(const QString &path)
 {
     const QFileInfo info(path);
     QString base = info.fileName();
-    const QString suffix = QMimeDatabase().suffixForFileName(base).isEmpty() ? info.suffix() : QMimeDatabase().suffixForFileName(base);
+    const QString suffix = KrArcHandler::nameEnding(base);
     if (!suffix.isEmpty() && base.size() > suffix.size() + 1)
         base.chop(suffix.size() + 1);
     QString free = path;
     for (int n = 2; QFileInfo::exists(free); ++n)
         free = info.absolutePath() + QStringLiteral("/%1 (%2)%3").arg(base).arg(n).arg(suffix.isEmpty() ? QString() : QLatin1Char('.') + suffix);
     return free;
-}
-
-// Windows' tar (bsdtar) reports the files it adds or extracts on stderr
-static bool progressOnStderr(const QString &type)
-{
-#ifdef Q_OS_WIN
-    return type.startsWith(QLatin1Char('t')); // tar, tgz, tbz, tlz, txz, tarz
-#else
-    Q_UNUSED(type)
-    return false;
-#endif
 }
 
 bool KrArcObserver::moveIntoPlace(const QString &work, const QString &dest)
@@ -271,7 +270,8 @@ QStringList KrArcHandler::supportedPackers()
     if (KrServices::cmdExist("rpm") && KrServices::cmdExist("rpm2cpio")) packers.append("rpm");
 #ifdef Q_OS_WIN
     if (packers.contains(QLatin1String("7z"))) { // the bundled 7-Zip (see by7z())
-        packers << QStringLiteral("zip") << QStringLiteral("unzip") << QStringLiteral("cbz") << QStringLiteral("unrar")
+        packers.removeAll(QStringLiteral("tar"));
+        packers << QStringLiteral("tar") << QStringLiteral("zip") << QStringLiteral("unzip") << QStringLiteral("cbz") << QStringLiteral("unrar")
                 << QStringLiteral("gzip") << QStringLiteral("bzip2") << QStringLiteral("lzma") << QStringLiteral("xz");
         packers.removeDuplicates();
     }
@@ -290,7 +290,7 @@ QStringList KrArcHandler::configuredPackers()
     if (!group.hasKey("Supported Packers"))
         group.writeEntry("Supported Packers", supportedPackers());
 #ifdef Q_OS_WIN
-    // Panero: what the bundled 7-Zip and Windows' tar do, also after an upgrade
+    // Panero: what the bundled 7-Zip does, also after an upgrade
     // from a version without them (the list was stored on the first start)
     static const QStringList detected = supportedPackers();
     QStringList stored = group.readEntry("Supported Packers", QStringList());
@@ -452,7 +452,7 @@ bool KrArcHandler::unpack(QString archive, const QString& type, const QString& p
 
     // choose the right packer for the job
     QStringList packer;
-    // rpm and deb: their content goes straight into cpio or tar (review 1-10: before, through
+    // rpm, deb and (Windows) .tar.gz and the like: their content goes straight into cpio, tar or 7z (review 1-10: before, through
     // one file with a fixed name for all of them)
     KrLinecountingProcess converter;
     bool converted = false;
@@ -460,7 +460,11 @@ bool KrArcHandler::unpack(QString archive, const QString& type, const QString& p
     const QString tool = by7z(type, password) ? QStringLiteral("7z") : type;
     // set the right packer to do the job
     const bool oneFile = type == "bzip2" || type == "gzip" || type == "lzma" || type == "xz";
-    if (tool == "7z" && oneFile) packer << find7zExecutable() << "-y" << "-so" << "x"; // the name is Panero's
+    if (tool == "7z" && isCompressedTar(type)) {
+        converter << find7zExecutable() << "-y" << "-so" << "x" << "--" << archive;
+        converted = true;
+        packer << find7zExecutable() << "-y" << "-bb1" << "-si" << "-ttar" << "x";
+    } else if (tool == "7z" && oneFile) packer << find7zExecutable() << "-y" << "-so" << "x"; // the name is Panero's
     else if (tool == "7z" && type != "7z") packer << find7zExecutable() << "-y" << "-bb1" << "x"; // -bb1: a line per file (progress)
     else if (type == "zip") packer << KrServices::fullPathName("unzip") << "-o";
     else if (type == "tar") packer << KrServices::fullPathName("tar") << "-xvf";
@@ -513,7 +517,7 @@ bool KrArcHandler::unpack(QString archive, const QString& type, const QString& p
     observer->subJobStarted(i18n("Unpacking File(s)"), count);
     if (count != 0) {
         connect(&proc, &KrLinecountingProcess::newOutputLines, observer, &KrArcObserver::incrementProgress);
-        if (type == "rpm" || progressOnStderr(type))
+        if (type == "rpm")
             connect(&proc, &KrLinecountingProcess::newErrorLines, observer, &KrArcObserver::incrementProgress);
     }
 
@@ -542,7 +546,7 @@ bool KrArcHandler::unpack(QString archive, const QString& type, const QString& p
     if (converted) {
         if (converter.state() != QProcess::NotRunning)
             converter.waitForFinished(-1); // cpio and tar read to the end: it is done
-        if (!observer->wasCancelled() && (converter.exitStatus() != QProcess::NormalExit || converter.exitCode() != 0)) {
+        if (!observer->wasCancelled() && (converter.exitStatus() != QProcess::NormalExit || !checkStatus(tool, converter.exitCode()))) {
             observer->detailedError(i18n("Failed to unpack %1.", archive), converter.getErrorMsg());
             return false;
         }
@@ -600,11 +604,8 @@ bool KrArcHandler::test(const QString& archive, const QString& type, const QStri
 
     // tell the user to wait
     observer->subJobStarted(i18n("Testing Archive"), count);
-    if (count != 0) {
+    if (count != 0)
         connect(&proc, &KrLinecountingProcess::newOutputLines, observer, &KrArcObserver::incrementProgress);
-        if (progressOnStderr(type))
-            connect(&proc, &KrLinecountingProcess::newErrorLines, observer, &KrArcObserver::incrementProgress);
-    }
 
     // start the unpacking process
     // TODO make use of asynchronous process starting. waitForStarted(int msec = 30000) is blocking
@@ -700,6 +701,19 @@ bool KrArcHandler::pack(QStringList fileNames, QString type, const QString& dest
     QStringList packer;
 
     const bool zipBy7z = by7z(QStringLiteral("zip"), given.isEmpty() ? QString() : given);
+#ifdef Q_OS_WIN
+    static const QHash<QString, QStringList> tars = {{QStringLiteral("tar"), {QStringLiteral("tar"), QString()}},
+                                                     {QStringLiteral("tar.gz"), {QStringLiteral("tgz"), QStringLiteral("-tgzip")}},
+                                                     {QStringLiteral("tar.bz2"), {QStringLiteral("tbz"), QStringLiteral("-tbzip2")}},
+                                                     {QStringLiteral("tar.xz"), {QStringLiteral("txz"), QStringLiteral("-txz")}}};
+    const QString compression = tars.value(type).value(1); // a second 7z packs what the first one writes
+    if (tars.contains(type)) {
+        packer << find7zExecutable() << "-ttar" << "-y" << "-bb1" << "a";
+        if (!compression.isEmpty())
+            packer << "-so" << "-bso2";
+        type = tars.value(type).constFirst();
+    } else
+#endif
     if ((type == "zip" || type == "cbz") && zipBy7z) {
         packer << find7zExecutable() << "-tzip" << "-y" << "-bb1" << "a"; // folders with their content
         type = "zip";
@@ -778,7 +792,7 @@ bool KrArcHandler::pack(QStringList fileNames, QString type, const QString& dest
         } else if (type == "zip" && tool != "7z") {
             static const int zipLevels[] = { 0, 1, 2, 4, 5, 6, 7, 8, 9 };
             packer << QString("-%1").arg(zipLevels[ level ]);
-        } else if (tool == "7z") {
+        } else if (type == "zip" || type == "7z") {
             static const int sevenZipLevels[] = { 0, 1, 2, 4, 5, 6, 7, 8, 9 };
             packer << QString("-mx%1").arg(sevenZipLevels[ level ]);
         }
@@ -832,6 +846,17 @@ bool KrArcHandler::pack(QStringList fileNames, QString type, const QString& dest
         packer << QStringLiteral("-spd") << QStringLiteral("--");
     else if (type == "rar")
         packer << QStringLiteral("-@") << QStringLiteral("--");
+#ifdef Q_OS_WIN
+    KrLinecountingProcess compressor;
+    if (!compression.isEmpty()) {
+        const QString inside = nameInside(target);
+        proc << packer << inside;
+        compressor << find7zExecutable() << compression << "-y" << (inside.endsWith(QLatin1String(".tar")) ? "-si" + inside : "-si" + inside + ".tar")
+                   << "a" << "--" << target;
+        proc.setStandardOutputProcess(&compressor);
+        compressor.start();
+    } else
+#endif
     proc << packer << target;
     if (tool.startsWith(QLatin1Char('t')))
         proc << QStringLiteral("--"); // tar keeps a "./" in the archive
@@ -843,11 +868,8 @@ bool KrArcHandler::pack(QStringList fileNames, QString type, const QString& dest
 
     // tell the user to wait
     observer->subJobStarted(i18n("Packing File(s)"), count);
-    if (count != 0) {
+    if (count != 0)
         connect(&proc, &KrLinecountingProcess::newOutputLines, observer, &KrArcObserver::incrementProgress);
-        if (progressOnStderr(type))
-            connect(&proc, &KrLinecountingProcess::newErrorLines, observer, &KrArcObserver::incrementProgress);
-    }
 
     // Panero (C3, D-060): the progress in bytes and the file packed now. The packers
     // report a file only when it is done (zip) or not at all, so Panero looks at which
@@ -898,6 +920,20 @@ bool KrArcHandler::pack(QStringList fileNames, QString type, const QString& dest
     ; // busy wait - need to find something better...
     observer->subJobStopped();
 
+#ifdef Q_OS_WIN
+    if (!compression.isEmpty()) {
+        while (compressor.state() != QProcess::NotRunning && !compressor.waitForFinished(50)) { // it reads to the end
+            observer->processEvents();
+            if (observer->wasCancelled())
+                compressor.kill();
+        }
+        if (!observer->wasCancelled() && (compressor.exitStatus() != QProcess::NormalExit || compressor.exitCode() != 0)) {
+            observer->detailedError(i18n("Failed to pack %1.", archive), compressor.getErrorMsg());
+            return false;
+        }
+    }
+#endif
+
     // check the return value
     // (exit code 1 of 7z, zip, rar and tar: done, but something could not be read or changed
     // meanwhile; zip also 18. The archive stays, and it is said: review 1-4)
@@ -946,9 +982,9 @@ bool KrArcHandler::isArchive(const QUrl &url)
     else return false;
 }
 
-QString KrArcHandler::getType(bool &encrypted, QString fileName, const QString& mime, bool check7zEncrypted, bool fast)
+QString KrArcHandler::getType(bool &encrypted, QString fileName, const QString& mime, bool check7zEncrypted)
 {
-    QString result = detectArchive(encrypted, std::move(fileName), check7zEncrypted, fast);
+    QString result = detectArchive(encrypted, std::move(fileName), check7zEncrypted);
     if (result.isNull()) {
         // Then the type is based on the mime type
         return getShortTypeFromMime(mime);
@@ -974,6 +1010,17 @@ void KrArcHandler::checkIf7zIsEncrypted(bool &encrypted, QString fileName)
     proc.start();
     proc.waitForFinished();
     encrypted = proc.isEncrypted();
+}
+
+QString KrArcHandler::nameEnding(const QString &name)
+{
+    // Qt's own list of types (Windows, and Linux without shared-mime-info) knows "gz", not "tar.gz"
+    static const QRegularExpression compressedTar(QStringLiteral("\\.(tar\\.(gz|bz2|xz|lzma|lz|lz4|lzo|zst|z))$"), QRegularExpression::CaseInsensitiveOption);
+    const QRegularExpressionMatch match = compressedTar.match(name);
+    if (match.hasMatch())
+        return match.captured(1);
+    const QString suffix = QMimeDatabase().suffixForFileName(name);
+    return suffix.isEmpty() ? QFileInfo(name).suffix() : suffix;
 }
 
 QString KrArcHandler::registeredProtocol(const QString& mimetype)

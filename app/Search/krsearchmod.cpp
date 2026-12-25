@@ -130,10 +130,14 @@ void KrSearchMod::scanDirectory(const QUrl &url)
             // query search in archive; NOTE: only supported for local files
             QUrl archiveURL = fileUrl;
             bool encrypted;
-            const QString type = krArcMan.getType(encrypted, fileUrl.path(), fileItem->getMime());
+            const QString type = krArcMan.getType(encrypted, fileUrl.isLocalFile() ? fileUrl.toLocalFile() : fileUrl.path(), fileItem->getMime());
 
             if (!encrypted) {
+#ifdef Q_OS_WIN // (one worker reads them all there)
+                archiveURL.setScheme(QStringLiteral("krarc"));
+#else
                 archiveURL.setScheme(TAR_TYPES.contains(type) ? "tar" : "krarc");
+#endif
                 m_unScannedUrls.push(archiveURL);
             }
         }

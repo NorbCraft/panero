@@ -113,6 +113,7 @@ private:
     QString arcTempDir;               //< the currently used temp directory.
     QString arcType;                  //< the archive type.
     bool extArcReady;                 //< Used for RPM & DEB files.
+    QString tarInside;                //< Windows: the tar of a .tar.gz and the like, taken out for 7z; empty for others
     QString password;                 //< Password for the archives
     bool programAsks;                 //< Panero: the program reads the password from its input
 

@@ -49,9 +49,9 @@ protected:
 public:
     KrArcBaseManager();
     /// QStandardPaths::findExecutable(); on Windows Panero's own folder first (the
-    /// bundled 7-Zip in "7-Zip"), then Windows' System32 (tar.exe), then PATH.
+    /// bundled 7-Zip in "7-Zip"), then PATH.
     static QString findExecutable(const QString &name);
-    QString detectArchive(bool &, const QString&, bool = true, bool = false);
+    QString detectArchive(bool &encrypted, const QString &fileName, bool check7zEncrypted = true);
     virtual void checkIf7zIsEncrypted(bool &, QString) = 0;
     static QString getShortTypeFromMime(const QString &);
     virtual ~KrArcBaseManager() {}

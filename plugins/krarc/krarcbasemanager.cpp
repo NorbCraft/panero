@@ -9,8 +9,7 @@
 #include "krarcbasemanager.h"
 #include "../../app/krdebuglogger.h"
 
-#include <KArchive/KArchiveDirectory>
-#include <KArchive/KTar>
+#include <KArchive/KCompressionDevice>
 
 #include <QtCore/QStandardPaths>
 #include <QtCore/QCoreApplication>
@@ -25,7 +24,7 @@ KrArcBaseManager::AutoDetectParams KrArcBaseManager::autoDetectParams[] = {{"zip
     {"arj",  0, "\x60\xea" },
     {"rpm",  0, "\xed\xab\xee\xdb"},
     {"ace",  7, "**ACE**" },
-    {"bzip2", 0, "\x42\x5a\x68\x39\x31" },
+    {"bzip2", 0, "BZh?\x31" },
     {"gzip", 0, "\x1f\x8b"},
     {"deb",  0, "!<arch>\ndebian-binary   " },
     {"7z",   0, "7z\xbc\xaf\x27\x1c" },
@@ -41,12 +40,10 @@ KrArcBaseManager::KrArcBaseManager() : krConf(qEnvironmentVariable("PANERO_ARCHI
 QString KrArcBaseManager::findExecutable(const QString &name)
 {
 #ifdef Q_OS_WIN
-    // Panero (Windows): the 7-Zip bundled in the Panero folder, Windows' own tools
-    // (tar.exe), then PATH. The KIO worker runs in kioslave5.exe, which is in the
-    // Panero folder too.
+    // Panero (Windows): the 7-Zip bundled in the Panero folder, then PATH. The KIO
+    // worker runs in kioslave5.exe, which is in the Panero folder too.
     const QString app = QCoreApplication::applicationDirPath();
-    const QString system = QDir::fromNativeSeparators(qEnvironmentVariable("SystemRoot", QStringLiteral("C:/Windows"))) + QStringLiteral("/System32");
-    const QString own = QStandardPaths::findExecutable(name, {app + QStringLiteral("/7-Zip"), app, system});
+    const QString own = QStandardPaths::findExecutable(name, {app + QStringLiteral("/7-Zip"), app});
     if (!own.isEmpty())
         return own;
 #endif
@@ -111,7 +108,25 @@ bool KrArcBaseManager::checkStatus(const QString &arcType, int exitCode)
         return exitCode == 0;
 }
 
-QString KrArcBaseManager::detectArchive(bool &encrypted, const QString& fileName, bool check7zEncrypted, bool fast)
+/// Whether @p block, the first 512 bytes, is a tar's header: its checksum is right. The number is
+/// read, not compared as text: a small one is written "007640" or " 7640".
+static bool isTarHeader(const QByteArray &block)
+{
+    if (block.size() < 512)
+        return false;
+    unsigned checksum = 8 * ' '; // the field itself counts as spaces
+    for (int i = 0; i < 512; ++i)
+        if (i < 148 || i >= 156)
+            checksum += static_cast<unsigned char>(block.at(i));
+    QByteArray field = block.mid(148, 8);
+    const int end = field.indexOf('\0');
+    if (end >= 0)
+        field.truncate(end);
+    bool ok = false;
+    return field.trimmed().toUInt(&ok, 8) == checksum && ok;
+}
+
+QString KrArcBaseManager::detectArchive(bool &encrypted, const QString& fileName, bool check7zEncrypted)
 {
     encrypted = false;
 
@@ -139,43 +154,19 @@ QString KrArcBaseManager::detectArchive(bool &encrypted, const QString& fileName
 
             if (j == detectionString.length()) {
                 QString type = autoDetectParams[ i ].type;
-                if (type == QStringLiteral("bzip2") || type == QStringLiteral("gzip") ||
-                       type == QStringLiteral("xz") || type == QStringLiteral("lzma")) {
-                    if (fast) {
-                        if (fileName.endsWith(QStringLiteral(".tar.gz")) || fileName.endsWith(QStringLiteral(".tgz")))
+                if (type == QStringLiteral("bzip2") || type == QStringLiteral("gzip") || type == QStringLiteral("xz")) {
+                    // Whether a tar is inside: its first block says it. (Before, KTar opened the whole
+                    // archive for this, and it knows the compression only by the system's name for the type.)
+                    const auto compression = type == QStringLiteral("gzip") ? KCompressionDevice::GZip
+                        : type == QStringLiteral("bzip2") ? KCompressionDevice::BZip2 : KCompressionDevice::Xz;
+                    KCompressionDevice content(fileName, compression);
+                    if (content.open(QIODevice::ReadOnly) && isTarHeader(content.read(512))) {
+                        if (type == QStringLiteral("gzip"))
                             type = QStringLiteral("tgz");
-                        else if (fileName.endsWith(QStringLiteral(".tar.bz2")) || fileName.endsWith(QStringLiteral(".tbz")))
+                        else if (type == QStringLiteral("bzip2"))
                             type = QStringLiteral("tbz");
-                        else if (fileName.endsWith(QStringLiteral(".tar.xz")) || fileName.endsWith(QStringLiteral(".txz")))
+                        else
                             type = QStringLiteral("txz");
-                        else if (fileName.endsWith(QStringLiteral(".tar.lzma")) || fileName.endsWith(QStringLiteral(".tlz")))
-                            type = QStringLiteral("tlz");
-                    } else {
-                        KTar tapeArchive(fileName);
-                        if (tapeArchive.open(QIODevice::ReadOnly)) {
-                            // When, for example, Krusader tries to find text in {the files that are inside an archive}:
-                            // - For some archives, the previous `tapeArchive.open` operation (and `tar`) fail if
-                            // the file is not a tar archive (which is correct, e.g. `echo {1..512} > test.txt;
-                            // xz test.txt; tar tf test.txt.xz`).
-                            // - However, for other archives, the previous `tapeArchive.open` operation (and `tar`)
-                            // succeed if the file is not a tar archive (and they should fail, e.g. `echo {1..100} >
-                            // test.txt; xz test.txt; tar tf test.txt.xz`)).
-                            // Therefore, additional tests are going to be performed
-                            const KArchiveDirectory *rootDir = tapeArchive.directory();
-                            if (rootDir) {
-                                if (rootDir->entries().size() >= 1) {
-                                    if (type == QStringLiteral("gzip"))
-                                        type = QStringLiteral("tgz");
-                                    else if (type == QStringLiteral("bzip2"))
-                                        type = QStringLiteral("tbz");
-                                    else if (type == QStringLiteral("xz"))
-                                        type = QStringLiteral("txz");
-                                    else if (type == QStringLiteral("lzma"))
-                                        type = QStringLiteral("tlz");
-                                }
-                            }
-                            tapeArchive.close();
-                        }
                     }
                 } else if (type == "zip")
                     encrypted = (buffer[6] & 1);
@@ -235,24 +226,8 @@ QString KrArcBaseManager::detectArchive(bool &encrypted, const QString& fileName
             }
         }
 
-        if (sizeMax >= 512) {
-            /* checking if it's a tar file */
-            unsigned checksum = 32 * 8;
-            char chksum[ 9 ];
-            for (int i = 0; i != 512; i++)
-                checksum += ((unsigned char *)buffer)[ i ];
-            for (int i = 148; i != 156; i++)
-                checksum -= ((unsigned char *)buffer)[ i ];
-            sprintf(chksum, "0%o", checksum);
-            if (!memcmp(buffer + 148, chksum, strlen(chksum))) {
-                auto k = strlen(chksum);
-                for (; k < 8; k++)
-                    if (buffer[148+k] != 0 && buffer[148+k] != 32)
-                        break;
-                if (k == 8)
-                    return "tar";
-            }
-        }
+        if (isTarHeader(QByteArray::fromRawData(buffer, sizeMax)))
+            return "tar";
     }
 
     if (fileName.endsWith(QLatin1String(".tar.lzma")) ||

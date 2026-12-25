@@ -57,8 +57,10 @@ QStringList kinds()
         list << QStringLiteral("tar.bz2");
     if (has("tar"))
         list << QStringLiteral("tar");
+#ifndef Q_OS_WIN // (7-Zip only reads it)
     if (has("tar") && has("lzma"))
         list << QStringLiteral("tar.lzma");
+#endif
     if (has("rar"))
         list << QStringLiteral("rar");
     if (has("zip"))

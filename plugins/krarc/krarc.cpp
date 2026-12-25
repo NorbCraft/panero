@@ -609,7 +609,7 @@ KIO::WorkerResult kio_krarcProtocol::get(const QUrl &url, bool wrongPassword)
     if (extArcReady) {
         proc << getCmd << arcTempDir + "contents.cpio" << QStringLiteral("./") + localeEncodedString(file);
     } else if (arcType == "arj" || arcType == "ace" || arcType == "7z") {
-        proc << getCmd << getPath(arcFile->url(), QUrl::StripTrailingSlash) << localeEncodedString(file);
+        proc << getCmd << (tarInside.isEmpty() ? getPath(arcFile->url(), QUrl::StripTrailingSlash) : tarInside) << localeEncodedString(file);
         if (arcType == "ace" && QFile("/dev/ptmx").exists())    // Don't remove, unace crashes if missing!!!
             proc.setStandardInputFile("/dev/ptmx");
         file = url.fileName();
@@ -883,7 +883,7 @@ KIO::WorkerResult kio_krarcProtocol::copy(const QUrl &url, const QUrl &dest, int
             }
             // a protected file is read with get(), which asks for the password; and the
             // program would write the name in its own encoding
-            if (encrypted || QTextCodec::codecForLocale()->name() != codec->name())
+            if (encrypted || !tarInside.isEmpty() || QTextCodec::codecForLocale()->name() != codec->name())
                 break;
 
             UDSEntry* entry = findFileEntry(url);
@@ -1096,11 +1096,38 @@ KIO::WorkerResult kio_krarcProtocol::setArcFile(const QUrl &url)
     archiveChanging = (currTime == (time_t)arcFile->time(KFileItem::ModificationTime).toTime_t());
 
     arcPath = getPath(arcFile->url(), QUrl::StripTrailingSlash);
+#ifdef Q_OS_WIN
+    if (!tarInside.isEmpty() && !archiveChanged)
+        return initArcParameters(); // as it is
+    tarInside.clear();
+#endif
     namesEncrypted = false;
     arcType = detectArchive(encrypted, arcPath);
     if (arcType == "rar" && encrypted)
         namesEncrypted = rarNamesEncrypted(arcPath);
     encrypted = encrypted || listedEncrypted;
+
+#ifdef Q_OS_WIN
+    // 7z shows only the tar in it: that one is read (tar's own worker does this on Linux)
+    static const QStringList compressedTars = {QStringLiteral("tgz"), QStringLiteral("tbz"), QStringLiteral("txz"), QStringLiteral("tlz")};
+    if (compressedTars.contains(arcType) && !find7zExecutable().isEmpty()) {
+        const QString tar = arcTempDir + QStringLiteral(".panero-contents.tar");
+        KrLinecountingProcess unpack;
+        unpack << find7zExecutable() << "x" << "-y" << "-so" << "--" << arcPath;
+        unpack.setStandardOutputFile(tar);
+        infoMessage(i18n("Unpacking %1…", arcFile->url().fileName()));
+        runProgram(unpack);
+        if (unpack.exitStatus() != QProcess::NormalExit || !KrArcBaseManager::checkStatus(QStringLiteral("7z"), unpack.exitCode())) {
+            QFile::remove(tar);
+            const QString reason = unpack.getErrorMsg();
+            leaveArchive();
+            return WorkerResult::fail(ERR_CANNOT_READ, arcPath + QStringLiteral("\n\n") + reason);
+        }
+        tarInside = tar;
+        arcType = QStringLiteral("7z");
+        return initArcParameters();
+    }
+#endif
 
     if (arcType == "tbz")
         arcType = "bzip2";
@@ -1158,7 +1185,7 @@ KIO::WorkerResult kio_krarcProtocol::initDirDict(const QUrl &url, bool forced)
             }
         }
         KrLinecountingProcess proc;
-        proc << listCmd << arcPath;
+        proc << listCmd << (tarInside.isEmpty() ? arcPath : tarInside);
         proc.setStandardOutputFile(temp.fileName());
         if (arcType == "ace" && QFile("/dev/ptmx").exists())    // Don't remove, unace crashes if missing!!!
             proc.setStandardInputFile("/dev/ptmx");
@@ -1858,6 +1885,11 @@ KIO::WorkerResult kio_krarcProtocol::initArcParameters()
             putCmd << "-p";
         putCmd << "--";
         renCmd  << cmd << "rn" << always << "-spd" << "--";
+        if (!tarInside.isEmpty()) { // only read
+            delCmd.clear();
+            putCmd.clear();
+            renCmd.clear();
+        }
     }
     // checking if it's an absolute path
 #ifdef Q_OS_WIN

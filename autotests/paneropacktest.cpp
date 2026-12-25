@@ -72,7 +72,12 @@ bool has(const char *program)
 /// whether the program for @p type is there
 bool canPack(const QString &type)
 {
+#ifdef Q_OS_WIN
+    Q_UNUSED(type)
+    return has("7z");
+#else
     return has(type.startsWith(QLatin1String("tar")) ? "tar" : type == QLatin1String("7z") ? "7z" : ZipProgram);
+#endif
 }
 
 /// @p file becomes a gzip file (of the same name, with .gz)
@@ -91,16 +96,19 @@ QStringList contentOf(const QString &archive, const QString &type)
 {
     QProcess list;
     const bool by7z = type == QLatin1String("7z") || QLatin1String(ZipProgram) == QLatin1String("7z");
+#ifdef Q_OS_WIN
+    if (QFileInfo(archive).completeSuffix().startsWith(QLatin1String("tar."))) { // 7z shows only the tar in it
+        QTemporaryDir dir;
+        QProcess::execute(QStringLiteral("7z"), {QStringLiteral("x"), QStringLiteral("-bso0"), QStringLiteral("-o") + dir.path(), archive});
+        return contentOf(dir.filePath(QDir(dir.path()).entryList(QDir::Files).value(0)), type);
+    }
+#endif
     if (by7z) {
         list.start(QStringLiteral("7z"), {QStringLiteral("l"), QStringLiteral("-ba"), QStringLiteral("-slt"), QStringLiteral("-sccUTF-8"), archive});
     } else if (type == QLatin1String("zip")) {
         list.start(QStringLiteral("unzip"), {QStringLiteral("-Z1"), archive});
     } else {
-#ifdef Q_OS_WIN
-        list.start(KrArcBaseManager::findExecutable(QStringLiteral("tar")), {QStringLiteral("-tf"), archive}); // Windows' own
-#else
         list.start(QStringLiteral("tar"), {QStringLiteral("--quoting-style=literal"), QStringLiteral("-tf"), archive});
-#endif
     }
     list.waitForFinished(10000);
     QStringList names;
@@ -221,7 +229,7 @@ private Q_SLOTS:
 
     void cancelledTarLeavesNothing()
     {
-        if (!has("tar"))
+        if (!canPack(QStringLiteral("tar")))
             QSKIP("tar is needed");
         QTemporaryDir out;
         const QString dest = out.filePath(QStringLiteral("pack.tar.gz"));
@@ -354,7 +362,7 @@ private Q_SLOTS:
     void aNameIsNeverAnOption_data()
     {
         QTest::addColumn<QString>("type");
-        for (const char *type : {"tar", "tar.gz", "zip", "7z"})
+        for (const char *type : {"tar", "tar.gz", "tar.xz", "tar.bz2", "zip", "7z"})
             QTest::newRow(type) << QString::fromLatin1(type);
     }
 
@@ -411,6 +419,111 @@ private Q_SLOTS:
         QVERIFY(handler.pack({QStringLiteral("new.txt")}, type, dest, 1, {{QStringLiteral("Existing"), QStringLiteral("replace")}}, &observer, source.path()));
         QCOMPARE(contentOf(dest, kind), QStringList{QStringLiteral("new.txt")});
         QCOMPARE(leftovers(out.path(), QFileInfo(dest).fileName()), QStringList{QStringLiteral("box (2).") + type});
+    }
+
+    void endings()
+    {
+        QCOMPARE(KrArcHandler::nameEnding(QStringLiteral("Photos 2025.tar.gz")), QStringLiteral("tar.gz"));
+        QCOMPARE(KrArcHandler::nameEnding(QStringLiteral("a.TAR.XZ")), QStringLiteral("TAR.XZ"));
+        QCOMPARE(KrArcHandler::nameEnding(QStringLiteral("notes.txt.gz")), QStringLiteral("gz"));
+        QCOMPARE(KrArcHandler::nameEnding(QStringLiteral("v1.2.zip")), QStringLiteral("zip"));
+        QCOMPARE(KrArcHandler::nameEnding(QStringLiteral("a.tar")), QStringLiteral("tar"));
+        QCOMPARE(KrArcHandler::nameEnding(QStringLiteral("README")), QString());
+    }
+
+    void aTarIsKnownByItsHeader_data()
+    {
+        QTest::addColumn<QByteArray>("checksum"); // "%1" is the number
+        QTest::newRow("six digits") << QByteArray("0%1", 3) + QByteArray("\0 ", 2);
+        QTest::newRow("five digits") << QByteArray("%1\0  ", 5);
+        QTest::newRow("spaces") << QByteArray("  %1\0 ", 6).left(6);
+    }
+
+    void aTarIsKnownByItsHeader()
+    {
+        // a header with few letters has a small checksum: "005…"; it was compared with "05…"
+        QFETCH(QByteArray, checksum);
+        QByteArray block(512, '\0');
+        block.replace(0, 5, "a.txt");
+        block.replace(100, 7, "0000644");
+        block.replace(124, 11, "00000000000");
+        block[156] = '0';
+        unsigned sum = 8 * ' ';
+        for (const char c : qAsConst(block))
+            sum += static_cast<unsigned char>(c);
+        QByteArray field = QByteArray(checksum).replace("%1", QByteArray::number(sum, 8).rightJustified(5, checksum.startsWith(' ') ? ' ' : '0')).left(8);
+        block.replace(148, field.size(), field);
+        QTemporaryDir dir;
+        KrArcHandler handler(nullptr);
+        bool encrypted = false;
+        write(dir.filePath(QStringLiteral("a")), block + QByteArray(1536, '\0'));
+        QCOMPARE(handler.getType(encrypted, dir.filePath(QStringLiteral("a")), QString()), QStringLiteral("tar"));
+        if (!has("7z"))
+            QSKIP("7z is needed for the rest");
+        for (const char *kind : {"gzip", "bzip2", "xz"}) {
+            const QString packed = dir.filePath(QString::fromLatin1(kind));
+            QCOMPARE(QProcess::execute(QStringLiteral("7z"), {QStringLiteral("a"), QStringLiteral("-bso0"), QStringLiteral("-t") + QString::fromLatin1(kind), packed + QStringLiteral(".x"), dir.filePath(QStringLiteral("a"))}), 0);
+            QCOMPARE(handler.getType(encrypted, packed + QStringLiteral(".x"), QString()), QString(QString::fromLatin1(kind) == QLatin1String("gzip") ? "tgz" : QString::fromLatin1(kind) == QLatin1String("xz") ? "txz" : "tbz"));
+        }
+        block[0] = 'b'; // the checksum is wrong: no tar
+        write(dir.filePath(QStringLiteral("a")), block + QByteArray(1536, '\0'));
+        QCOMPARE(handler.getType(encrypted, dir.filePath(QStringLiteral("a")), QString()), QString());
+    }
+
+    void thereAndBack_data()
+    {
+        aNameIsNeverAnOption_data();
+    }
+
+    void thereAndBack()
+    {
+        // names in every language, folders, and every byte
+        QFETCH(QString, type);
+        if (!canPack(type))
+            QSKIP("its program is needed");
+        QTemporaryDir source, out;
+        QByteArray every;
+        for (int i = 0; i < 70000; ++i)
+            every += char(i % 256);
+        const QStringList files = {QString::fromUtf8("Größe & mehr.txt"), QString::fromUtf8("日本.bin"), QString::fromUtf8("Ordner Ü/日本 100%.bin"),
+                                   QStringLiteral("empty.txt")};
+        for (const QString &file : files)
+            write(source.filePath(file), file.startsWith(QLatin1String("empty")) ? QByteArray() : every + file.toUtf8());
+        const QString dest = out.filePath(QStringLiteral("box.") + type);
+        Observer observer;
+        KrArcHandler handler(nullptr);
+        QVERIFY2(handler.pack({files.at(0), files.at(1), QString::fromUtf8("Ordner Ü"), files.at(3)}, type, dest, 5, {}, &observer, source.path()), qPrintable(observer.lastError));
+        QCOMPARE(observer.warned, QString());
+        QCOMPARE(leftovers(out.path(), QFileInfo(dest).fileName()), QStringList());
+        bool encrypted = false;
+        const QString found = handler.getType(encrypted, dest, QString());
+        QVERIFY2(handler.test(dest, found, QString(), &observer), qPrintable(found));
+        QDir(out.path()).mkpath(QStringLiteral("back"));
+        QVERIFY2(handler.unpack(dest, found, QString(), out.filePath(QStringLiteral("back")), &observer), qPrintable(observer.lastError));
+        for (const QString &file : files) {
+            QVERIFY2(QFile::exists(out.filePath(QStringLiteral("back/") + file)), qPrintable(file));
+            QCOMPARE(read(out.filePath(QStringLiteral("back/") + file)), read(source.filePath(file)));
+        }
+        QCOMPARE(QDir(out.filePath(QStringLiteral("back"))).entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot).size(), 4);
+    }
+
+    void aDamagedTarIsSaid()
+    {
+        if (!canPack(QStringLiteral("tar.gz")))
+            QSKIP("its program is needed");
+        QTemporaryDir out;
+        const QString dest = out.filePath(QStringLiteral("box.tar.gz"));
+        Observer observer;
+        KrArcHandler handler(nullptr);
+        QVERIFY(handler.pack({QStringLiteral("data/f000.bin")}, QStringLiteral("tar.gz"), dest, 1, {}, &observer, m_src.path()));
+        QFile file(dest);
+        QVERIFY(file.resize(file.size() / 2)); // cut off
+        KConfigGroup(KrGlobal::config, "Archives").writeEntry("Test Before Unpack", false);
+        QDir(out.path()).mkpath(QStringLiteral("back"));
+        QVERIFY(!handler.unpack(dest, QStringLiteral("tgz"), QString(), out.filePath(QStringLiteral("back")), &observer));
+        QVERIFY(!observer.lastError.isEmpty());
+        QCOMPARE(QDir(out.filePath(QStringLiteral("back"))).entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot), QStringList());
+        KConfigGroup(KrGlobal::config, "Archives").deleteEntry("Test Before Unpack");
     }
 
     void anUnreadableFileIsSaid_data()

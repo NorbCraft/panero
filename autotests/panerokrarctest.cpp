@@ -292,6 +292,36 @@ private Q_SLOTS:
         QCOMPARE(get(inArchive(archive, QStringLiteral("-y.txt"))), QByteArray("this is -x.txt"));
     }
 
+#ifdef Q_OS_WIN // (KIO's own worker "tar" reads them on Linux)
+    void compressedTar_data()
+    {
+        QTest::addColumn<QString>("how");
+        QTest::newRow("tar.gz") << QStringLiteral("-tgzip");
+        QTest::newRow("tar.xz") << QStringLiteral("-txz");
+        QTest::newRow("tar.bz2") << QStringLiteral("-tbzip2");
+    }
+    void compressedTar()
+    {
+        QFETCH(QString, how);
+        const QString type = QString::fromLatin1(QTest::currentDataTag());
+        const QString dir = m_home.filePath(QStringLiteral("tars-") + type);
+        const QString umlauts = QString::fromUtf8("Größe & 日本.txt");
+        write(dir + QStringLiteral("/in/one.txt"), "one");
+        write(dir + QStringLiteral("/in/sub/") + umlauts, "two\r\n");
+        const QString archive = dir + QStringLiteral("/box.") + type;
+        QCOMPARE(run(dir + QStringLiteral("/in"), QStringLiteral("7z"), {QStringLiteral("a"), QStringLiteral("-ttar"), dir + QStringLiteral("/box.tar"), QStringLiteral(".")}), 0);
+        QCOMPARE(run(dir, QStringLiteral("7z"), {QStringLiteral("a"), how, archive, QStringLiteral("box.tar")}), 0);
+        QCOMPARE(names(archive), QStringList({QStringLiteral("one.txt"), QStringLiteral("sub")}));
+        QCOMPARE(names(archive + QStringLiteral("/sub")), QStringList{umlauts});
+        QString error;
+        QCOMPARE(get(inArchive(archive, QStringLiteral("sub/") + umlauts), &error), QByteArray("two\r\n"));
+        QCOMPARE(error, QString());
+        KIO::SimpleJob *del = KIO::file_delete(inArchive(archive, QStringLiteral("one.txt")), KIO::HideProgressInfo);
+        QVERIFY(!del->exec()); // only read
+        QCOMPARE(names(archive), QStringList({QStringLiteral("one.txt"), QStringLiteral("sub")}));
+    }
+#endif
+
     void password_data()
     {
         QTest::addColumn<QStringList>("how");

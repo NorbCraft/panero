@@ -1707,7 +1707,7 @@ namespace
 /// ("Photos 2025.tar.gz" → "Photos 2025")
 QString archiveFolderName(const QString &archive)
 {
-    const QString suffix = QMimeDatabase().suffixForFileName(archive);
+    const QString suffix = KrArcHandler::nameEnding(archive);
     if (!suffix.isEmpty() && archive.size() > suffix.size() + 1 && archive.endsWith(QLatin1Char('.') + suffix, Qt::CaseInsensitive))
         return archive.left(archive.size() - suffix.size() - 1);
     const QString base = QFileInfo(archive).completeBaseName();
