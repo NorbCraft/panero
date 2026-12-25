@@ -16,6 +16,9 @@
 #include <QDBusPendingReply>
 #define PANERO_INHIBIT_DBUS
 #endif
+#ifdef Q_OS_WIN
+#include <windows.h>
+#endif
 
 namespace
 {
@@ -68,6 +71,13 @@ void PaneroInhibit::release()
         return;
     m_held = false;
     ++m_generation;
+#ifdef Q_OS_WIN
+    if (m_power) {
+        CloseHandle(static_cast<HANDLE>(m_power)); // with what it asked for
+        m_power = nullptr;
+        trace("released");
+    }
+#endif
     letGo(m_request, m_cookie);
     m_request.clear();
     m_cookie = 0;
@@ -96,6 +106,21 @@ void PaneroInhibit::ask(int generation)
         else
             letGo(reply.value().path(), 0); // released meanwhile
     });
+#elif defined(Q_OS_WIN)
+    Q_UNUSED(generation)
+    if (m_what != Idle)
+        return;
+    REASON_CONTEXT reason{};
+    reason.Version = POWER_REQUEST_CONTEXT_VERSION;
+    reason.Flags = POWER_REQUEST_CONTEXT_SIMPLE_STRING;
+    std::wstring text = m_reason.toStdWString();
+    reason.Reason.SimpleReasonString = &text[0];
+    const HANDLE request = PowerCreateRequest(&reason);
+    if (request == INVALID_HANDLE_VALUE || request == nullptr)
+        return;
+    m_power = request;
+    const bool display = PowerSetRequest(request, PowerRequestDisplayRequired);
+    trace(display && PowerSetRequest(request, PowerRequestSystemRequired) ? "power" : "none");
 #else
     Q_UNUSED(generation)
 #endif
