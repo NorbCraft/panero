@@ -156,6 +156,8 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
           QT_QPA_FONTDIR: C:/Windows/Fonts # (that platform finds no fonts by itself)
+          # no message bus: a test would start one, and ctest waits until it ends, too
+          DBUS_SESSION_BUS_ADDRESS: 'null:'
           QT_FORCE_STDERR_LOGGING: 1 # (else the tests write only for a debugger)
         run: cd build && ctest --output-on-failure --timeout 180 -j 4
 

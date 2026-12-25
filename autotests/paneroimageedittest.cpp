@@ -370,8 +370,10 @@ void PaneroImageEditTest::toneModel()
 void PaneroImageEditTest::lanczosComparison()
 {
     auto magick = QStandardPaths::findExecutable(QStringLiteral("magick"));
+#ifndef Q_OS_WIN // (its convert.exe is for disks)
     if (magick.isEmpty())
         magick = QStandardPaths::findExecutable(QStringLiteral("convert"));
+#endif
     if (magick.isEmpty())
         QSKIP("ImageMagick is unavailable for the comparison.");
 
@@ -436,7 +438,7 @@ void PaneroImageEditTest::keepsMetadataAndOriginal()
     const QDateTime taken(QDate(2024, 8, 23), QTime(18, 0));
     {
         QFile dated(path);
-        QVERIFY(dated.open(QIODevice::ReadOnly) && dated.setFileTime(taken, QFileDevice::FileModificationTime));
+        QVERIFY(dated.open(QIODevice::ReadWrite) && dated.setFileTime(taken, QFileDevice::FileModificationTime));
     }
     const auto original = QFileInfo(path).size();
 

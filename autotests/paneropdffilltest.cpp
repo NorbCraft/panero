@@ -96,14 +96,14 @@ class PaneroPdfFillTest : public QObject
         QProcess process;
         process.setProgram(program);
         process.setArguments(arguments);
-        process.setStandardErrorFile(QProcess::nullDevice());
-        if (output.isEmpty())
-            process.setStandardOutputFile(QProcess::nullDevice());
-        else
+        if (!output.isEmpty())
             process.setStandardOutputFile(output);
         process.start();
         // (qpdf 3: with warnings, here about the form's fields)
-        return process.waitForFinished(30000) && process.exitStatus() == QProcess::NormalExit && (process.exitCode() == 0 || process.exitCode() == most);
+        const bool fine = process.waitForFinished(30000) && process.exitStatus() == QProcess::NormalExit && (process.exitCode() == 0 || process.exitCode() == most);
+        if (!fine)
+            qWarning("%s ended with %d: %s", qPrintable(program), process.exitCode(), process.readAllStandardError().constData());
+        return fine;
     }
 
     static int redPixels(const QImage &image)

@@ -137,7 +137,7 @@ void PaneroImageRotateTest::jpegTurnsLosslessly()
     const QDateTime taken(QDate(2023, 5, 6), QTime(7, 8, 9));
     {
         QFile dated(path);
-        QVERIFY(dated.open(QIODevice::ReadOnly) && dated.setFileTime(taken, QFileDevice::FileModificationTime));
+        QVERIFY(dated.open(QIODevice::ReadWrite) && dated.setFileTime(taken, QFileDevice::FileModificationTime));
     }
     const QImage original = stored(path);
     auto source = PaneroImageSave::inspect(path, false);
