@@ -88,6 +88,7 @@ private:
                               const QUrl &destination, KIO::JobFlags flags,
                               KIO::CopyJob *job = nullptr, KIO::DropJob *dropJob = nullptr);
     void connectStartedJob();
+    KIO::Job *startAsAdministrator() const;
 
     const Type m_type;
     const QList<QUrl> m_urls;

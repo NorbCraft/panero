@@ -10,6 +10,7 @@
 
 #include "../Dialogs/paneropopup.h"
 #include "../FileSystem/paneroslowpaths.h"
+#include "../ToolKit/paneroaccess.h"
 #include "../ToolKit/paneroclosing.h"
 #include "../ToolKit/panerofilechooser.h"
 #include "../ToolKit/paneromarkdownview.h"
@@ -21,6 +22,9 @@
 #include "../ToolKit/panerotrashcopy.h"
 #include "../ToolKit/panerounsaved.h"
 #include "../Tools/panerotoolhost.h"
+#ifdef Q_OS_WIN
+#include "../windows/paneroadminfiles.h"
+#endif
 
 #include <KAcceleratorManager>
 #include <KActionCollection>
@@ -1133,7 +1137,7 @@ void PaneroTextDocument::takeOver(const Probe &found)
 void PaneroTextDocument::showLimits()
 {
     const bool large = m_onDisk.size > LargeFile;
-    const bool writable = m_outside == Outside::Missing || QFileInfo(m_path).isWritable();
+    const bool writable = m_outside == Outside::Missing || PaneroAccess::mayWrite(m_path);
     if (!m_asAdministrator)
         m_document->setReadWrite(writable && !large && !m_notText && !m_editorProtects);
     m_bar->clearActions();
@@ -1151,20 +1155,28 @@ void PaneroTextDocument::showLimits()
         // the editor's own message says why, and offers to read the file without that limit
     } else if (!writable && !m_asAdministrator) {
         // X6: the administrator's files open read only; Save then asks for the password
-        // through the system's prompt (KTextEditor's own helper, as in Kate)
+        // through the system's prompt (KTextEditor's own helper, as in Kate), or on Windows
+        // for the permission (D-077 W12)
         m_bar->setType(PaneroPanelNotice::Warning);
         m_bar->setText(i18n("You cannot change this file."));
-#ifndef Q_OS_WIN
-        m_bar->addButton(i18n("Edit as Administrator…"), [this]() {
-            m_asAdministrator = true;
-            m_document->setReadWrite(true);
-            m_bar->hide();
-            m_view->setFocus();
-            m_notice->showMessage(i18n("Saving asks for the administrator's password."));
-            if (tracing())
-                qInfo("ui: text edit as administrator %s", qPrintable(fileName(m_location)));
-        });
+#ifdef Q_OS_WIN
+        // (an administrator of this computer changes nothing about a file that is marked as
+        // read-only, or on another computer)
+        const bool administrator = QFileInfo(m_path).isWritable() && PaneroAdminFiles::isHere(m_path);
+#else
+        const bool administrator = true;
 #endif
+        if (administrator) {
+            m_bar->addButton(i18n("Edit as Administrator…"), [this]() {
+                m_asAdministrator = true;
+                m_document->setReadWrite(true);
+                m_bar->hide();
+                m_view->setFocus();
+                m_notice->showMessage(PANERO_TEXT(i18n("Saving asks for the administrator's password."), i18n("When you save, Windows asks for your permission.")));
+                if (tracing())
+                    qInfo("ui: text edit as administrator %s", qPrintable(fileName(m_location)));
+            });
+        }
         m_bar->show();
     } else if (m_lineEnds.mixed()) {
         m_bar->setType(PaneroPanelNotice::Information);
@@ -1597,6 +1609,7 @@ QByteArray PaneroTextDocument::bytesToWrite(bool *ok)
 
 void PaneroTextDocument::write(const QUrl &copy)
 {
+#ifndef Q_OS_WIN // (KTextEditor has no helper there: PaneroTextWriter does it, below)
     if (m_asAdministrator) {
         // the system asks for the password and writes the file (KTextEditor's helper)
         if (!m_document->documentSave()) {
@@ -1613,6 +1626,7 @@ void PaneroTextDocument::write(const QUrl &copy)
         showSaved(copy);
         return;
     }
+#endif
     QPointer<PaneroTextDocument> self(this);
     bool ok = false;
     const QByteArray bytes = bytesToWrite(&ok);
@@ -1637,6 +1651,10 @@ void PaneroTextDocument::write(const QUrl &copy)
             m_saving = false;
             save(); // asks
             return;
+        case PaneroTextWriter::Written::Stopped: // the answer to Windows' question was No
+            saveEnded();
+            updateStatus();
+            return;
         case PaneroTextWriter::Written::Failed:
         case PaneroTextWriter::Written::Damaged:
             showNotSaved(written.error, written.outcome == PaneroTextWriter::Written::Damaged);
@@ -1659,6 +1677,15 @@ void PaneroTextDocument::write(const QUrl &copy)
         else
             showSaved(copy);
     });
+#ifdef Q_OS_WIN
+    if (m_asAdministrator) {
+        const quintptr question = window()->winId();
+        watcher->setFuture(QtConcurrent::run([bytes, original, path, question]() {
+            return PaneroTextWriter::writeAsAdministrator(bytes, original, path, question);
+        }));
+        return;
+    }
+#endif
     watcher->setFuture(QtConcurrent::run([bytes, original, path]() {
         return path.isEmpty() ? PaneroTextWriter::replace(bytes, original) : PaneroTextWriter::create(bytes, path);
     }));

@@ -6,6 +6,8 @@
 
 #include "panerotextwriter.h"
 
+#include "../ToolKit/paneroaccess.h"
+
 #include <KCompressionDevice>
 #include <KLocalizedString>
 
@@ -19,7 +21,14 @@
 #include <cstring>
 #include <memory>
 
-#ifndef Q_OS_WIN
+#ifdef Q_OS_WIN
+#include "../windows/paneroadminfiles.h"
+
+#include <QDir>
+#include <QTemporaryDir>
+
+#include <windows.h>
+#else
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -134,7 +143,7 @@ PaneroTextWriter::Written PaneroTextWriter::replace(const QByteArray &bytes, con
         return result;
     }
     const QString folder = QFileInfo(original.path).absolutePath();
-    if (staysInPlace(original.path) || !QFileInfo(folder).isWritable())
+    if (staysInPlace(original.path) || !PaneroAccess::mayAdd(folder))
         return writeInPlace(bytes, original);
     const QSharedPointer<QTemporaryFile> staged = PaneroSafeWriter::stage(folder, QStringLiteral(".panero-text-"));
     if (!staged->open() || !writeAll(*staged, bytes)) {
@@ -185,6 +194,48 @@ PaneroTextWriter::Written PaneroTextWriter::create(const QByteArray &bytes, cons
     result.now = PaneroSafeWriter::snapshot(path);
     return result;
 }
+
+#ifdef Q_OS_WIN
+PaneroTextWriter::Written PaneroTextWriter::writeAsAdministrator(const QByteArray &bytes, const PaneroSafeWriter::Original &original, const QString &path,
+                                                                  quintptr window)
+{
+    Written result;
+    if (path.isEmpty() && PaneroSafeWriter::changed(original)) {
+        result.outcome = Written::Changed;
+        return result;
+    }
+    const QFileInfo target(path.isEmpty() ? original.path : path);
+    const bool isNew = !target.exists();
+    // Windows copies this file over the one that is there; that one keeps its rights
+    const QTemporaryDir folder;
+    QFile file(folder.filePath(target.fileName()));
+    if (!folder.isValid() || !file.open(QIODevice::WriteOnly) || !writeAll(file, bytes)) {
+        result.outcome = Written::Failed;
+        result.error = folder.isValid() ? file.errorString() : folder.errorString();
+        return result;
+    }
+    file.close();
+    const auto native = [](const QString &name) {
+        return QDir::toNativeSeparators(name).toStdWString();
+    };
+    const DWORD marks = GetFileAttributesW(native(target.absoluteFilePath()).c_str());
+    if (marks != INVALID_FILE_ATTRIBUTES)
+        SetFileAttributesW(native(file.fileName()).c_str(), marks & (FILE_ATTRIBUTE_ARCHIVE | FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM));
+    using PaneroAdminFiles::Step;
+    const PaneroAdminFiles::Result done = PaneroAdminFiles::run({Step{Step::Copy, file.fileName(), target.absolutePath(), target.fileName()}}, true, window);
+    // what the file has now counts, not what Windows says about the copy
+    QFile now(target.absoluteFilePath());
+    if (now.open(QIODevice::ReadOnly) && now.size() == bytes.size() && now.readAll() == bytes) {
+        result.now = PaneroSafeWriter::snapshot(target.absoluteFilePath());
+        return result;
+    }
+    now.close();
+    const bool untouched = isNew ? !QFileInfo::exists(target.absoluteFilePath()) : !PaneroSafeWriter::changed(original);
+    result.outcome = !untouched ? Written::Damaged : done.stopped ? Written::Stopped : Written::Failed;
+    result.error = done.error.isEmpty() ? i18n("Windows did not write the file.") : done.error;
+    return result;
+}
+#endif
 
 bool PaneroTextWriter::isWide(const QByteArray &head)
 {

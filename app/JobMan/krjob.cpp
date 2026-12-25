@@ -5,6 +5,7 @@
 */
 
 #include "krjob.h"
+#include "paneroadminjob.h"
 #include "panerorecyclejob.h"
 #include "paneroundo.h"
 #include "../krglobal.h"
@@ -98,6 +99,14 @@ void KrJob::start()
         return;
     }
 
+    // what only an administrator may change (Windows only; else null)
+    if (KIO::Job *job = startAsAdministrator()) {
+        m_job = job;
+        connectStartedJob();
+        emit started(m_job);
+        return;
+    }
+
     switch (m_type) {
     case Copy: {
         KIO::CopyJob *job = m_newName ? KIO::copyAs(m_urls.first(), m_dest, m_flags | KIO::HideProgressInfo)
@@ -151,6 +160,23 @@ void KrJob::start()
     emit started(m_job);
 }
 
+KIO::Job *KrJob::startAsAdministrator() const
+{
+    switch (m_type) {
+    case Copy:
+        return PaneroAdminJob::startIfNeeded(PaneroAdminJob::copySteps(m_urls, m_dest, false, m_newName), i18nc("@action undo", "Und&o: Copy"),
+                                             m_flags & KIO::Overwrite);
+    case Move:
+        return PaneroAdminJob::startIfNeeded(PaneroAdminJob::copySteps(m_urls, m_dest, true, m_newName), i18nc("@action undo", "Und&o: Move"),
+                                             m_flags & KIO::Overwrite);
+    case Trash:
+        return PaneroAdminJob::startIfNeeded(PaneroAdminJob::removeSteps(m_urls, true), i18nc("@action undo", "Und&o: Move to Recycle Bin"));
+    case Delete:
+        return PaneroAdminJob::startIfNeeded(PaneroAdminJob::removeSteps(m_urls, false), QString());
+    default:
+        return nullptr;
+    }
+}
 
 bool KrJob::trashRefused(int error)
 {
@@ -208,7 +234,7 @@ void KrJob::connectStartedJob()
 {
     // Panero: never fail silently. Progress is hidden, and deleting or trashing has no copy
     // window that shows the error, so a refused delete (for example inside an archive)
-    // looked like success (D-046). Windows reports every failed job.
+    // looked like success (D-046).
     connect(m_job, &KJob::result, this, [this](KJob *job) {
         if (job->error() && job->error() != KJob::KilledJobError) {
             qWarning() << "Panero job failed:" << job->error() << job->errorString();
@@ -216,13 +242,8 @@ void KrJob::connectStartedJob()
                 // the Trash refused them: FileSystem asks to delete permanently instead
                 if (m_type == Delete || !trashRefused(job->error()))
                     showDeleteFailed(m_type, m_urls, job->error(), job->errorString());
-                return;
             }
-#ifndef Q_OS_WIN
-            return; // the copy window and Activity show the others
-#endif
-            if (job->uiDelegate() && !job->uiDelegate()->isAutoErrorHandlingEnabled())
-                job->uiDelegate()->showErrorMessage();
+            // the copy window, FileSystem::slotJobResult() and Activity show the others
         } else if (!job->error() && m_type == Trash) {
             PaneroUndo::self()->noteTrashed(m_urls); // the recording is connected before this
         }

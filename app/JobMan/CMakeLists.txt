@@ -10,6 +10,7 @@ set(JobMan_SRCS
     panerocloudbutton.cpp
     panerointerrupted.cpp
     paneronewfolder.cpp
+    paneroadminjob.cpp
     panerorecyclejob.cpp
     paneroundo.cpp)
 

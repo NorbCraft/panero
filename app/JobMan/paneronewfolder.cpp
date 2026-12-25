@@ -6,7 +6,9 @@
 
 #include "paneronewfolder.h"
 #include "../Dialogs/paneromessage.h"
+#include "paneroadminjob.h"
 
+#include <QFileInfo>
 #include <QPointer>
 #include <QWidget>
 
@@ -32,10 +34,20 @@ void makeNext(Work work)
         return;
     }
     const QUrl url = work.missing.takeFirst();
-    KIO::MkdirJob *job = KIO::mkdir(url);
+    KIO::Job *job = nullptr;
+#ifdef Q_OS_WIN
+    if (url.isLocalFile()) { // where only an administrator may, Windows asks
+        const QFileInfo folder(url.toLocalFile());
+        job = PaneroAdminJob::startIfNeeded({PaneroAdminJob::Step{PaneroAdminJob::Step::NewFolder, folder.absolutePath(), QString(), folder.fileName()}}, QString());
+    }
+#endif
+    if (!job)
+        job = KIO::mkdir(url);
     QObject::connect(job, &KJob::result, [work, url](KJob *done) mutable {
         if (!done->error()) {
             work.made << url;
+        } else if (done->error() == KJob::KilledJobError) { // the answer was No
+            return;
         } else if (done->error() != KIO::ERR_DIR_ALREADY_EXIST) { // (somebody was faster)
             PaneroMessage::error(work.window, i18n("Panero cannot make the folder “%1”. Nothing was copied or moved.",
                                                    url.toDisplayString(QUrl::PreferLocalFile | QUrl::StripTrailingSlash)));

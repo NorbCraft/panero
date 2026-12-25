@@ -8,6 +8,7 @@
 #include "panerosafewriter.h"
 #include "paneroimagedecoder.h"
 #include "paneroimagemetadata.h"
+#include "../ToolKit/paneroaccess.h"
 #include "../ToolKit/paneroimagefile.h"
 
 #include "../FileSystem/panerocloudfiles.h"
@@ -362,7 +363,7 @@ Plan plan(const PaneroImageSave::Source &source)
     }
     const QFileInfo file(source.path);
     const QStorageInfo volume(source.path);
-    if (!file.isWritable() || !QFileInfo(file.absolutePath()).isWritable() || (volume.isValid() && volume.isReadOnly())) {
+    if (!PaneroAccess::mayWrite(source.path) || !PaneroAccess::mayAdd(file.absolutePath()) || (volume.isValid() && volume.isReadOnly())) {
         plan.reason = i18n("This photo or its folder is read-only, so it is rotated in Edit and saved as a copy.");
         return plan;
     }

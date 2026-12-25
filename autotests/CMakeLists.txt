@@ -178,6 +178,11 @@ if(WIN32)
     ecm_add_test(paneropipetest.cpp ../app/windows/paneropipe.cpp
         TEST_NAME paneropipetest
         LINK_LIBRARIES Qt5::Network Qt5::Concurrent Qt5::Test)
+
+    # what only an administrator may change (D-077 W12)
+    ecm_add_test(paneroadminfilestest.cpp ../app/TextTool/panerotextwriter.cpp
+        TEST_NAME paneroadminfilestest
+        LINK_LIBRARIES ToolKitData KF5::Archive KF5::I18n Qt5::Test advapi32)
 endif()
 
 # Installing a missing program through PackageKit, with a stand-in for it.

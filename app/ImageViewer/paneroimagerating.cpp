@@ -7,6 +7,7 @@
 #include "paneroimagerating.h"
 #include "panerosafewriter.h"
 #include "paneroimagemetadata.h"
+#include "../ToolKit/paneroaccess.h"
 #include "../ToolKit/paneroimagefile.h"
 
 #include "../FileSystem/panerocloudfiles.h"
@@ -77,13 +78,13 @@ QString unavailableReason(const QString &opened)
     const QFileInfo file(path);
     if (PaneroSlowPaths::isSlowPath(path) || PaneroCloudFiles::avoidReading(path))
         return i18n("Ratings are set for photos in folders on this computer.");
-    if (!QFileInfo(file.absolutePath()).isWritable())
+    if (!PaneroAccess::mayAdd(file.absolutePath()))
         return i18n("The folder is read-only.");
     if (PaneroImageMetadata::ratingInSidecar(path)) {
         const QFileInfo sidecar(path + QStringLiteral(".xmp"));
-        if (sidecar.exists() && !sidecar.isWritable())
+        if (sidecar.exists() && !PaneroAccess::mayWrite(sidecar.filePath()))
             return i18n("%1 is read-only.", sidecar.fileName());
-    } else if (!file.isWritable()) {
+    } else if (!PaneroAccess::mayWrite(path)) {
         return i18n("The photo is read-only.");
     }
     return QString();

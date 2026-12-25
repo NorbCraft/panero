@@ -89,6 +89,7 @@ protected slots:
     void slotWatcherDeleted(const QString &path);
 
 private:
+    bool dropAsAdministrator(const QUrl &destination, QDropEvent *event, QWidget *widget);
     bool refreshLocal(const QUrl &directory, bool onlyScan); // NOTE: this is very fast
     /// Panero: cloud/network folders are read in a worker thread; the panel
     /// stays usable and a new navigation cancels the listing.

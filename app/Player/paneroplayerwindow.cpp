@@ -13,6 +13,7 @@
 
 #include "../Dialogs/paneropopup.h"
 #include "../FileSystem/paneroslowpaths.h"
+#include "../ToolKit/paneroaccess.h"
 #include "../ToolKit/paneroclosing.h"
 #include "../ToolKit/panerofilechooser.h"
 #include "../ToolKit/panerofullscreen.h"
@@ -1550,7 +1551,7 @@ void PaneroPlayerWindow::saveFrame(const QString &suffix)
     request.name = QStringLiteral("%1 %2").arg(video.completeBaseName(), PaneroMediaBar::timeText(at).replace(QLatin1Char(':'), QLatin1Char('.')));
     request.suffix = suffix;
     request.what = i18n("the frame at %1, %2 × %3 pixels", PaneroMediaBar::timeText(at), frame.width(), frame.height());
-    request.fileFolder = QFileInfo(video.absolutePath()).isWritable() ? video.absolutePath() : QString();
+    request.fileFolder = PaneroAccess::mayAdd(video.absolutePath()) ? video.absolutePath() : QString();
     request.settingsGroup = QStringLiteral("Player");
     QPointer<PaneroPlayerWindow> self(this);
     PaneroSavePopup::ask(this, request, [self, frame, suffix](const PaneroSavePopup::Result &result) {

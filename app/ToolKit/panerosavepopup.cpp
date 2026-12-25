@@ -13,6 +13,7 @@
 #include "../Dialogs/paneropopup.h"
 #include "../Dialogs/paneropopupparts.h"
 #include "../FileSystem/paneroslowpaths.h"
+#include "paneroaccess.h"
 
 #include <KConfigGroup>
 #include <KLocalizedString>
@@ -269,9 +270,9 @@ void PaneroSavePopup::ask(QMainWindow *window, const Request &request, const std
     if (request.folder && !PaneroSlowPaths::isSlowPath(chosen)) {
         const QFileInfo info(chosen);
         const QFileInfo target(result.files.first());
-        const QString problem = !info.isDir() || !info.isWritable() ? i18n("Panero cannot save in “%1”", folderName(chosen))
+        const QString problem = !info.isDir() || !PaneroAccess::mayAdd(chosen) ? i18n("Panero cannot save in “%1”", folderName(chosen))
             : target.exists() && !target.isDir()                    ? i18n("“%1” is a file", target.fileName())
-            : target.isDir() && !target.isWritable()                ? i18n("Panero cannot save in “%1”", target.fileName())
+            : target.isDir() && !PaneroAccess::mayAdd(target.filePath())                ? i18n("Panero cannot save in “%1”", target.fileName())
                                                                     : QString();
         if (!problem.isEmpty()) {
             PaneroPopup error(window, PaneroPopup::Error, problem, i18n("Choose another folder or name."));
@@ -283,7 +284,7 @@ void PaneroSavePopup::ask(QMainWindow *window, const Request &request, const std
     }
     if (!result.keepExisting) {
         const QFileInfo info(chosen);
-        if (!info.isDir() || !info.isWritable()) {
+        if (!info.isDir() || !PaneroAccess::mayAdd(chosen)) {
             PaneroPopup problem(window, PaneroPopup::Error, i18n("Panero cannot save in “%1”", folderName(chosen)), i18n("Choose another folder."));
             problem.addButton(i18n("Close"), QIcon(), 2, PaneroPopup::Cancel);
             problem.run();

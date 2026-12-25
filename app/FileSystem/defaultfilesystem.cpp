@@ -12,6 +12,12 @@
 #include <QDir>
 #include <QEventLoop>
 #include <QStorageInfo>
+#ifdef Q_OS_WIN
+#include <QCursor>
+#include <QDropEvent>
+#include <QMenu>
+#include <QTimer>
+#endif
 
 #include <KConfigCore/KSharedConfig>
 #include <KCoreAddons/KUrlMimeData>
@@ -51,6 +57,7 @@
 #include "../krservices.h"
 #include "../JobMan/krjob.h"
 #include "../JobMan/paneroactivity.h"
+#include "../JobMan/paneroadminjob.h"
 
 /// A cloud/network folder as read in a worker thread (Panero, D-018)
 struct SlowListing {
@@ -311,6 +318,8 @@ KIO::DropJob *DefaultFileSystem::dropFiles(const QUrl &destination, QDropEvent *
     // resolve relative path before resolving symlinks
     const QUrl dest = resolveRelativePath(destination);
 
+    if (dropAsAdministrator(dest, event, targetWidget))
+        return nullptr;
     KIO::DropJob *job = KIO::drop(event, dest);
     KJobWidgets::setWindow(job, targetWidget);
 
@@ -327,6 +336,43 @@ KIO::DropJob *DefaultFileSystem::dropFiles(const QUrl &destination, QDropEvent *
         }
     });
     return job;
+}
+
+/// Windows: a drop into a folder only an administrator may change, or out of one. KIO starts
+/// the copy of a drop by itself; here the same menu starts Panero's (KrJob), with Windows'
+/// question. The menu opens after the drop: the program the files come from waits for its end.
+bool DefaultFileSystem::dropAsAdministrator(const QUrl &destination, QDropEvent *event, QWidget *widget)
+{
+#ifdef Q_OS_WIN
+    const QList<QUrl> urls = KUrlMimeData::urlsFromMimeData(event->mimeData());
+    if (urls.isEmpty() || !PaneroAdminFiles::needed(PaneroAdminJob::copySteps(urls, destination, true, false)))
+        return false;
+    const Qt::KeyboardModifiers keys = event->keyboardModifiers();
+    const QPoint place = widget ? widget->mapToGlobal(event->pos()) : QCursor::pos();
+    event->setDropAction(Qt::IgnoreAction); // nothing happened yet: the source keeps its marks and its files
+    event->accept();
+    QTimer::singleShot(0, this, [this, urls, destination, keys, place]() {
+        if (keys & (Qt::ControlModifier | Qt::ShiftModifier)) {
+            copyFiles(urls, destination, keys & Qt::ShiftModifier ? KIO::CopyJob::Move : KIO::CopyJob::Copy);
+            return;
+        }
+        auto *menu = new QMenu(krMainWindow);
+        menu->setAttribute(Qt::WA_DeleteOnClose);
+        connect(menu->addAction(QIcon::fromTheme(QStringLiteral("edit-move"), QIcon::fromTheme(QStringLiteral("go-jump"))), i18n("&Move Here")),
+                &QAction::triggered, this, [this, urls, destination]() { copyFiles(urls, destination, KIO::CopyJob::Move); });
+        connect(menu->addAction(QIcon::fromTheme(QStringLiteral("edit-copy")), i18n("&Copy Here")), &QAction::triggered, this,
+                [this, urls, destination]() { copyFiles(urls, destination, KIO::CopyJob::Copy); });
+        menu->addSeparator();
+        menu->addAction(QIcon::fromTheme(QStringLiteral("process-stop")), i18n("C&ancel"));
+        menu->popup(place);
+    });
+    return true;
+#else
+    Q_UNUSED(destination)
+    Q_UNUSED(event)
+    Q_UNUSED(widget)
+    return false;
+#endif
 }
 
 void DefaultFileSystem::addFiles(const QList<QUrl> &fileUrls, KIO::CopyJob::CopyMode mode,
@@ -349,9 +395,16 @@ void DefaultFileSystem::addFiles(const QList<QUrl> &fileUrls, KIO::CopyJob::Copy
 
 void DefaultFileSystem::mkDir(const QString &name)
 {
-    KIO::Job *job;
+    KIO::Job *job = nullptr;
+#ifdef Q_OS_WIN
+    if (!name.contains(QLatin1Char('/'))) // (several folders in one step: only where the user may)
+        job = PaneroAdminJob::startIfNeeded({PaneroAdminJob::Step{PaneroAdminJob::Step::NewFolder, currentDirectory().toLocalFile(), QString(), name}},
+                                            i18nc("@action undo", "Und&o: Create Folder"));
+#endif
     // Panero: recorded for Undo (Ctrl+Z, D-022)
-    if (name.contains('/')) {
+    if (job) {
+        // Windows asks "Do you want to allow…"
+    } else if (name.contains('/')) {
         job = KIO::mkpath(getUrl(name));
         KIO::FileUndoManager::self()->recordJob(KIO::FileUndoManager::Mkpath, {}, getUrl(name), job);
     } else {
@@ -367,7 +420,16 @@ void DefaultFileSystem::rename(const QString &oldName, const QString &newName)
     const QUrl newUrl = getUrl(newName);
     FileItem *item = getFileItem(oldName);
     const bool folder = item && item->isDir();
-    KIO::Job *job = KIO::moveAs(oldUrl, newUrl, KIO::HideProgressInfo);
+    KIO::Job *job = nullptr;
+#ifdef Q_OS_WIN
+    // (a name with a path moves it: KIO's part)
+    if (oldUrl.isLocalFile() && !newName.contains(QLatin1Char('/')))
+        job = PaneroAdminJob::startIfNeeded({PaneroAdminJob::Step{PaneroAdminJob::Step::Rename, oldUrl.toLocalFile(), QString(), newName}},
+                                            i18nc("@action undo", "Und&o: Rename"));
+#endif
+    const bool asAdministrator = job;
+    if (!job)
+        job = KIO::moveAs(oldUrl, newUrl, KIO::HideProgressInfo);
     connectJobToDestination(job, currentDirectory());
     // the Activity's history (D-048 A1)
     connect(job, &KJob::result, this, [oldUrl, newUrl, folder](KJob *done) {
@@ -375,7 +437,8 @@ void DefaultFileSystem::rename(const QString &oldName, const QString &newName)
             PaneroActivity::self()->recordRename(oldUrl, newUrl, folder);
     });
 
-    KIO::FileUndoManager::self()->recordJob(KIO::FileUndoManager::Rename, {oldUrl}, newUrl, job);
+    if (!asAdministrator) // (that job records itself)
+        KIO::FileUndoManager::self()->recordJob(KIO::FileUndoManager::Rename, {oldUrl}, newUrl, job);
 }
 
 QUrl DefaultFileSystem::getUrl(const QString& name) const

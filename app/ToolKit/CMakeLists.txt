@@ -7,14 +7,16 @@
 # Without widgets: the file session (the files a tool shows, marks, removals), the safe
 # writer, putting new files in place, the original kept in the Trash, the actions for the file type (FM-1),
 # unsaved work kept for the next start, and what the desktop is asked not to do meanwhile
-add_library(ToolKitData STATIC panerofilesession.cpp panerosafewriter.cpp paneronewfiles.cpp panerotrashcopy.cpp panerorecyclebin.cpp panerotypeactions.cpp paneromarkdown.cpp
+add_library(ToolKitData STATIC panerofilesession.cpp paneroaccess.cpp panerosafewriter.cpp paneronewfiles.cpp panerotrashcopy.cpp panerorecyclebin.cpp panerotypeactions.cpp paneromarkdown.cpp
     paneroinhibit.cpp panerounsaved.cpp)
 set_target_properties(ToolKitData PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(ToolKitData PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(ToolKitData PUBLIC Qt5::Core PRIVATE KF5::I18n KF5::KIOCore)
 if(WIN32)
-    # a file's rights and the user's SID (advapi32), SHChangeNotify (shell32)
-    target_link_libraries(ToolKitData PRIVATE advapi32 shell32)
+    # what only an administrator may change (D-077 W12)
+    target_sources(ToolKitData PRIVATE ../windows/paneroadminfiles.cpp)
+    # a file's rights and the user's SID (advapi32), Windows' file operation (shell32, ole32)
+    target_link_libraries(ToolKitData PRIVATE advapi32 ole32 shell32 uuid)
 else()
     target_link_libraries(ToolKitData PRIVATE Qt5::DBus)
 endif()

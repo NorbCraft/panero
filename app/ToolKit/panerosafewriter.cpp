@@ -6,6 +6,8 @@
 
 #include "panerosafewriter.h"
 
+#include "paneroaccess.h"
+
 #include <KLocalizedString>
 
 #include <QCoreApplication>
@@ -172,8 +174,7 @@ bool PaneroSafeWriter::changed(const Original &original)
 
 bool PaneroSafeWriter::readOnly(const QString &path)
 {
-    const QFileInfo file(path);
-    return file.exists() && !file.isWritable();
+    return QFileInfo::exists(path) && !PaneroAccess::mayWrite(path);
 }
 
 PaneroSafeWriter::State PaneroSafeWriter::look(const Original &original, const QString &prefix)

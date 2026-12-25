@@ -11,6 +11,7 @@
 #include "panerotrimcut.h"
 
 #include "../Dialogs/paneropopup.h"
+#include "../ToolKit/paneroaccess.h"
 #include "../ToolKit/paneromodebar.h"
 #include "../ToolKit/panerosafewriter.h"
 #include "../ToolKit/panerosavepopup.h"
@@ -738,7 +739,7 @@ void PaneroTrimMode::save()
     request.name = QStringLiteral("%1 %2-%3").arg(video.completeBaseName(), fileTime(start), fileTime(end));
     request.suffix = video.suffix();
     request.what = i18n("%1 – %2 of the video (%3), copied without re-encoding", clipTime(start), clipTime(end), lengthText(end - start));
-    request.fileFolder = QFileInfo(video.absolutePath()).isWritable() ? video.absolutePath() : QString();
+    request.fileFolder = PaneroAccess::mayAdd(video.absolutePath()) ? video.absolutePath() : QString();
     request.settingsGroup = QStringLiteral("Player");
     trace(QStringLiteral("save asked %1").arg(request.name));
     QPointer<PaneroTrimMode> self(this);

@@ -76,6 +76,7 @@
 #include <KWidgetsAddons/KToggleAction>
 
 #include "dirhistoryqueue.h"
+#include "../JobMan/paneroadminjob.h"
 #include "../JobMan/paneronewfolder.h"
 #include "../JobMan/jobman.h"
 #include "../JobMan/krjob.h"
@@ -96,7 +97,9 @@
 #include "../panerophotorotation.h"
 #include "../panerorecent.h"
 #include "../panerosendmail.h"
+#include "../ToolKit/paneroaccess.h"
 #include "../ToolKit/paneronewfiles.h"
+#include "../ToolKit/panerosafewriter.h"
 #include "../ToolKit/panerotypeactions.h"
 #include "../Tools/panerotools.h"
 #include "../paneroviewercontroller.h"
@@ -732,11 +735,29 @@ void ListPanelFunc::askEditFile()
             editFile(filePath);
             return;
         }
+#ifdef Q_OS_WIN
+        // where only an administrator may: an empty file is copied there, Windows asks
+        auto *empty = new QTemporaryFile(this);
+        if (empty->open()) {
+            const QFileInfo target(file.fileName());
+            const QString source = PaneroSafeWriter::release(*empty);
+            KIO::Job *job = PaneroAdminJob::startIfNeeded({PaneroAdminJob::Step{PaneroAdminJob::Step::Copy, source, target.absolutePath(), target.fileName()}}, QString());
+            if (job) {
+                connect(job, &KJob::result, this, [this, filePath, empty](KJob *done) {
+                    empty->deleteLater();
+                    if (done->error() != KJob::KilledJobError)
+                        slotFileCreated(done, filePath);
+                });
+                return;
+            }
+        }
+        delete empty;
+#endif
         // simply create a local file
         // also because KIO::CopyJob::setDefaultPermissions does not work
         if (!file.open(QIODevice::NewOnly)) {
             const QString folder = QFileInfo(file.fileName()).absolutePath();
-            PaneroMessage::error(krMainWindow, QFileInfo(folder).isDir() && !QFileInfo(folder).isWritable()
+            PaneroMessage::error(krMainWindow, QFileInfo(folder).isDir() && !PaneroAccess::mayAdd(folder)
                                      ? i18n("“%1” was not created. You are not allowed to change the folder “%2”.", QFileInfo(name).fileName(), QDir(folder).dirName())
                                      : i18n("“%1” was not created: %2", QFileInfo(name).fileName(), file.errorString()));
             return;

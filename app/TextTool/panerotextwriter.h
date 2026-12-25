@@ -40,6 +40,7 @@ struct Written {
         Changed, ///< another program changed the file since @c original was taken
         Failed, ///< error says why; the file is as it was
         Damaged, ///< error says why; the file had to be written in place and could not be put back
+        Stopped, ///< the user did not allow it (writeAsAdministrator()); the file is as it was
     };
     Outcome outcome = Done;
     QString error;
@@ -51,6 +52,11 @@ struct Written {
 Written replace(const QByteArray &bytes, const PaneroSafeWriter::Original &original);
 /// Writes a new file; @p path must not exist.
 Written create(const QByteArray &bytes, const QString &path);
+#ifdef Q_OS_WIN
+/// The same as replace(), or with @p path as create(), for a file that only an administrator
+/// may change: Windows asks and writes it (PaneroAdminFiles). @p window gets the question.
+Written writeAsAdministrator(const QByteArray &bytes, const PaneroSafeWriter::Original &original, const QString &path, quintptr window);
+#endif
 
 /// The line ends in a file's bytes. The editor has one kind for the whole file, so a
 /// file with several kinds changes when it is saved.

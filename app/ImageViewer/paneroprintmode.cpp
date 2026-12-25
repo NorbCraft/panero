@@ -19,6 +19,7 @@
 #include "../Dialogs/paneropopup.h"
 #include "../Dialogs/paneropopupparts.h"
 #include "../FileSystem/paneroslowpaths.h"
+#include "../ToolKit/paneroaccess.h"
 #include "../Print/paneroprintjob.h"
 #include "../Print/paneroprintrender.h"
 #include "../Print/paneroprintsheetview.h"
@@ -2478,7 +2479,7 @@ void PaneroPrintMode::output(const std::function<void()> &afterSave)
     const QString folder = QFileInfo(m_layout.items.first().path).absolutePath();
     // Next to the photos, unless they are on a slow drive (no file access in
     // the GUI thread there, D-018) or the folder is read-only.
-    const bool writable = !PaneroSlowPaths::isSlowPath(folder) && QFileInfo(folder).isWritable();
+    const bool writable = !PaneroSlowPaths::isSlowPath(folder) && PaneroAccess::mayAdd(folder);
     const QString pictures = QStandardPaths::writableLocation(QStandardPaths::PicturesLocation);
     // Saved or printed: nothing to ask on closing until the next change.
     const auto succeeded = [this, afterSave]() {

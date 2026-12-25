@@ -13,6 +13,7 @@
 
 #include "../FileSystem/panerocloudfiles.h"
 #include "../FileSystem/paneroslowpaths.h"
+#include "../ToolKit/paneroaccess.h"
 
 #include <KLocalizedString>
 #include <QColorSpace>
@@ -102,9 +103,9 @@ PaneroImageSave::Source PaneroImageSave::inspect(const QString &path, bool allow
     const auto dataRoot = QFileInfo(dataHome).exists() ? QStorageInfo(dataHome) : home;
     const bool trash = dataRoot.isValid() && volume.device() == dataRoot.device();
 #endif
-    source.canReplace = !source.raw && !source.heic && !source.replaceFormat.isEmpty() && !source.several && file.isWritable() &&
+    source.canReplace = !source.raw && !source.heic && !source.replaceFormat.isEmpty() && !source.several && PaneroAccess::mayWrite(path) &&
         !slowPath(path) && !slowPath(source.path) && volume.isValid() &&
-        !volume.isReadOnly() && trash && QFileInfo(file.path()).isWritable();
+        !volume.isReadOnly() && trash && PaneroAccess::mayAdd(file.path());
     if (source.raw)
         source.replaceReason = i18n("RAW files are never changed.");
     else if (source.heic)
@@ -115,9 +116,9 @@ PaneroImageSave::Source PaneroImageSave::inspect(const QString &path, bool allow
         source.replaceReason = i18n("Only the first page or picture of this file could be kept.");
     else if (slowPath(path) || slowPath(source.path))
         source.replaceReason = i18n("Photos in network and cloud folders can only be saved as a copy.");
-    else if (!volume.isValid() || volume.isReadOnly() || !QFileInfo(file.path()).isWritable())
+    else if (!volume.isValid() || volume.isReadOnly() || !PaneroAccess::mayAdd(file.path()))
         source.replaceReason = i18n("The photo's folder is read-only.");
-    else if (!file.isWritable())
+    else if (!PaneroAccess::mayWrite(path))
         source.replaceReason = i18n("The photo is read-only.");
     else if (!source.canReplace)
         source.replaceReason = PANERO_TEXT(i18n("The Trash is on another drive, so the original could not be kept there."), i18n("The Recycle Bin is on another drive, so the original could not be kept there."));

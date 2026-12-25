@@ -8,6 +8,7 @@
 
 #include "../FileSystem/panerogiolisting.h"
 #include "../FileSystem/paneroslowpaths.h"
+#include "paneroaccess.h"
 #include "../FileSystem/panerospecialfolders.h"
 
 #include <KFormat>
@@ -90,7 +91,7 @@ Listing listFolder(const QString &folder)
     }
     if (!info.isReadable())
         return listing;
-    listing.writable = slow || info.isWritable();
+    listing.writable = slow || PaneroAccess::mayAdd(folder);
     QDirIterator it(folder, QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot | QDir::System);
     while (it.hasNext()) {
         it.next();
@@ -416,7 +417,7 @@ void PaneroFolderList::ask(const QString &path, QObject *context, const std::fun
         facts.dir = info.isDir();
         const QFileInfo parent(info.absolutePath());
         facts.parentExists = parent.isDir();
-        facts.writable = PaneroSlowPaths::isSlowPath(facts.path) || (facts.dir ? info : parent).isWritable();
+        facts.writable = PaneroSlowPaths::isSlowPath(facts.path) || PaneroAccess::mayAdd((facts.dir ? info : parent).filePath());
         return facts;
     }));
 }
